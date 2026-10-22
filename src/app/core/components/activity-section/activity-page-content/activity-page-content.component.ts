@@ -582,8 +582,8 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
         if (this.childCalendarTab === 'habit' || this.childCalendarTab === 'task') {
             return this.childVisibleItems.length > 0;
         }
-        if (this.childCalendarTab === 'planner') return this.childPlannerCards.length > 0;
-        return this.childVisibleItems.length > 0 || this.childPlannerCards.length > 0;
+        if (this.childCalendarTab === 'planner') return this.childPlannerCards.length > 0 || this.childEventItems.length > 0;
+        return this.childVisibleItems.length > 0 || this.childPlannerCards.length > 0 || this.childEventItems.length > 0;
     }
 
     openAllEvents(): void {
@@ -816,9 +816,7 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
         const requestId = ++this.plannerRequestId;
         const contextKey = this.getPlannerContextKey(selectedDateString);
         const visibleMonths = new Map<string, Date>();
-        const upcomingWindowEnd = this.startOfDay(this.selectedDate);
-        upcomingWindowEnd.setDate(upcomingWindowEnd.getDate() + 30);
-        [this.selectedDate, upcomingWindowEnd, ...this.childWeekDates].forEach(date => {
+        [this.selectedDate, ...this.childWeekDates].forEach(date => {
             const month = new Date(date.getFullYear(), date.getMonth(), 1);
             visibleMonths.set(this.dateKey(month), month);
         });
@@ -844,9 +842,7 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
                     const response = responses[0];
                     const allEvents = response.events || [];
                     const plannerItems = allEvents.filter(item => this.isPlannerSchedule(item));
-                    const eventItems = responses.reduce<any[]>((items, monthResponse) =>
-                        items.concat(monthResponse.events || []), [])
-                        .filter((item: any) => this.isPersonalEventRecord(item)
+                    const eventItems = responses.reduce<any[]>((all, month) => all.concat(month.events || []), []).filter(item => this.isPersonalEventRecord(item)
                         && !personalEvents.some(event => isCalendarMirrorOfPersonalEvent(item, event)));
 
                     responses.forEach((monthResponse, index) => {
@@ -870,7 +866,7 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
                             && String(candidate.name || candidate.title) === String(event.name || event.title)
                             && String(candidate.__plannerEventDate) === String(event.__plannerEventDate)) === index)
                         .sort((left, right) => left.__plannerEventDate.getTime() - right.__plannerEventDate.getTime());
-                    this.plannerLoadError = responses.some(monthResponse => !!monthResponse.loadError);
+                    this.plannerLoadError = !!response.loadError;
                     this.plannerLoading = false;
                     try { this.cdr.detectChanges(); } catch (e) { /* ignore */ }
                 },
@@ -942,13 +938,14 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
         const start = this.getLocalDate(this.isPersonalEventRecord(item)
             ? (item?.eventDate ?? item?.event_date ?? item?.startDate ?? item?.start_date)
             : (item?.startDate ?? item?.start_date ?? item?.eventDate ?? item?.event_date));
-        const end = this.getLocalDate(item?.eventEndDate ?? item?.endDate ?? item?.end_date) || start;
+        const end = this.getLocalDate(item?.endDate ?? item?.end_date) || start;
         if (!start) return [];
 
         const recurrence = String(item?.recurrence || '').toUpperCase();
-        // Legacy recurring records need client-side projection; series records
-        // already represent concrete ranges returned by the Events API.
-        if (item?.seriesId == null && (recurrence === 'MONTHLY' || recurrence === 'YEARLY')) {
+        // Repeating personal events are returned once by the events API, so
+        // derive the occurrence for the visible month rather than only marking
+        // their original creation date.
+        if (recurrence === 'MONTHLY' || recurrence === 'YEARLY') {
             if (recurrence === 'YEARLY' && start.getMonth() !== selectedMonth) return [];
             const visibleMonthStartsBeforeEvent = new Date(selectedYear, selectedMonth, 1) < new Date(start.getFullYear(), start.getMonth(), 1);
             if (visibleMonthStartsBeforeEvent) return [];
@@ -972,10 +969,6 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
         const original = localDay(event?.eventDate || event?.event_date || event?.startDate || event?.start_date);
         const selected = localDay(selectedDate);
         if (!original || !selected || selected < original) return false;
-        if (event?.seriesId != null) {
-            const end = localDay(event?.eventEndDate || event?.endDate) || original;
-            return selected <= end;
-        }
         const recurrence = String(event?.recurrence || '').toUpperCase();
         if (recurrence === 'YEARLY' && original.getMonth() === selected.getMonth()) {
             return clampedMonthDay(selected.getFullYear(), original.getMonth(), original.getDate()).getTime() === selected.getTime();
