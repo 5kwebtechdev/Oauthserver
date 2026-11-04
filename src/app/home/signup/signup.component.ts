@@ -1,3 +1,4 @@
+import { secureTemporaryStorage as sessionStorage } from '../../core/storage/session-storage';
 import { Component, OnInit, Renderer2, ViewChild, ElementRef, AfterViewInit, OnDestroy, NgZone, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -944,6 +945,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
   private profileIdentityValidator(validators: ValidatorFn[]): ValidatorFn {
     const validate = Validators.compose(validators);
     return control => this.isOAuthSignup && this.currentRole !== 'parent'
+      && !(this.pkceAuth.nativeDev && this.onboardingState.getRegistrationState()?.savedData?.nativeGoogleRegistration === true)
       ? null : validate?.(control) || null;
   }
 
@@ -1532,7 +1534,12 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       return;
     }
 
-    if ((!this.isOAuthSignup || this.currentRole === 'parent') && this.profileForm.get('dob')?.invalid) {
+    const nativeGoogleRegistration = this.pkceAuth.nativeDev && this.onboardingState.getRegistrationState()?.savedData?.nativeGoogleRegistration === true;
+    if (nativeGoogleRegistration && !this.gender) {
+      this.core.triggerToasrt('Please select your gender.');
+      return;
+    }
+    if ((nativeGoogleRegistration || !this.isOAuthSignup || this.currentRole === 'parent') && this.profileForm.get('dob')?.invalid) {
       this.core.triggerToasrt('Please select your date of birth.');
       return;
     }
@@ -3699,7 +3706,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     const idToken    = sessionStorage.getItem('oauth_signup_id_token')
       || this.pkceAuth.getGoogleSignupProof?.()
       || '';
-    if (idToken && !sessionStorage.getItem('oauth_signup_id_token')) {
+    if (idToken && !this.pkceAuth.nativeDev && !sessionStorage.getItem('oauth_signup_id_token')) {
       sessionStorage.setItem('oauth_signup_id_token', idToken);
     }
     const accessToken = sessionStorage.getItem('oauth_signup_access_token') || '';

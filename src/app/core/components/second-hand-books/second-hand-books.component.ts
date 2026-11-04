@@ -1,3 +1,4 @@
+import { secureTemporaryStorage as sessionStorage } from '../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';

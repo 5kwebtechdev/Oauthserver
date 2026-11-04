@@ -1,3 +1,4 @@
+import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
 import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { FamilyActionsService } from '../../../services/family-actions.service';
 import { displayName } from '../../../models/display-name';

@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
+import { Component, ElementRef, ViewChild, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { HttpClientModule } from '@angular/common/http';
@@ -7,12 +8,12 @@ import { Share } from '@capacitor/share';
 import { Subject, of } from 'rxjs';
 import { map, switchMap, takeUntil } from 'rxjs/operators';
 import { SupermePopupConfig } from '../../superme-popup/superme-popup.component';
-import { LearningService } from 'src/app/core/services/learning.service';
+import { ArticleAnswerResult, LearningService } from 'src/app/core/services/learning.service';
 import { BadgePopupService } from 'src/app/core/services/badge-popup.service';
 import { PetAgeService } from 'src/app/core/services/pet-age.service';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { UserService } from 'src/app/core/services/user.service';
-import { Article, Challenge, LearningCardData } from 'src/app/core/models/learning.models';
+import { Article, ArticleQuestion, Challenge, LearningCardData } from 'src/app/core/models/learning.models';
 import { environment } from 'src/environments/environment';
 
 type HelpfulnessValue = 'very-helpful' | 'helpful' | 'not-helpful';
@@ -38,6 +39,60 @@ interface HelpfulnessOption {
   providers: [LearningService]
 })
 export class ArticlePageComponent implements OnInit, OnDestroy {
+  articleQuestions: ArticleQuestion[] = [];
+  showArticleQuestions = false;
+  @ViewChild('articleQuestionsSection') articleQuestionsSection?: ElementRef<HTMLElement>;
+  selectedArticleAnswers: Record<number, number> = {};
+  articleAnswersChecked = false;
+  submittingArticleAnswers = false;
+  articleAnswerError = '';
+  articleAnswerResult: ArticleAnswerResult | null = null;
+
+  answerCorrect(questionId: number): boolean | undefined {
+    return this.articleAnswerResult?.answers.find(answer => answer.questionId === questionId)?.correct;
+  }
+
+  get allArticleQuestionsAnswered(): boolean {
+    return this.articleQuestions.length > 0 && this.articleQuestions.every(question =>
+      question.options.some(option => option.id === this.selectedArticleAnswers[question.id]));
+  }
+
+  selectArticleAnswer(questionId: number, optionId: number): void {
+    if (!this.articleAnswersChecked && !this.submittingArticleAnswers) this.selectedArticleAnswers[questionId] = optionId;
+  }
+
+  checkArticleAnswers(): void {
+    if (!this.article || !this.showArticleQuestions || !this.isAuthenticated || this.isParentAssignment || !this.allArticleQuestionsAnswered
+      || this.submittingArticleAnswers || this.articleAnswersChecked || this.isMarking) return;
+    this.submittingArticleAnswers = true;
+    this.articleAnswerError = '';
+    this.learningService.submitArticleAnswers(this.article.id, { ...this.selectedArticleAnswers })
+      .pipe(takeUntil(this.destroy$)).subscribe({
+        next: result => {
+          this.submittingArticleAnswers = false;
+          this.articleAnswerResult = result;
+          this.articleAnswersChecked = true;
+          if (result.completed) {
+            this.article = { ...this.article!, alreadyRead: true };
+            this.showFeedbackPrompt = !this.feedbackSubmitted;
+            this.badgePopupService.check();
+            this.petAgeService.recordActivity('articles');
+            window.dispatchEvent(new CustomEvent('superme:learning-completed', { detail: { id: result.articleId, type: 'article' } }));
+          }
+          this.userService.refreshStats().pipe(takeUntil(this.destroy$)).subscribe({
+            next: stats => { if (stats && Number.isFinite(stats.coins)) this.authService.updateUserData({ coins: stats.coins }); },
+            error: () => { /* Submission succeeded; wallet refresh is independent. */ }
+          });
+        },
+        error: () => {
+          this.submittingArticleAnswers = false;
+          this.articleAnswerError = 'We could not submit your answers. Please try again.';
+        }
+      });
+  }
+
+  trackQuestion(_: number, question: ArticleQuestion): number { return question.id; }
+  trackQuestionOption(_: number, option: ArticleQuestion['options'][number]): number { return option.id; }
   article: Article | null = null;
   relatedChallenges: LearningCardData[] = [];
   primaryArticleContent = '';
@@ -271,7 +326,12 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   }
 
   confirmMarkAsRead(): void {
-    if (!this.article || this.isArticleRead || !this.readTimerComplete || this.isMarking) return;
+    if (!this.article || this.isArticleRead || !this.readTimerComplete || this.isMarking || this.submittingArticleAnswers) return;
+    if (this.articleQuestions.length) {
+      this.showArticleQuestions = true;
+      setTimeout(() => this.articleQuestionsSection?.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      return;
+    }
     this.isMarking = true;
     this.actionError = '';
     this.learningService.markArticleComplete(
@@ -333,6 +393,15 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
         .subscribe({
         next: (article) => {
           this.article = article;
+          this.showArticleQuestions = false;
+          this.selectedArticleAnswers = {};
+          this.articleAnswersChecked = false;
+          this.articleAnswerResult = null;
+          this.articleAnswerError = '';
+          this.articleQuestions = [...(article?.questions || [])]
+            .sort((a, b) => a.questionOrder - b.questionOrder)
+            .map(question => ({ ...question, options: [...(question.options || [])]
+              .sort((a, b) => a.optionOrder - b.optionOrder) }));
           this.isLoading = false;
           if (article) {
             this.updateCanonical(article.slug);
@@ -385,7 +454,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     try {
       await Share.share({
         title: this.article.title,
-        text: this.article.description || this.article.title,
+        text: this.article.title,
         url: this.getPublicArticleUrl(),
         dialogTitle: `Share ${this.article.title}`
       });

@@ -1,3 +1,5 @@
+import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
+import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
 import { Component, Input, OnInit, ViewChild, ElementRef, booleanAttribute, AfterViewInit, OnDestroy, OnChanges, SimpleChanges, ChangeDetectorRef } from '@angular/core';
 import { NgClass, NgIf, CommonModule, NgForOf } from "@angular/common";
 import { RouterModule } from '@angular/router';

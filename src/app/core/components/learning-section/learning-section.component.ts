@@ -97,7 +97,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
         <button type="button" class="parenting-toolkit__card" (click)="openParentingQuizzes()"
           [attr.aria-label]="'View all ' + parentingQuizCount + ' parenting quizzes'">
           <span class="parenting-toolkit__card-icon">
-            <img src="assets/figma/parent-home/parent-learning-quizzes.webp" alt="" aria-hidden="true">
+            <img src="assets/figma/parent-child-learning/tab-quizzes.webp" alt="" aria-hidden="true">
           </span>
           <span class="parenting-toolkit__card-copy">
             <strong id="parenting-toolkit-title">Quizzes</strong>
@@ -1083,6 +1083,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
         }
 
         .parenting-toolkit__card-icon {
+          // Use the tightly cropped quiz asset so its visible artwork fills this slot.
           display: flex;
           width: 40px;
           height: 40px;
@@ -1092,6 +1093,8 @@ import { AuthService } from 'src/app/core/services/auth.service';
           overflow: hidden;
 
           img {
+            display: block;
+            flex-shrink: 0;
             width: 40px;
             height: 40px;
             object-fit: contain;

@@ -1,3 +1,6 @@
+import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
+import { flushSecureSession } from '../storage/session-storage';
+import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { PkceAuthService } from './pkce-auth.service';
 import { HttpClient } from '@angular/common/http';
@@ -21,6 +24,7 @@ import {
 } from './onboarding-state.service';
 
 export interface LoginCredentials {
+  turnstileToken?: string;
   email?: string;
   phone?: string;
   password: string;
@@ -110,6 +114,26 @@ export interface UserSession {
   providedIn: 'root'
 })
 export class AuthService {
+  // Session timeout configuration
+  // Sessions persist until manual logout for both web and mobile platforms
+  private readonly SESSION_PERSIST_UNTIL_LOGOUT = Number.MAX_SAFE_INTEGER; // Persist indefinitely until manual logout
+  private readonly TOKEN_REFRESH_INTERVAL = 30 * 1000; // Check every 30 seconds for testing (change to 5 * 60 * 1000 for production)
+
+  // Storage keys
+  private readonly TOKEN_KEY = 'auth_token';
+  private readonly USER_ID_KEY = 'user_id';
+  private readonly LOGIN_TIME_KEY = 'login_time';
+  private readonly LAST_ACTIVITY_KEY = 'last_activity';
+  private readonly REMEMBER_ME_KEY = 'remember_me';
+  private readonly PLATFORM_KEY = 'platform';
+  private readonly FIRST_LOGGED_FOR_DAY_KEY = 'superme_first_logged_for_the_day';
+  // In-memory only. Used solely for Parent Home → Add Child → Parent Home,
+  // where an unrelated request must not turn a successful child creation
+  // into an unexpected login redirect.
+  private managedChildParentSession: { token: string; userId: number; user: any } | null = null;
+
+  private isMobilePlatform: boolean = false;
+
   private apiUrl = environment.apiUrl;
 
   // Observable to track authentication state
@@ -137,25 +161,6 @@ export class AuthService {
   private familyChildCreatedSubject = new Subject<any>();
   public familyChildCreated$ = this.familyChildCreatedSubject.asObservable();
 
-  // Session timeout configuration
-  // Sessions persist until manual logout for both web and mobile platforms
-  private readonly SESSION_PERSIST_UNTIL_LOGOUT = Number.MAX_SAFE_INTEGER; // Persist indefinitely until manual logout
-  private readonly TOKEN_REFRESH_INTERVAL = 30 * 1000; // Check every 30 seconds for testing (change to 5 * 60 * 1000 for production)
-
-  // Storage keys
-  private readonly TOKEN_KEY = 'auth_token';
-  private readonly USER_ID_KEY = 'user_id';
-  private readonly LOGIN_TIME_KEY = 'login_time';
-  private readonly LAST_ACTIVITY_KEY = 'last_activity';
-  private readonly REMEMBER_ME_KEY = 'remember_me';
-  private readonly PLATFORM_KEY = 'platform';
-  private readonly FIRST_LOGGED_FOR_DAY_KEY = 'superme_first_logged_for_the_day';
-  // In-memory only. Used solely for Parent Home → Add Child → Parent Home,
-  // where an unrelated request must not turn a successful child creation
-  // into an unexpected login redirect.
-  private managedChildParentSession: { token: string; userId: number; user: any } | null = null;
-
-  private isMobilePlatform: boolean = false;
 
   constructor(
     private pkce: PkceAuthService,
@@ -209,7 +214,7 @@ export class AuthService {
    * Check if there's a valid session in localStorage
    */
   private hasValidSession(): boolean {
-    if (this.pkce.enabled && !this.pkce.token) return false;
+    if (this.pkce.enabled && !this.pkce.token && !(this.pkce.nativeDev && this.pkce.hasRefreshToken)) return false;
     const token = localStorage.getItem(this.TOKEN_KEY);
     const userId = localStorage.getItem(this.USER_ID_KEY);
     const lastActivity = localStorage.getItem(this.LAST_ACTIVITY_KEY);
@@ -808,7 +813,7 @@ export class AuthService {
     );
   }
 
-  async logout(redirectToLogin: boolean = true): Promise<void> {
+  async logout(redirectToLogin: boolean = true, refreshBeforeLogout: boolean = true): Promise<void> {
     console.log('[AuthService] Logging out user');
 
     // Capture the id before any local state is cleared, and call the backend
@@ -829,26 +834,38 @@ export class AuthService {
     // Start device-token cleanup while the old session is still identifiable,
     // but revoke all local/in-memory access immediately rather than waiting on
     // network or native sign-out operations.
-    const oidcLogout = await this.pkce.prepareLogout();
+    const oidcLogout = await this.pkce.prepareLogout(refreshBeforeLogout);
     const pushCleanup = this.pushNotifications.clearToken().catch(() => {});
     this.clearLocalUserState();
+    await flushSecureSession();
     this.analytics.clearUserId();
     this.crashlytics.clearUserId();
 
     // Logout should always stay inside the current app host. During local
     // development, sending web users to environment.publicWebUrl jumps from
     // localhost to the production marketing site and makes logout look broken.
-    const navigation = redirectToLogin && !oidcLogout
-      ? this.navCtrl.navigateRoot('/login', { animated: false })
+    const navigation = redirectToLogin && (!oidcLogout || this.pkce.nativeDev)
+      ? this.navCtrl.navigateRoot(this.pkce.nativeDev ? '/login?loggedOut=1' : '/login', { animated: false })
       : Promise.resolve(true);
 
-    await Promise.all([
-      navigation,
+    // The signed-out route must render before any optional native SDK cleanup.
+    await navigation;
+    const cleanup = Promise.all([
       pushCleanup,
-      this.authSessionCleanup.clearExternalAuthSessions()
-    ]);
+      this.authSessionCleanup.clearExternalAuthSessions(!this.pkce.nativeDev)
+    ].map(task => task.catch(() => {})));
+    if (this.pkce.nativeDev) {
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, 2500);
+        void cleanup.finally(() => { clearTimeout(timer); resolve(); });
+      });
+    } else await cleanup;
 
-    if (oidcLogout && redirectToLogin) { window.location.assign(oidcLogout); return; }
+    if (oidcLogout && redirectToLogin) {
+      if (this.pkce.nativeDev) await this.pkce.openNativeLogout(oidcLogout);
+      else window.location.assign(oidcLogout);
+      return;
+    }
 
     if (redirectToLogin && typeof window !== 'undefined' && !window.location.pathname.endsWith('/login')) {
       window.location.replace('/login');

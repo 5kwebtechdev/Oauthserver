@@ -1,3 +1,4 @@
+import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, ViewChild, OnInit, OnDestroy, Inject, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule, IonContent, Platform } from '@ionic/angular';

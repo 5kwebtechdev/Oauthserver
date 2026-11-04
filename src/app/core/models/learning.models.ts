@@ -95,7 +95,19 @@ export interface Challenge {
 /**
  * Article Interface
  */
+export interface ArticleQuestion {
+    id: number;
+    questionOrder: number;
+    questionText: string;
+    coinsForCorrectAnswer?: number;
+    hasAttachments?: boolean;
+    attachmentUrl?: string;
+    attachmentType?: string;
+    options: { id: number; optionText: string; optionOrder: number; isCorrect?: boolean }[];
+}
+
 export interface Article {
+    questions?: ArticleQuestion[];
     id: number;
     /** Stable, unique slug assigned by the backend. */
     slug?: string;

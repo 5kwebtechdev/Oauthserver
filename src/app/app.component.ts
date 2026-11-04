@@ -1,3 +1,5 @@
+import { secureTemporaryStorage as sessionStorage } from './core/storage/session-storage';
+import { sessionStorageAdapter as localStorage } from './core/storage/session-storage';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Platform } from '@ionic/angular';
 import { Router, NavigationStart, NavigationEnd, NavigationCancel, NavigationError, Event as RouterEvent } from '@angular/router';

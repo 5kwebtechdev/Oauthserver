@@ -1,3 +1,4 @@
+import { sessionStorageAdapter as localStorage } from '../../storage/session-storage';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, Input, NgZone, OnChanges, OnDestroy, OnInit, Optional } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';

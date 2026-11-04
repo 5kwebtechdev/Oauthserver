@@ -1,3 +1,5 @@
+import { secureTemporaryStorage as sessionStorage } from '../../core/storage/session-storage';
+import { sessionStorageAdapter as localStorage } from '../../core/storage/session-storage';
 import { MOOD_ASSET_ALIASES } from '../../core/models/mood-assets';
 import { FamilyActionsService } from '../../core/services/family-actions.service';
 import { Component, ElementRef, HostListener, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';

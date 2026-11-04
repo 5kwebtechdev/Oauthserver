@@ -166,6 +166,7 @@ dependencies {
     // newest build available to this user on the Play Store.
     implementation 'com.google.android.play:app-update:2.1.0'
     implementation 'com.android.installreferrer:installreferrer:2.2'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
     implementation 'androidx.credentials:credentials:1.6.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
 }

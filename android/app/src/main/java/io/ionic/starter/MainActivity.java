@@ -97,6 +97,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(io.ionic.starter.plugins.SecureSessionPlugin.class);
+        registerPlugin(io.ionic.starter.plugins.AuthWebViewPlugin.class);
+        registerPlugin(io.ionic.starter.plugins.NativeGoogleAuthPlugin.class);
         registerPlugin(ActiveTimerPlugin.class);
         registerPlugin(AppCheckPlugin.class);
         registerPlugin(CrashlyticsPlugin.class);
