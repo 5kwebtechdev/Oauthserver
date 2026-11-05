@@ -1,6 +1,7 @@
 import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
 import { flushSecureSession } from '../storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
+import { Capacitor } from '@capacitor/core';
 import { Injectable } from '@angular/core';
 import { PkceAuthService } from './pkce-auth.service';
 import { HttpClient } from '@angular/common/http';
@@ -844,7 +845,7 @@ export class AuthService {
     // Logout should always stay inside the current app host. During local
     // development, sending web users to environment.publicWebUrl jumps from
     // localhost to the production marketing site and makes logout look broken.
-    const navigation = redirectToLogin && (!oidcLogout || this.pkce.nativeDev)
+    const navigation = redirectToLogin && Capacitor.isNativePlatform() && (!oidcLogout || this.pkce.nativeDev)
       ? this.navCtrl.navigateRoot(this.pkce.nativeDev ? '/login?loggedOut=1' : '/login', { animated: false })
       : Promise.resolve(true);
 
@@ -867,8 +868,8 @@ export class AuthService {
       return;
     }
 
-    if (redirectToLogin && typeof window !== 'undefined' && !window.location.pathname.endsWith('/login')) {
-      window.location.replace('/login');
+    if (redirectToLogin && typeof window !== 'undefined') {
+      window.location.replace(Capacitor.isNativePlatform() ? '/login' : '/');
     }
   }
 
