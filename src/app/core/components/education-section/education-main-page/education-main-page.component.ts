@@ -1,3 +1,4 @@
+import { EduHubCategoryIconComponent } from '../eduhub-category-icon/eduhub-category-icon.component';
 import { ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -56,7 +57,7 @@ interface ParentShopCategoryDefinition {
     selector: 'app-education-main-page',
     standalone: true,
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    imports: [
+    imports: [EduHubCategoryIconComponent,
         CommonModule,
         IonicModule,
         RouterModule,

@@ -1,3 +1,4 @@
+import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { Subject, Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -83,6 +84,7 @@ export class BadgePopupService {
             pendingCount: res.pendingCount ?? 1,
             primaryButton: res.primaryButton || 'Awesome',
             secondaryButton: res.secondaryButton || 'View all Badges',
+            earnedDate: res.earnedDate || res.achievedAt || undefined,
         };
     }
 

@@ -12,6 +12,8 @@ const config: CapacitorConfig = {
     ]
   },
   android: {
+    // Native plugin arguments can contain OAuth callback URLs; never log them.
+    loggingBehavior: 'none',
     allowMixedContent: true,
     // Android 15+ enforces edge-to-edge rendering, so the legacy StatusBar
     // overlay flag alone cannot keep the WebView below the system bars.

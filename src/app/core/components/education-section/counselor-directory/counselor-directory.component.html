@@ -1,42 +1,21 @@
 <ion-content fullscreen class="counselor-directory-content">
   <div class="counselor-directory-page">
-    <header class="counselor-hero">
-      <div class="counselor-toolbar">
-        <div class="counselor-toolbar__title">
-          <button type="button" class="toolbar-button toolbar-button--back" aria-label="Back" (click)="goBack()">
-            <img src="assets/figma/parent-eduhub-inner/back.svg" alt="" aria-hidden="true">
-          </button>
-          <div class="counselor-toolbar__heading">
-            <h1>{{ directoryTitle }}</h1>
-            <eduhub-city-selector></eduhub-city-selector>
-          </div>
-        </div>
-        <button type="button" class="toolbar-button toolbar-button--search" [attr.aria-label]="'Search ' + directoryTitle.toLowerCase()"
-          [attr.aria-expanded]="searchOpen" (click)="toggleSearch()">
-          <img src="assets/figma/parent-eduhub-inner/search.svg" alt="" aria-hidden="true">
-        </button>
-      </div>
-
-      <div *ngIf="searchOpen" class="directory-search">
-        <img src="assets/figma/parent-eduhub-inner/search.svg" alt="" aria-hidden="true">
+    <app-counselor-header *ngIf="entityType === 'COUNSELOR'" (back)="goBack()" (refer)="referCounselor()" (search)="toggleSearch()" (filtersChange)="onCounselorDesignFilters($event)">
+      <div *ngIf="searchOpen" class="academy-live-search"><img src="assets/figma/parent-eduhub-inner/search.svg" alt=""><input #directorySearchInput type="search" [value]="searchQuery" placeholder="Search counselors" (input)="updateSearch(directorySearchInput.value)"><button type="button" aria-label="Close search" (click)="toggleSearch()">×</button></div>
+    </app-counselor-header>
+    <app-academy-design-header [listingTitle]="entityType === 'ACADEMY' ? 'Academy' : 'Tutor'" *ngIf="entityType === 'ACADEMY' || entityType === 'INDIVIDUAL'"
+      (back)="goBack()" (refer)="referCounselor()" (search)="toggleSearch()">
+      <div *ngIf="searchOpen" class="academy-live-search">
+        <img src="assets/figma/parent-eduhub-inner/search.svg" alt="">
         <input #directorySearchInput type="search" autocomplete="off"
-          [value]="searchQuery" [placeholder]="'Search ' + directoryTitle.toLowerCase()"
+          [value]="searchQuery" [placeholder]="entityType === 'ACADEMY' ? 'Search academies' : 'Search tutors'"
           (input)="updateSearch(directorySearchInput.value)">
         <button type="button" aria-label="Close search" (click)="toggleSearch()">×</button>
       </div>
-
-      <div class="counselor-hero__message">
-        <div class="counselor-speech" aria-hidden="true">
-          <img src="assets/figma/parent-eduhub-inner/speech-bubble.svg" alt="">
-          <p><span class="callout-lead">Find trusted <strong>{{ directoryTitle }}</strong></span><br>around you.</p>
-        </div>
-        <img *ngIf="isPandaPet" src="assets/figma/child-learning/header-pet.webp" class="counselor-mascot" alt="" aria-hidden="true">
-        <superme-pet *ngIf="!isPandaPet" class="counselor-mascot" mood="happy" [size]="120"></superme-pet>
-      </div>
-    </header>
+    </app-academy-design-header>
 
     <main class="counselor-main">
-      <button type="button" class="counselor-refer" (click)="referCounselor()">
+      <button *ngIf="false" type="button" class="counselor-refer" (click)="referCounselor()">
         <img src="assets/figma/parent-eduhub-inner/refer-listing.webp" alt="" aria-hidden="true">
         <span class="counselor-refer__copy">
           <strong>{{ entityType === 'TUTOR' ? 'Know a great tutor?' : 'Know a ' + singularTitle + '?' }}</strong>
@@ -63,7 +42,7 @@
           </div>
         </header>
 
-        <div class="counselor-filter-row" *ngIf="!isLoading">
+        <div class="counselor-filter-row" *ngIf="!isLoading && entityType !== 'COUNSELOR'">
           <label class="tutor-scope-select" *ngIf="entityType === 'INDIVIDUAL'">Scope
             <select [value]="tutorScope" (change)="setTutorScope($any($event.target).value)">
               <option value="CITY">Only within the selected city</option>
@@ -114,7 +93,7 @@
         <div class="counselor-list" *ngIf="!isLoading && !errorMessage && visibleCounselors.length">
           <ng-container *ngFor="let counselor of visibleCounselors; let index = index; trackBy: trackCounselor">
             <app-counselor-card [counselor]="counselor" [guest]="isGuestView" [education]="entityType !== 'COUNSELOR'" [categoryKey]="educationFilters?.categoryKey || ''" (viewProfile)="openProfile($event)"></app-counselor-card>
-            <ad-banner *ngIf="index === 2" class="counselor-ad" [screen]="eduAdScreen" variant="eduhub-inner" aria-label="Featured EduHub offers"></ad-banner>
+            <ad-banner *ngIf="index === 3" class="counselor-ad" [screen]="eduAdScreen" variant="eduhub-inner" aria-label="Featured EduHub offers"></ad-banner>
           </ng-container>
         </div>
       </section>

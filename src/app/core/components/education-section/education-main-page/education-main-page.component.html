@@ -70,8 +70,7 @@
                             [attr.aria-label]="'Open ' + category.label"
                             (click)="openParentCategory(category)">
                             <span class="parent-eduhub-card__image" aria-hidden="true">
-                                <img [src]="category.image" alt="" loading="lazy"
-                                    (error)="onCategoryImageError($event, category)">
+                                <app-eduhub-category-icon [category]="category.id"></app-eduhub-category-icon>
                             </span>
                             <span class="parent-eduhub-card__copy">
                                 <span class="parent-eduhub-card__label">{{ category.displayTitle || category.label }}</span>

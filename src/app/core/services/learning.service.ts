@@ -1,3 +1,4 @@
+import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, catchError, map, of, tap, throwError } from 'rxjs';
@@ -24,10 +25,21 @@ export interface ArticleAssignmentResponse {
     assignedAt: string;
 }
 
+export interface ArticleAnswerResult {
+    articleId: number;
+    completed: boolean;
+    questionCoinsAwarded: number;
+    answers: { questionId: number; selectedOptionId: number; correct: boolean; coinsAwarded: number }[];
+}
+
 @Injectable({
     providedIn: 'root'
 })
 export class LearningService {
+    submitArticleAnswers(articleId: number, questionAnswers: Record<number, number>): Observable<ArticleAnswerResult> {
+        return this.http.post<ArticleAnswerResult>(`${this.apiUrl}/articles/${articleId}/submit-answers`,
+            { questionAnswers }, { headers: this.getHeaders() });
+    }
     private apiUrl = environment.apiUrl;
 
     // Cache for challenges and articles
@@ -216,6 +228,7 @@ export class LearningService {
                         || (forUserId != null && String(forUserId) !== submittingUserId)) return;
                     const result = response?.data ?? response;
                     if (result?.success === false) return;
+                    if (result?.walletUserId != null && String(result.walletUserId) !== submittingUserId) return;
                     this.userService.updateCoinBalance(result?.totalCoins ?? result?.total_coins);
                 })
             );

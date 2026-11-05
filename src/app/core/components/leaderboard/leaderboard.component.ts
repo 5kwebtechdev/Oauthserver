@@ -188,7 +188,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy, ViewWillEnter, V
     if (this.failedAvatars.has(key)) return this.defaultAvatarUrl;
     const value = user.avatar?.trim();
     if (value && (/^https?:\/\//i.test(value) || value.startsWith('assets/'))) return value;
-    const asset = this.avatars.getAvatarAsset(value);
+    const asset = this.avatars.getLeaderboardAvatar(value, user.age);
     return asset?.value ?? this.defaultAvatarUrl;
   }
 

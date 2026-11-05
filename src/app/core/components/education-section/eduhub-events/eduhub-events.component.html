@@ -1,51 +1,9 @@
 <ion-content fullscreen class="eduhub-events-content">
   <div class="eduhub-events-page">
-    <header class="events-hero">
-      <div class="events-toolbar">
-        <div class="events-toolbar__title">
-          <button type="button" class="toolbar-button toolbar-button--back" aria-label="Back" (click)="goBack()">
-            <img src="assets/figma/parent-eduhub-inner/back.svg" alt="" aria-hidden="true">
-          </button>
-          <div class="events-toolbar__heading">
-            <h1>{{ title }}</h1>
-            <eduhub-city-selector></eduhub-city-selector>
-          </div>
-        </div>
-
-        <button type="button" class="toolbar-button toolbar-button--search" aria-label="Search listings"
-          [attr.aria-expanded]="searchOpen" (click)="toggleSearch()">
-          <img src="assets/figma/parent-eduhub-inner/search.svg" alt="" aria-hidden="true">
-        </button>
-      </div>
-
-      <div class="events-search" *ngIf="searchOpen">
-        <img src="assets/figma/parent-eduhub-inner/search.svg" alt="" aria-hidden="true">
-        <input #searchInput type="search" autocomplete="off" [value]="searchQuery"
-          [placeholder]="'Search ' + title.toLowerCase()"
-          (input)="updateSearch(searchInput.value)">
-        <button type="button" aria-label="Close search" (click)="toggleSearch()">×</button>
-      </div>
-
-      <div class="events-hero__content">
-        <div class="events-speech" aria-hidden="true">
-          <img src="assets/figma/parent-eduhub-inner/speech-bubble.svg" alt="">
-          <p><span class="callout-lead">Find exciting <strong>{{ title }}</strong></span><br>around you.</p>
-        </div>
-        <img *ngIf="isPandaPet" class="events-mascot" src="assets/figma/child-learning/header-pet.webp" alt="" aria-hidden="true">
-        <superme-pet *ngIf="!isPandaPet" class="events-mascot" mood="happy" [size]="120"></superme-pet>
-      </div>
-    </header>
-
+    <app-event-header (back)="goBack()" (search)="toggleSearch()" (refer)="referForListing()" (filtersChange)="onDesignFilters($event)">
+      <div class="event-live-search" *ngIf="searchOpen"><img src="assets/figma/parent-eduhub-inner/search.svg" alt=""><input #searchInput type="search" [value]="searchQuery" placeholder="Search events and workshops" (input)="updateSearch(searchInput.value)"><button type="button" aria-label="Close search" (click)="toggleSearch()">×</button></div>
+    </app-event-header>
     <main class="events-main">
-      <button type="button" class="refer-card" (click)="referForListing()">
-        <img class="refer-card__icon" src="assets/figma/parent-eduhub-inner/refer-listing.webp" alt="" aria-hidden="true">
-        <span class="refer-card__copy">
-          <strong>Know an Organizer?</strong>
-          <small>Refer them to get listed on EduHub.</small>
-        </span>
-        <span class="refer-card__cta">Refer for listing</span>
-      </button>
-
       <section class="events-section" aria-labelledby="events-nearby-title">
         <header class="events-section__header">
           <div class="events-section__copy">
@@ -96,7 +54,7 @@
           <ng-container *ngFor="let item of visibleItems; let index = index; trackBy: trackItem">
             <app-eduhub-event-card [item]="item" [entityType]="itemEntityType(item)" (viewDetails)="openDetails($event)"></app-eduhub-event-card>
 
-            <ad-banner *ngIf="index === 2" class="events-ad" [screen]="eduAdScreen" variant="eduhub-inner"
+            <ad-banner *ngIf="index === 3" class="events-ad" [screen]="eduAdScreen" variant="eduhub-inner"
               aria-label="Featured EduHub offers"></ad-banner>
           </ng-container>
         </div>

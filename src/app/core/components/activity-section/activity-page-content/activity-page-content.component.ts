@@ -1,3 +1,4 @@
+import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
@@ -575,7 +576,8 @@ export class ActivityPageContentComponent implements OnInit, OnDestroy {
     }
 
     get showsPlannerEvents(): boolean {
-        return this.childCalendarTab === 'all' || this.childCalendarTab === 'planner';
+        // Figma keeps Upcoming Events above the category tabs for every tab.
+        return true;
     }
 
     get hasChildCalendarContent(): boolean {

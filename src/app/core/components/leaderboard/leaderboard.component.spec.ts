@@ -25,7 +25,7 @@ describe('LeaderboardComponent', () => {
     const getGroups = jasmine.createSpy('getGroups').and.returnValue(of([]));
     const component = new LeaderboardComponent(
       { getLeaderboard, getGroups } as any,
-      { getAvatarAsset: () => null, getFallbackAvatar: () => ({ value: 'assets/avatar/ChildAvatar.webp' }) } as any,
+      { getLeaderboardAvatar: () => null, getFallbackAvatar: () => ({ value: 'assets/avatar/ChildAvatar.webp' }) } as any,
       { back: () => {} } as any
     );
     return { component, getLeaderboard, getGroups };
@@ -108,7 +108,7 @@ describe('LeaderboardComponent', () => {
       imports: [LeaderboardComponent],
       providers: [
         { provide: CoinLeaderboardService, useValue: { getLeaderboard: () => of(response) } },
-        { provide: AvatarService, useValue: { getAvatarAsset: () => null, getFallbackAvatar: () => ({ value: 'assets/avatar/ChildAvatar.webp' }) } },
+        { provide: AvatarService, useValue: { getLeaderboardAvatar: () => null, getFallbackAvatar: () => ({ value: 'assets/avatar/ChildAvatar.webp' }) } },
         { provide: Location, useValue: { back: () => {} } }
       ]
     }).compileComponents();

@@ -1,3 +1,6 @@
+import { CounselorHeaderComponent } from '../counselor-design/counselor-header/counselor-header.component';
+import { CounselorFilterState } from '../counselor-design/counselor-filters/counselor-filters.data';
+import { TutorHeaderComponent as AcademyDesignHeaderComponent } from '../academy-design-header/tutor-header.component';
 import { CommonModule, Location } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,11 +28,16 @@ type FilterTab = 'specialization' | 'experience';
 @Component({
   selector: 'app-counselor-directory',
   standalone: true,
-  imports: [CommonModule, IonicModule, AdBannerComponent, FooterComponent, SupermePetComponent, EduHubCitySelectorComponent, TutorAllFilterComponent, CounselorCardComponent],
+  imports: [CounselorHeaderComponent,AcademyDesignHeaderComponent,CommonModule, IonicModule, AdBannerComponent, FooterComponent, SupermePetComponent, EduHubCitySelectorComponent, TutorAllFilterComponent, CounselorCardComponent],
   templateUrl: './counselor-directory.component.html',
   styleUrls: ['./counselor-directory.component.scss']
 })
 export class CounselorDirectoryComponent implements OnInit, OnDestroy {
+  counselorDesignFilters: CounselorFilterState = { selections: {} };
+  onCounselorDesignFilters(filters: CounselorFilterState): void {
+    this.counselorDesignFilters = filters;
+    this.selectedSpecializations = new Set(filters.selections['specialization'] || []);
+  }
   readonly loadingCards = [0, 1, 2];
   @ViewChild('directorySearchInput') private directorySearchInput?: ElementRef<HTMLInputElement>;
 
@@ -173,7 +181,7 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
 
   get visibleCounselors(): Tutor[] {
     const city = this.entityType === 'INDIVIDUAL' && this.tutorScope !== 'CITY' ? '' : this.selectedCity;
-    return this.counselors.filter(counselor => {
+    const results = this.counselors.filter(counselor => {
       const specializations = this.getSpecializations(counselor);
       const experience = this.getExperienceFilterValue(counselor);
       const searchableText = [
@@ -194,9 +202,13 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
         ].filter(Boolean).join(' '))))
         && (!this.selectedSpecializations.size || specializations.some(value =>
           Array.from(this.selectedSpecializations).some(selected => this.normalizeSpecialization(selected) === this.normalizeSpecialization(value))))
+        && (this.entityType !== 'COUNSELOR' || !this.counselorDesignFilters.selections['mode']?.length || this.counselorDesignFilters.selections['mode'].some(mode => formatContactModes(counselor.contactModes || []).toLowerCase().includes(mode.toLowerCase())))
         && (!this.selectedExperience.size || this.selectedExperience.has(experience))
         && (!this.searchQuery.trim() || searchableText.includes(this.searchQuery.trim().toLocaleLowerCase()));
     });
+    const sort = this.entityType === 'COUNSELOR' ? this.counselorDesignFilters.selections['sort']?.[0] : '';
+    if (sort) results.sort((a, b) => (Number(a.hourlyRate || a.fees || 0) - Number(b.hourlyRate || b.fees || 0)) * (sort === 'Price: High to Low' ? -1 : 1));
+    return results;
   }
 
   get specializationOptions(): string[] {
