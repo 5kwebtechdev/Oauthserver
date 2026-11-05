@@ -14,6 +14,7 @@ import { ShareLinkService } from '../../../services/share-link.service';
   styleUrls: ['./eduhub-event-card.component.scss']
 })
 export class EduHubEventCardComponent {
+  @Input() homePreview = false;
   @Input({ required: true }) item!: EduHubEventItem;
   @Input() entityType: EduHubEventEntityType = 'Events';
   @Output() viewDetails = new EventEmitter<EduHubEventItem>();

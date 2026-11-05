@@ -193,18 +193,13 @@
   align-items: center;
   justify-content: center;
 
-  img {
-    display: block;
-    flex-shrink: 0;
-    max-width: none;
+  app-eduhub-category-icon {
+    display: flex;
+    flex: 0 0 56px;
     width: 56px;
     height: 56px;
-    object-fit: contain;
   }
 }
-
-.eduhub-category[data-category='tutors'] .eduhub-category__image img { width: 60px; height: 60px; }
-.eduhub-category[data-category='academies'] .eduhub-category__image img { width: 84px; height: 84px; }
 
 .eduhub-loading {
   display: flex;
@@ -523,4 +518,11 @@
   .eduhub-tutor {
     flex-basis: min(280px, calc(100vw - 48px));
   }
+}
+
+.eduhub-education-preview {
+  display: block;
+  flex: 0 0 min(280px, calc(100vw - 48px));
+  min-width: 0;
+  scroll-snap-align: start;
 }

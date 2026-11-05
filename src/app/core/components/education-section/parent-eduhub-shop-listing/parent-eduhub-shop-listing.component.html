@@ -1,6 +1,6 @@
 <ion-content fullscreen class="parent-eduhub-inner-content">
   <div class="parent-eduhub-inner-page">
-    <header class="directory-hero">
+    <header class="directory-hero" *ngIf="!isStationeryDesign && !isBookstoreDesign && !isSportsShopDesign">
       <div class="directory-toolbar">
         <div class="directory-toolbar__title">
           <button type="button" class="icon-button icon-button--back" aria-label="Back" (click)="goBack()">
@@ -37,8 +37,17 @@
       </div>
     </header>
 
+    <app-stationery-shop-header *ngIf="isStationeryDesign" (back)="goBack()" (search)="toggleSearch()" (refer)="referForListing()">
+      <div class="stationery-live-search" *ngIf="searchOpen"><img src="assets/figma/parent-eduhub-inner/search.svg" alt=""><input #searchInput type="search" [value]="searchQuery" placeholder="Search stationery shops" (input)="updateSearch(searchInput.value)"><button type="button" aria-label="Close search" (click)="toggleSearch()">×</button></div>
+    </app-stationery-shop-header>
+    <app-bookstore-header *ngIf="isBookstoreDesign" (back)="goBack()" (search)="toggleSearch()" (refer)="referForListing()">
+      <div class="stationery-live-search" *ngIf="searchOpen"><img src="assets/figma/parent-eduhub-inner/search.svg" alt=""><input #searchInput type="search" [value]="searchQuery" placeholder="Search bookstores" (input)="updateSearch(searchInput.value)"><button type="button" aria-label="Close search" (click)="toggleSearch()">×</button></div>
+    </app-bookstore-header>
+    <app-sports-shop-header *ngIf="isSportsShopDesign" (back)="goBack()" (search)="toggleSearch()" (refer)="referForListing()">
+      <div class="stationery-live-search" *ngIf="searchOpen"><img src="assets/figma/parent-eduhub-inner/search.svg" alt=""><input #searchInput type="search" [value]="searchQuery" placeholder="Search sports shops" (input)="updateSearch(searchInput.value)"><button type="button" aria-label="Close search" (click)="toggleSearch()">×</button></div>
+    </app-sports-shop-header>
     <main class="directory-main">
-      <button type="button" class="refer-card" (click)="referForListing()">
+      <button *ngIf="!isStationeryDesign && !isBookstoreDesign && !isSportsShopDesign" type="button" class="refer-card" (click)="referForListing()">
         <span class="refer-card__icon" aria-hidden="true">
           <img src="assets/figma/parent-eduhub-inner/refer-listing.webp" alt="">
         </span>

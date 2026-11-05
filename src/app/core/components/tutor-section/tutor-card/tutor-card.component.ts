@@ -1,3 +1,4 @@
+import { EduHubCategoryIconComponent } from '../../education-section/eduhub-category-icon/eduhub-category-icon.component';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, Input, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
@@ -92,7 +93,7 @@ interface EduHubPreview {
   selector: 'tutor-card',
   templateUrl: './tutor-card.component.html',
   styleUrls: ['./tutor-card.component.scss'],
-  imports: [CommonModule, IonicModule, ProfileImageComponent, EduHubCitySelectorComponent, EduHubEventCardComponent, EduHubShopCardComponent, CounselorCardComponent, PgHostelCardComponent],
+  imports: [EduHubCategoryIconComponent,CommonModule, IonicModule, ProfileImageComponent, EduHubCitySelectorComponent, EduHubEventCardComponent, EduHubShopCardComponent, CounselorCardComponent, PgHostelCardComponent],
   standalone: true
 })
 export class TutorCardComponent implements OnInit, OnDestroy {
