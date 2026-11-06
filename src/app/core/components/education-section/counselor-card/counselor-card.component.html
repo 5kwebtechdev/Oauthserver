@@ -33,13 +33,16 @@
     <span class="education-listing__mode" [title]="getAvailability(counselor)">
       <img src="assets/figma/eduhub-cards/mode.svg" alt="">{{ getAvailability(counselor) || 'Not specified' }}
     </span>
-    <button type="button" class="education-listing__like" [class.is-liked]="isLiked(counselor)"
+    <span *ngIf="homePreview" class="education-listing__like" [attr.aria-label]="(likeCount | number) + ' likes'">
+      <span><img src="assets/figma/eduhub-cards/heart.svg" alt=""></span>{{ likeCount | number }}
+    </span>
+    <button *ngIf="!homePreview" type="button" class="education-listing__like" [class.is-liked]="isLiked(counselor)"
       [disabled]="isLikePending(counselor)" [attr.aria-pressed]="isLiked(counselor)"
       [attr.aria-label]="(isLiked(counselor) ? 'Unlike ' : 'Like ') + getName(counselor)"
       (click)="toggleLike($event, counselor)">
       <span><img src="assets/figma/eduhub-cards/heart.svg" alt=""></span>{{ likeCount | number }}
     </button>
-    <button *ngIf="!education" type="button" class="education-listing__share" aria-label="Share counselor" (click)="shareCounselor(counselor)"><img src="assets/figma/parent-eduhub-inner/share.svg" alt=""></button>
+    <button *ngIf="!education && !homePreview" type="button" class="education-listing__share" aria-label="Share counselor" (click)="shareCounselor(counselor)"><img src="assets/figma/parent-eduhub-inner/share.svg" alt=""></button>
   </div>
   <button *ngIf="guest" type="button" class="education-listing__login" (click)="viewProfile.emit(counselor)">Log in</button>
 </article>
