@@ -77,7 +77,12 @@ export class CounselorCardComponent implements OnChanges, OnDestroy {
     };
     return (fields[group.key] || []).reduce<{ label: string; value: string; icon: string }[]>((rows, [source, label, icon]) => {
       const row = group.rows.find(item => item.label === source);
-      if (row) rows.push({ label, value: row.value, icon });
+      if (row) {
+        const value = source === 'Class'
+          ? row.value.replace(/\bclass\s+/gi, '').trim()
+          : row.value;
+        rows.push({ label, value, icon });
+      }
       return rows;
     }, []);
   }
@@ -112,7 +117,7 @@ export class CounselorCardComponent implements OnChanges, OnDestroy {
       PER_COURSE: 'Course',
       PER_SUBJECT: 'Subject'
     };
-    return `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)} / ${labels[String(counselor.feeType)] || (this.education ? 'Hour' : 'Session')}`;
+    return `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)}/${(labels[String(counselor.feeType)] || (this.education ? 'Hour' : 'Session')).toLowerCase()}`;
   }
 
   private getSpecializations(counselor: Tutor): string[] {

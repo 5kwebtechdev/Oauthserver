@@ -35,8 +35,8 @@ android {
         applicationId = "com.superme.app"
         minSdk = 26
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = 52
-        versionName = "0.1.19"
+        versionCode = 56
+        versionName = "0.1.24"
         manifestPlaceholders = [    
             deeplinkHost: envOrProp('DEEPLINK_HOST') ?: 'supermeapp.com',
             deeplinkScheme: envOrProp('DEEPLINK_SCHEME') ?: 'superme'

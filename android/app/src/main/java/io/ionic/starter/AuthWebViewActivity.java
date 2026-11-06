@@ -25,10 +25,10 @@ public final class AuthWebViewActivity extends Activity {
     private final android.os.Handler timeoutHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable logoutTimeout = () -> finishError("logout_timeout");
     private static final Set<String> NAVIGATION_HOSTS = new HashSet<>(Arrays.asList(
-        "auth.supermeapp.com", "accounts.google.com", "appleid.apple.com"
+        "auth.supermeapp.com", "sso.supermeapp.com", "accounts.google.com", "appleid.apple.com"
     ));
     private static final Set<String> RESOURCE_HOSTS = new HashSet<>(Arrays.asList(
-        "auth.supermeapp.com", "accounts.google.com", "appleid.apple.com",
+        "auth.supermeapp.com", "sso.supermeapp.com", "accounts.google.com", "appleid.apple.com",
         "challenges.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com",
         "www.gstatic.com", "ssl.gstatic.com"
     ));

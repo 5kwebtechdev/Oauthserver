@@ -646,7 +646,7 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
       PER_COURSE: 'Course',
       PER_SUBJECT: 'Subject'
     };
-    return `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)} / ${labels[String(counselor.feeType)] || 'Session'}`;
+    return `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)}/${(labels[String(counselor.feeType)] || 'Session').toLowerCase()}`;
   }
 
   trackCounselor(_: number, counselor: Tutor): number {

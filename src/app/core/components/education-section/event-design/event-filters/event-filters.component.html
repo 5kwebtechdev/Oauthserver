@@ -13,7 +13,7 @@
   </button>
 
   @for (field of barFields; track field.id) {
-    <button type="button" class="tf-chip" [class.is-on]="countOf(applied(), field.id) > 0" [disabled]="field.id === 'mode'" [attr.title]="field.id === 'mode' ? 'Mode filtering requires listing mode data' : null" (click)="openSheet(field.id)">
+    <button type="button" class="tf-chip" [class.is-on]="countOf(applied(), field.id) > 0" (click)="openSheet(field.id)">
       {{ field.label }}
       @if (countOf(applied(), field.id) > 0) {
         <span class="tf-badge">{{ countOf(applied(), field.id) }}</span>

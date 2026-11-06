@@ -1,4 +1,5 @@
 export const environment = {
+  androidOAuth: { enabled: true, clientId: 'supermeapp-dev-android', redirectUri: 'superme://oauth/dev/callback', logoutRedirectUri: 'superme://oauth/dev/logout' },
   oauth: { enabled: true, issuer: 'https://sso.supermeapp.com', clientId: 'supermeapp-web-prod' },
   production: true,
   apiUrl: 'https://api.supermeapp.com/v1',

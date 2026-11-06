@@ -3,6 +3,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 import java.util.Collections;
 public class AuthWebViewPolicyTest {
+    @Test public void productionUsesSameContractOnSsoHost() {
+        assertTrue(AuthWebViewPolicy.validStart(start.replace("auth.supermeapp.com", "sso.supermeapp.com")));
+        assertTrue(AuthWebViewPolicy.validStart("https://sso.supermeapp.com/android-dev-logout?post_logout_redirect_uri=superme%3A%2F%2Foauth%2Fdev%2Flogout"));
+        assertEquals("/signup", AuthWebViewPolicy.accountRoute("https://supermeapp.com/app/signup"));
+        assertFalse(AuthWebViewPolicy.validStart(start.replace("auth.supermeapp.com", "sso.supermeapp.com.evil.invalid")));
+    }
     private final String start = "https://auth.supermeapp.com/oauth2/authorize?client_id=supermeapp-dev-android&response_type=code&redirect_uri=superme%3A%2F%2Foauth%2Fdev%2Fcallback&code_challenge_method=S256&code_challenge=challenge&state=random-state&nonce=random-nonce";
     @Test public void acceptsOnlyExactHostedGoogleSecurityPage() {
         assertTrue(AuthWebViewPolicy.validStart("https://auth.supermeapp.com/android-dev/google-security?transaction=tx"));

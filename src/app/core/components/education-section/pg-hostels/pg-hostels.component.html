@@ -5,7 +5,6 @@
     </app-hostel-header>
     <section class="results" aria-live="polite">
       <div class="results-heading"><div><h2>PG/Hostels near you</h2><p>Classifieds listings only. Contact sellers directly to enquire or buy.</p></div><span class="verified-chip">Verified <img [src]="asset + 'listing-chevron-left.svg'" alt=""></span></div>
-      <button class="filter-trigger" type="button" (click)="openFilters()" [attr.aria-label]="hasActiveFilters ? 'Filters applied. Open filters' : 'Open filters'"><img [src]="asset + 'listing-page-info.svg'" alt="">More filters <img class="chevron" [src]="asset + 'listing-chevron-left.svg'" alt=""></button>
       <p class="state" *ngIf="loading">Loading PG / Hostels…</p>
       <div class="state" *ngIf="!loading && error"><p>{{ error }}</p><button type="button" (click)="load()">Try again</button></div>
       <p class="state" *ngIf="!loading && !error && !items.length">No PG / Hostels match these filters. Try changing the city or clearing a filter.</p>

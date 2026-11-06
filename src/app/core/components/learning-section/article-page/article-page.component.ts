@@ -453,7 +453,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
 
     try {
       await Share.share({
-        title: this.article.title,
+        // Some share targets append the subject to the message. Keep the
+        // article title only in the message so it isn't repeated.
         text: this.article.title,
         url: this.getPublicArticleUrl(),
         dialogTitle: `Share ${this.article.title}`

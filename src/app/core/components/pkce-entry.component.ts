@@ -6,7 +6,7 @@ import { SupermeLoadingComponent } from './superme-loading/superme-loading.compo
 import { PkceAuthService } from '../services/pkce-auth.service';
 import { AuthService } from '../services/auth.service';
 import { OnboardingStateService } from '../services/onboarding-state.service';
-@Component({ standalone: true, imports: [CommonModule, SupermeLoadingComponent], template: `<app-superme-loading [visible]="busy && !failed && !pkce.error"></app-superme-loading><main *ngIf="!pkce.nativeDev && (failed || pkce.error)" style="padding:2rem;text-align:center"><p role="alert">{{ pkce.error || message }}</p><button (click)="retry()">Try again</button></main>` })
+@Component({ standalone: true, imports: [CommonModule, SupermeLoadingComponent], template: `<app-superme-loading [visible]="busy && !failed && !pkce.error"></app-superme-loading><main *ngIf="(failed || pkce.error) && !message.startsWith('You are signed out.')" style="padding:2rem;text-align:center"><p role="alert">{{ pkce.error || message }}</p><button (click)="retry()">Try again</button></main>` })
 export class PkceEntryComponent implements OnInit {
   message = 'Signing you in…'; failed = false; busy = true;
   constructor(public pkce: PkceAuthService, private auth: AuthService,

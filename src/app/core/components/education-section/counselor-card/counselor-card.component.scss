@@ -21,3 +21,6 @@
 
 // Tutor/academy variants from EduHub Card Revamp. Counselor cards above retain
 // their own layout; the same listing data and handlers power both presentations.
+.education-listing__photo.education-listing__photo--counselor app-profile-image.eduhub-fallback {
+  transform: none;
+}

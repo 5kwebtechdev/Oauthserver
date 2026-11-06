@@ -2,7 +2,7 @@
   <button type="button" class="education-listing__profile"
     [attr.aria-label]="(guest ? 'Log in to view ' : 'View profile for ') + getName(counselor)"
     (click)="viewProfile.emit(counselor)">
-    <span class="education-listing__photo">
+    <span class="education-listing__photo" [class.education-listing__photo--counselor]="!education && counselor.entityType !== 'ACADEMY'">
       <app-profile-image [fallbackCategory]="counselor.entityType === 'ACADEMY' ? 'academy' : (education ? 'tutor' : 'counselor')"
         [src]="getProfileImage(counselor)" [name]="getName(counselor)" [alt]="getName(counselor) + ' profile image'">
       </app-profile-image>

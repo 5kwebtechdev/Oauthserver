@@ -27,12 +27,12 @@ public final class AuthWebViewPolicy {
     /** Known account links hand back to native routing; never load the frontend in auth WebView. */
     public static String accountRoute(String value) {
         try {
-            if (!secureHost(value, java.util.Collections.singleton("devapk.supermeapp.com"))) return null;
+            if (!secureHost(value, Set.of("devapk.supermeapp.com", "supermeapp.com"))) return null;
             URI uri = new URI(value);
             if (uri.getFragment() != null) return null;
             switch (uri.getRawPath()) {
-                case "/": case "/signup": case "/sign-up": return "/signup";
-                case "/forgot-password": return "/forgot-password";
+                case "/": case "/signup": case "/sign-up": case "/app/signup": return "/signup";
+                case "/forgot-password": case "/app/forgot-password": return "/forgot-password";
                 default: return null;
             }
         } catch (Exception error) { return null; }
@@ -40,7 +40,7 @@ public final class AuthWebViewPolicy {
     public static boolean googleAction(String value) { return "superme://oauth/dev/google".equals(value); }
     public static boolean validStart(String value) {
         try {
-            if (!secureHost(value, java.util.Collections.singleton("auth.supermeapp.com"))) return false;
+            if (!secureHost(value, Set.of("auth.supermeapp.com", "sso.supermeapp.com"))) return false;
             URI uri = new URI(value);
             Map<String, String> params = new HashMap<>();
             for (String pair : uri.getRawQuery().split("&")) {

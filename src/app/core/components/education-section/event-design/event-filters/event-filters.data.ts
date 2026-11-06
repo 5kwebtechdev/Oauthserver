@@ -38,7 +38,7 @@ const MODE_FIELD: EventFilterField = { id: 'mode', label: 'Mode', options: ['Onl
 const DATE_FIELD: EventFilterField = { id: DATE_FIELD_ID, label: 'Date', options: [], calendar: true };
 
 /** Tabs in the filter sheet. */
-export const EVENT_FILTER_FIELDS = [SORT_FIELD, DATE_FIELD];
+export const EVENT_FILTER_FIELDS = [SORT_FIELD, MODE_FIELD, DATE_FIELD];
 
 /** Dropdown chips in the filter bar. */
 export const BAR_FILTER_FIELDS = [SORT_FIELD, MODE_FIELD];

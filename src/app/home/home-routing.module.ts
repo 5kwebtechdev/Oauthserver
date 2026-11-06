@@ -18,7 +18,7 @@ const routes: Routes = [
     canActivate: [startupGuard]
   }, {
     path: 'login',
-    component: Capacitor.getPlatform() === 'android' && !environment.production && (environment as any).androidOAuth?.enabled === true ? PkceEntryComponent : LoginComponent,
+    component: Capacitor.getPlatform() === 'android' && (environment as any).androidOAuth?.enabled === true ? PkceEntryComponent : LoginComponent,
     canActivate: [guestGuard]
   }, {
     path: 'sign-up',

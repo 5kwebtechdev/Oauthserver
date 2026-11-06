@@ -449,13 +449,13 @@ export class TutorProfileComponent implements OnInit, OnDestroy {
 
   getFeeTypeString(): string {
     const labels: Record<string, string> = {
-      PER_HOUR: '/ Hour',
-      PER_MONTH: '/Month',
-      PER_SESSION: '/Session',
-      PER_COURSE: '/Course',
-      PER_SUBJECT: '/Subject'
+      PER_HOUR: '/hour',
+      PER_MONTH: '/month',
+      PER_SESSION: '/session',
+      PER_COURSE: '/course',
+      PER_SUBJECT: '/subject'
     };
-    return labels[String(this.tutor?.feeType || '')] || '/ Hour';
+    return labels[String(this.tutor?.feeType || '')] || '/hour';
   }
 
   isChildUser(): boolean {
@@ -546,7 +546,7 @@ export class TutorProfileComponent implements OnInit, OnDestroy {
     const fee = this.getHourlyRate();
     const feeTypes: Record<string, string> = { PER_SESSION: 'Session', PER_HOUR: 'Hour', PER_MONTH: 'Month', PER_COURSE: 'Course', PER_SUBJECT: 'Subject' };
     return fee > 0
-      ? `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)} / ${feeTypes[String(this.tutor?.feeType)] || 'Session'}`
+      ? `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(fee)}/${(feeTypes[String(this.tutor?.feeType)] || 'Session').toLowerCase()}`
       : 'Not specified';
   }
 

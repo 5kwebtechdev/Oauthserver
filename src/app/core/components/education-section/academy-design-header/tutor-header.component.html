@@ -68,5 +68,12 @@
   </div>
 </div>
 
-<button class="academy-refer" type="button" (click)="refer.emit()">Know {{ listingTitle() === 'Academy' ? 'an Academy' : 'a Tutor' }}? <strong>Refer for listing →</strong></button>
+<div class="academy-refer">
+  <img class="academy-refer__icon" [src]="assetBase() + '/refer-megaphone.webp'" alt="">
+  <div class="academy-refer__copy">
+    <p>Know {{ listingTitle() === 'Academy' ? 'an Academy' : 'a Tutor' }}?</p>
+    <small>Refer them to get listed on EduHub.</small>
+  </div>
+  <button type="button" (click)="refer.emit()">Refer for listing</button>
+</div>
 <ng-content></ng-content>

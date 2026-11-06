@@ -22,7 +22,8 @@ class NativeGoogleSignInError extends Error {}
 @Injectable({ providedIn: 'root' })
 export class PkceAuthService {
   private readonly androidConfig = (environment as any).androidOAuth;
-  readonly nativeDev = Capacitor.getPlatform() === 'android' && !environment.production && this.androidConfig?.enabled === true;
+  // Kept as nativeDev for compatibility with existing callers; enabled per build config.
+  readonly nativeDev = Capacitor.getPlatform() === 'android' && this.androidConfig?.enabled === true;
   readonly enabled = environment.oauth.enabled && (!Capacitor.isNativePlatform() || this.nativeDev);
   private nativeDiscovery?: Promise<void>;
   private stagedOidc?: Map<string, string | null>;
@@ -239,7 +240,7 @@ export class PkceAuthService {
     if (!this.nativeDiscovery) {
       this.nativeDiscovery = this.oauth.loadDiscoveryDocument().then(() => undefined).catch(() => {
         this.nativeDiscovery = undefined;
-        throw new Error('Unable to connect to DEV sign in. Check your connection and try again.');
+        throw new Error('Unable to connect to secure sign in. Please check your connection and try again.');
       });
     }
     return this.nativeDiscovery;
@@ -294,7 +295,7 @@ export class PkceAuthService {
     try {
       if (typeof transaction.transactionId !== 'string' || !transaction.transactionId || !(transaction.expires_in > 0 && transaction.expires_in <= 300)) throw new Error();
       const securityUrl = new URL(transaction.securityCheckUrl);
-      if (securityUrl.origin !== 'https://auth.supermeapp.com' || securityUrl.pathname !== '/android-dev/google-security'
+      if (securityUrl.origin !== environment.oauth.issuer || securityUrl.pathname !== '/android-dev/google-security'
           || securityUrl.username || securityUrl.password || securityUrl.hash
           || securityUrl.searchParams.getAll('transaction').length !== 1
           || securityUrl.searchParams.get('transaction') !== transaction.transactionId) throw new Error();

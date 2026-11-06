@@ -279,6 +279,7 @@ $pinned-lift: 8px; // the pinned bar sits this much tighter under the status bar
   // Side room so the pop (and the glyph's own overhang) never clips the first or last letter.
   padding: 0 0.08em;
   margin: 0 -0.08em;
+  margin-inline-end: 0.16em;
 }
 
 // Text is painted by a gradient (all tutor600 except one tutor400 band) so the sheen can travel
