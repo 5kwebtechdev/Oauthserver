@@ -1,4 +1,6 @@
+import { EduHubDirectorySearchComponent } from '../eduhub-directory-search/eduhub-directory-search.component';
 import { EventHeaderComponent } from '../event-design/event-header/event-header.component';
+import { EventFiltersComponent } from '../event-design/event-filters/event-filters.component';
 import { EventFilterState } from '../event-design/event-filters/event-filters.data';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
@@ -34,7 +36,7 @@ interface EventListingRouteData {
 @Component({
   selector: 'app-eduhub-events',
   standalone: true,
-  imports: [EventHeaderComponent,CommonModule, IonicModule, AdBannerComponent, FooterComponent, SupermePetComponent, EduHubCitySelectorComponent, EduHubEventCardComponent],
+  imports: [EventFiltersComponent, EduHubDirectorySearchComponent,EventHeaderComponent,CommonModule, IonicModule, AdBannerComponent, FooterComponent, SupermePetComponent, EduHubCitySelectorComponent, EduHubEventCardComponent],
   templateUrl: './eduhub-events.component.html',
   styleUrls: ['./eduhub-events.component.scss']
 })
@@ -54,7 +56,11 @@ export class EduHubEventsComponent implements OnInit, OnDestroy {
   page = 0;
   totalPages = 0;
   totalElements = 0;
+  get directorySearchTerms(): string[] { return this.items.map(item => this.getDisplayName(item)); }
+  runDirectorySearch(value: string): void { this.updateSearch(value); }
   searchOpen = false;
+  get searchLocationLabel(): string { return this.cityService.filter.city || this.cityService.filter.state || this.cityService.academyFilter.country || 'All locations'; }
+
   searchQuery = '';
   filterOpen = false;
   // Active listings are the default catalogue. Verification is an optional

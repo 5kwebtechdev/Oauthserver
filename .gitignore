@@ -6,7 +6,6 @@
 .tmp
 *.tmp
 *.tmp.*
-UserInterfaceState.xcuserstate
 $RECYCLE.BIN/
 
 *.log
@@ -29,9 +28,9 @@ log.txt
 /bazel-out
 
 # Node
-/node_modules
-npm-debug.log
-yarn-error.log
+node_modules/
+.eslintcache
+*.tsbuildinfo
 
 # IDEs and editors
 .idea/
@@ -45,20 +44,15 @@ yarn-error.log
 
 # Visual Studio Code
 .vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
 !.vscode/extensions.json
-.history/*
+.history/
+*.code-workspace
 
 # Miscellaneous
 /.angular
-/.angular/cache
 .sass-cache/
 /.nx
-/.nx/cache
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings
@@ -67,31 +61,67 @@ testem.log
 .DS_Store
 Thumbs.db
 
-# =========================
-# Android / Keystore सुरक्षा
-# =========================
-
-# Keystore files
+# Signing material and private keys
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
 
-android/*.keystore
-android/*.jks
+*.p8
+*.key
+*.pem
+*.keystore.*
+*.jks.*
+*.p12.*
+*.pfx.*
 
-android/app/*.keystore
-android/app/*.jks
-
-# Local gradle secrets
+# Local credentials and environment overrides
 android/gradle.properties
-
-# Android build folders
-android/build/
-android/app/build/
-
-# Local environment files
 local.properties
+keystore.properties
+key.properties
+signing.properties
+credentials.properties
+credentials.json
+secrets.json
+service-account.json
+service-account-*.json
+auth.env
 .env
 .env.*
+*.env
+.envrc
+!.env.example
+!.env.sample
+!.env.template
+.npmrc.local
+netrc
+.netrc
+environment.local.ts
+environment.*.local.ts
+capacitor.config.local.*
+*.local.xcconfig
+google-services.local.json
+GoogleService-Info.local.plist
+
+# Android and iOS generated output
+.gradle/
+.kotlin/
+build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcarchive/
+/ios/App/App/public/
+/ios/App/Pods/
+/ios/**/App 20??-??-?? */
+/ios/App/GoogleService-Info.plist
 
 # Local asset files (not part of source commits)
 src/assets/Icon-Calendar-Clock.jpg
@@ -101,17 +131,17 @@ src/assets/Icons-Neutral/Icon-Notes-3D.png
 src/assets/Icons-Neutral/Icon-Streak-3D.png
 src/assets/Icons-Neutral/TotalActiveDays-3D.png
 
-# Local scripts
-monitor-logs.ps1
-rebuild-apk.ps1*.apk
+# Local notes and editor exports
+*[Gg][Ii][Nn][Oo][Tt][Ee]*
+
+# Generated archives, release artifacts, and command output
+*.apk
 *.aab
-
-# Generated distributable builds are published outside Git (App Store / Play
-# Console or release storage). They can contain multi-hundred-MB IPA archives.
+*.ipa
+*.dSYM.zip
 /artifacts/
-
-# Local iOS archives and exported app bundles
-build/
-
-www/
-android/app/build/
+/src.zip
+/src/assets.zip
+/SuperMe-*-mapping.txt
+/build-output.txt
+/--help

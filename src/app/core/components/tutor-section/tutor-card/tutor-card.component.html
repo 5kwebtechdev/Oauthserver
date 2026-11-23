@@ -3,7 +3,7 @@
     <div>
       <h3 id="eduhub-title"><span>Edu</span><span>Hub</span></h3>
       <p><span>Tutors</span><img src="assets/figma/eduhub-home/tagline-dot.svg" alt="" aria-hidden="true"><span>Academies</span><img src="assets/figma/eduhub-home/tagline-dot.svg" alt="" aria-hidden="true"><span>And more</span></p>
-      <eduhub-city-selector class="eduhub-home-city"></eduhub-city-selector>
+      <eduhub-city-selector [automaticOnly]="true" style="display: none"></eduhub-city-selector>
     </div>
     <div class="eduhub-listings" *ngIf="!isLoading">
       <img [src]="listingVerifiedAsset" alt="" aria-hidden="true">

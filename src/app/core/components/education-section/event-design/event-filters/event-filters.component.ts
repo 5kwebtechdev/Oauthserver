@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { showSheetInFrame, slideCloseDialog } from '../shared/sheet-dialog';
 import { EventDateCalendarComponent } from './event-date-calendar.component';
 import { DatePreset, DateRange, presetRange, rangeLabel, sameRange } from './event-dates';
@@ -46,6 +46,10 @@ export class EventFiltersComponent {
   protected readonly quickDates = QUICK_DATES;
 
   protected readonly applied = signal<EventFilterState>(EMPTY);
+
+  @Input() set filterState(state: EventFilterState) {
+    this.applied.set(state);
+  }
   protected readonly draft = signal<EventFilterState>(EMPTY);
   protected readonly activeTab = signal(SORT_FIELD_ID);
   /** Opened from the Date chip: the calendar alone, without the tabs. */

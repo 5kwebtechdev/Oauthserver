@@ -1,4 +1,6 @@
+import { EduHubDirectorySearchComponent } from '../eduhub-directory-search/eduhub-directory-search.component';
 import { HostelHeaderComponent } from '../hostel-design/hostel-header/hostel-header.component';
+import { HostelFiltersComponent } from '../hostel-design/hostel-filters/hostel-filters.component';
 import { HostelFilterState } from '../hostel-design/hostel-filters/hostel-filters.data';
 import { Share } from '@capacitor/share';
 import { CommonModule } from '@angular/common';
@@ -16,21 +18,28 @@ type FilterCategory = 'suitable' | 'type' | 'occupancy' | 'amenities' | 'cost';
 
 @Component({
   selector: 'app-pg-hostels', standalone: true,
-  imports: [HostelHeaderComponent,CommonModule, IonicModule, EduHubCitySelectorComponent, PgHostelCardComponent],
+  imports: [HostelFiltersComponent, EduHubDirectorySearchComponent,HostelHeaderComponent,CommonModule, IonicModule, EduHubCitySelectorComponent, PgHostelCardComponent],
   templateUrl: './pg-hostels.component.html',
   styleUrls: ['./pg-hostels.component.scss']
 })
 export class PgHostelsComponent implements OnInit, OnDestroy {
+  get directorySearchTerms(): string[] { return this.items.map(item => item.name || item.title || 'PG / Hostel'); }
+  runDirectorySearch(value: string): void { this.updateSearch(value); }
   searchOpen = false;
+  get searchLocationLabel(): string { return this.cities.filter.city || this.cities.filter.state || this.cities.academyFilter.country || 'All locations'; }
+
   searchQuery = '';
   priceSort = '';
-  toggleSearch(): void { this.searchOpen = !this.searchOpen; }
+  toggleSearch(): void { this.searchOpen = !this.searchOpen; if (!this.searchOpen && this.searchQuery) this.updateSearch(''); }
   updateSearch(value: string): void { this.searchQuery = value; this.page = 0; this.load(); }
   async referForListing(): Promise<void> {
     try { await Share.share({title:'Refer a PG / Hostel',url:'https://supermeapp.com'}); }
     catch { /* Share dismissal leaves the directory intact. */ }
   }
+  designFilters: HostelFilterState = { selections: {} };
+
   onDesignFilters(state: HostelFilterState): void {
+    this.designFilters = state;
     this.selected = { suitable: state.selections['suitable'] || [], type: state.selections['type'] || [],
       occupancy: state.selections['occupancy'] || [], amenities: state.selections['amenities'] || [], cost: this.selected.cost };
     this.priceSort = state.selections['sort']?.[0] || '';

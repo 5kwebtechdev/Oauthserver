@@ -131,6 +131,17 @@
 
 .hero-copy { min-width: 0; }
 
+.hero-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0;
+  color: #4b5873;
+  font-weight: 700;
+
+  ion-spinner { --color: #df3471; width: 20px; height: 20px; }
+}
+
 .hero-tag {
   display: inline-flex;
   align-items: center;

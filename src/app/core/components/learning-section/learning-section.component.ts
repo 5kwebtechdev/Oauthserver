@@ -52,8 +52,8 @@ import { AuthService } from 'src/app/core/services/auth.service';
             <div class="reward-card-summary__meta">
               <span class="reward-card-summary__coins">
                 <img src="assets/icons/superme-coin.webp" alt="">
-                +{{ getItemCoins(item) }}
-                <span *ngIf="isRewardAssigned(item)" class="reward-card-summary__assigned-coins">
+                {{ rewardMode ? '−' : '+' }}{{ rewardMode ? getRewardCoins(item) : getItemCoins(item) }}
+                <span *ngIf="!rewardMode && isRewardAssigned(item)" class="reward-card-summary__assigned-coins">
                   +<img src="assets/icons/superme-coin.webp" alt="">{{ getRewardCoins(item) }}
                 </span>
               </span>
@@ -63,16 +63,12 @@ import { AuthService } from 'src/app/core/services/auth.service';
               </span>
             </div>
           </div>
-          <span *ngIf="contentMode === 'parenting' && getDifficultyLabel(item)" class="parenting-difficulty"
-            [attr.data-difficulty]="getDifficultyTone(item)">
-            {{ getDifficultyLabel(item) }}
-          </span>
           <div *ngIf="contentMode === 'parenting'" class="parenting-card-summary" aria-hidden="true">
             <h3>{{ item?.title }}</h3>
             <div class="parenting-card-summary__meta">
               <span>
                 <img src="assets/icons/superme-coin.webp" alt="">
-                +{{ getItemCoins(item) }}
+                {{ getItemCoins(item) }}
               </span>
               <span>
                 <img class="learning-meta-icon learning-meta-icon--time" src="assets/figma/child-learning/schedule.svg" alt="">
@@ -97,11 +93,10 @@ import { AuthService } from 'src/app/core/services/auth.service';
         <button type="button" class="parenting-toolkit__card" (click)="openParentingQuizzes()"
           [attr.aria-label]="'View all ' + parentingQuizCount + ' parenting quizzes'">
           <span class="parenting-toolkit__card-icon">
-            <img src="assets/figma/parent-child-learning/tab-quizzes.webp" alt="" aria-hidden="true">
+            <img src="assets/figma/parent-home/parenting-section/blogs.webp" alt="" aria-hidden="true">
           </span>
           <span class="parenting-toolkit__card-copy">
-            <strong id="parenting-toolkit-title">Quizzes</strong>
-            <span>Expand your knowledge</span>
+            <strong id="parenting-toolkit-title">Test Your Knowledge</strong>
             <small>{{ parentingQuizCount }} {{ parentingQuizCount === 1 ? 'quiz' : 'quizzes' }}</small>
           </span>
           <img class="parenting-toolkit__arrow" src="assets/figma/parent-home/parenting-section/arrow.svg" alt=""
@@ -115,7 +110,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
             <div class="parenting-card-summary" aria-hidden="true">
               <h3>{{ item?.title }}</h3>
               <div class="parenting-card-summary__meta">
-                <span><img src="assets/icons/superme-coin.webp" alt="">+{{ getItemCoins(item) }}</span>
+                <span><img src="assets/icons/superme-coin.webp" alt="">{{ getItemCoins(item) }}</span>
                 <span><img class="learning-meta-icon learning-meta-icon--time" src="assets/figma/child-learning/schedule.svg" alt="">{{ getItemDuration(item) }}</span>
               </div>
             </div>
@@ -821,60 +816,58 @@ import { AuthService } from 'src/app/core/services/auth.service';
       }
 
       &.content-section--parenting {
+        --toolkit-card-width: 175px;
+        --toolkit-rail-inset: var(--parenting-card-inset, 0px);
+        --quiz-panel-inset: 8px;
+
         .content-header {
           align-items: center;
           gap: 8px;
-          margin-bottom: 16px;
+          margin-bottom: 18px;
         }
 
         .content-title h2 {
-          gap: 2px;
-          font-family: var(--font-heading, 'Fredoka', sans-serif);
+          gap: 4px;
+          font-family: var(--font-sans, 'Nunito', sans-serif);
           font-size: 17px;
-          font-weight: 500;
+          font-weight: 700;
           line-height: 1.2;
+          overflow-wrap: normal;
         }
 
         .content-title-icon {
-          width: 24px;
-          height: 24px;
+          width: 22px;
+          height: 22px;
+          flex: 0 0 22px;
         }
 
         .content-sub {
-          margin-top: 2px;
-          color: rgba(40, 37, 39, 0.7);
-          font-family: var(--font-sans, 'Nunito', sans-serif);
-          font-size: clamp(12px, 3.82vw, 15px);
-          font-weight: 500;
+          margin-top: 3px;
+          color: #625e65;
+          font-size: 14px;
           line-height: 1.4;
-          white-space: nowrap;
         }
 
         .view-all-pill {
-          min-width: 80px;
           min-height: 38px;
-          padding: 8px 16px;
-          border: 2px solid #e1527c;
-          border-radius: 22px;
-          background: transparent;
+          padding: 0 16px;
+          border-radius: 999px;
+          background:
+            linear-gradient(var(--learning-card-bg, #ebe6f5), var(--learning-card-bg, #ebe6f5)) padding-box,
+            linear-gradient(120deg, #db4874, #f4b27c 38%, #94b8b3 70%, #db4874) border-box;
           color: #432477;
-          font-family: var(--font-sans, 'Nunito', sans-serif);
           font-size: 13px;
-          font-weight: 700;
-          line-height: 1.4;
         }
 
         .slides {
+          width: calc(100% + var(--toolkit-rail-inset));
           gap: 8px;
-          scroll-padding-inline: 0;
+          padding-inline-end: var(--toolkit-rail-inset);
         }
 
         .learning-slide-shell {
-          position: relative;
-          flex: 0 0 175px;
-          height: 144px;
+          flex: 0 0 min(var(--toolkit-card-width), 76%);
           border: 0;
-          border-radius: 12px;
           background: transparent;
           box-shadow: none;
         }
@@ -882,22 +875,34 @@ import { AuthService } from 'src/app/core/services/auth.service';
         learning-card,
         ::ng-deep learning-card .card-root,
         ::ng-deep learning-card .media {
-          height: 104px;
+          height: auto;
           border-radius: 12px;
+        }
+
+        learning-card {
+          flex: none;
+          aspect-ratio: 175 / 104;
+        }
+
+        ::ng-deep learning-card .card-root,
+        ::ng-deep learning-card .media {
+          height: 100%;
         }
 
         ::ng-deep learning-card .card-root {
           background: transparent;
           box-shadow: none;
+
+          &:focus-visible {
+            outline-offset: -2px;
+          }
         }
 
         ::ng-deep learning-card .media {
           background: #f8f6fa;
         }
 
-        ::ng-deep learning-card .media .sk-img,
-        ::ng-deep learning-card .media app-img,
-        ::ng-deep learning-card .media app-img img {
+        ::ng-deep learning-card .media .sk-img {
           object-fit: cover !important;
           object-position: center;
         }
@@ -908,90 +913,47 @@ import { AuthService } from 'src/app/core/services/auth.service';
           display: none !important;
         }
 
-        .parenting-difficulty {
-          position: absolute;
-          z-index: 4;
-          top: 8px;
-          right: 8px;
-          display: inline-flex;
-          min-height: 24px;
-          align-items: center;
-          justify-content: center;
-          padding: 4px 8px;
-          border: 1px solid #bb2124;
-          border-radius: 16px;
-          background: #f8e9e9;
-          color: #bb2124;
-          font-family: var(--font-sans, 'Nunito', sans-serif);
-          font-size: 11px;
-          font-weight: 600;
-          line-height: 1.2;
-          text-transform: capitalize;
-          pointer-events: none;
-        }
-
-        .parenting-difficulty[data-difficulty='easy'] {
-          border-color: #24963e;
-          background: #e7f5e9;
-          color: #16772d;
-        }
-
-        .parenting-difficulty[data-difficulty='medium'] {
-          border-color: #d78513;
-          background: #fff3df;
-          color: #995b08;
-        }
-
         .parenting-card-summary {
-          position: absolute;
-          z-index: 3;
-          right: 0;
-          bottom: 0;
-          left: 0;
           display: flex;
-          height: 36px;
           flex-direction: column;
-          justify-content: flex-start;
-          gap: 2px;
-          padding: 0 4px;
-          border-radius: 0;
-          background: transparent;
-          box-shadow: none;
-          pointer-events: none;
+          gap: 4px;
+          padding: 4px 4px 0;
 
           h3 {
-            width: 100%;
+            display: -webkit-box;
             margin: 0;
             overflow: hidden;
             color: #282527;
             font-family: var(--font-sans, 'Nunito', sans-serif);
             font-size: 12px;
-            font-weight: 700;
+            font-weight: 600;
             line-height: 1.4;
-            text-align: left;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
           }
         }
 
         .parenting-card-summary__meta {
           display: flex;
-          width: 100%;
+          flex-wrap: wrap;
           align-items: center;
-          justify-content: flex-start;
-          gap: 8px;
+          gap: 4px 8px;
+          color: #6b656a;
+          font-family: var(--font-sans, 'Nunito', sans-serif);
+          font-size: 12px;
+          line-height: 1.4;
 
           span {
             display: inline-flex;
-            min-width: 0;
             align-items: center;
-            gap: 2px;
-            color: #6b656a;
-            font-family: var(--font-sans, 'Nunito', sans-serif);
-            font-size: 12px;
-            font-weight: 600;
-            line-height: 1.4;
+            gap: 4px;
             white-space: nowrap;
+          }
+
+          span + span {
+            padding-inline-start: 8px;
+            border-inline-start: 1px solid rgba(107, 101, 106, 0.35);
           }
 
           img {
@@ -1004,75 +966,24 @@ import { AuthService } from 'src/app/core/services/auth.service';
         }
 
         .parenting-toolkit {
-          display: flex;
-          width: 100%;
-          flex-direction: column;
-          align-items: stretch;
-          gap: 8px;
-          margin-top: 12px;
-          padding: 10px 8px 12px;
+          margin-top: 24px;
+          padding: 12px var(--quiz-panel-inset);
+          overflow: hidden;
           border-radius: 16px;
-          background: linear-gradient(115deg, #af97d8 0%, #d9c9ec 54%, #eee9f8 100%);
+          background: linear-gradient(105deg, #af97d8, #ebe6f5);
           box-shadow: 0 0 2px 1px rgba(175, 151, 216, 0.45);
-        }
-
-        .parenting-toolkit__header {
-          display: flex;
-          width: 100%;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 2px;
-
-          h3 {
-            display: flex;
-            align-items: center;
-            gap: 2px;
-            margin: 0;
-            color: #282527;
-            font-family: var(--font-heading, 'Fredoka', sans-serif);
-            font-size: 17px;
-            font-weight: 500;
-            line-height: 1.2;
-
-            img {
-              width: 24px;
-              height: 24px;
-              object-fit: contain;
-            }
-          }
-
-          p {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            margin: 0;
-            color: rgba(40, 37, 39, 0.7);
-            font-family: var(--font-sans, 'Nunito', sans-serif);
-            font-size: clamp(12px, 3.82vw, 15px);
-            font-weight: 500;
-            line-height: 1.4;
-            white-space: nowrap;
-
-            img {
-              width: 4px;
-              height: 4px;
-              flex: 0 0 4px;
-            }
-          }
         }
 
         .parenting-toolkit__card {
           display: flex;
           width: 100%;
-          min-height: 64px;
+          min-height: 50px;
           align-items: center;
           gap: 8px;
-          padding: 4px 4px;
-          overflow: hidden;
+          padding: 0;
           border: 0;
-          border-radius: 16px;
+          border-radius: 12px;
           background: transparent;
-          box-shadow: none;
           color: #282527;
           text-align: left;
           cursor: pointer;
@@ -1082,24 +993,13 @@ import { AuthService } from 'src/app/core/services/auth.service';
           }
         }
 
-        .parenting-toolkit__card-icon {
-          // Use the tightly cropped quiz asset so its visible artwork fills this slot.
-          display: flex;
+        .parenting-toolkit__card-icon,
+        .parenting-toolkit__card-icon img {
+          display: block;
           width: 40px;
           height: 40px;
           flex: 0 0 40px;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-
-          img {
-            display: block;
-            flex-shrink: 0;
-            width: 40px;
-            height: 40px;
-            object-fit: contain;
-            filter: drop-shadow(0 2px 1px rgba(40, 37, 39, 0.3));
-          }
+          object-fit: contain;
         }
 
         .parenting-toolkit__card-copy {
@@ -1107,27 +1007,16 @@ import { AuthService } from 'src/app/core/services/auth.service';
           min-width: 0;
           flex: 1;
           flex-direction: column;
-          align-items: flex-start;
-          color: #282527;
           font-family: var(--font-sans, 'Nunito', sans-serif);
-          line-height: normal;
+          line-height: 1.25;
 
           strong {
             font-size: 17px;
             font-weight: 700;
           }
 
-          > span {
-            overflow: hidden;
-            color: #6b656a;
-            font-size: 15px;
-            font-weight: 600;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-
           small {
-            margin-top: 4px;
+            margin-top: 3px;
             color: #2c174f;
             font-size: 13px;
             font-weight: 600;
@@ -1141,8 +1030,27 @@ import { AuthService } from 'src/app/core/services/auth.service';
         }
 
         .parenting-quiz-slides {
-          width: 100%;
-          padding-bottom: 2px;
+          --toolkit-rail-inset: var(--quiz-panel-inset);
+          margin-top: 8px;
+        }
+
+        @media (min-width: 769px) {
+          --toolkit-card-width: 230px;
+          --quiz-panel-inset: 12px;
+
+          .content-title h2,
+          .parenting-toolkit__card-copy strong {
+            font-size: 20px;
+          }
+
+          .parenting-card-summary h3,
+          .parenting-card-summary__meta {
+            font-size: 14px;
+          }
+
+          .slides {
+            gap: 12px;
+          }
         }
 
         .parenting-toolkit__empty {
@@ -1343,11 +1251,8 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
     const relationship = String(this.authService.getUserRelationship() || '').trim().toUpperCase();
     const isChildOrSelf = relationship === 'CHILD' || relationship === 'SELF';
 
-    if (this.parentLearningViewAll && relationship === 'PARENT') {
-      void this.router.navigate(['/authed/parent-learning'], {
-        queryParams: { category: this.parentLearningCategory },
-        state: { source: this.source || '/authed/parent-account' }
-      });
+    if (this.parentLearningViewAll && (this.contentMode === 'parenting' || relationship === 'PARENT')) {
+      this.openParentingListing(this.parentLearningCategory);
       return;
     }
 
@@ -1362,16 +1267,17 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
   }
 
   openParentingBlogs(): void {
-    void this.router.navigate(['/authed/parent-learning'], {
-      queryParams: { category: 'blogs' },
-      state: { source: this.source || '/authed/parent-account' }
-    });
+    this.openParentingListing('blogs');
   }
 
   openParentingQuizzes(): void {
-    void this.router.navigate(['/authed/parent-learning'], {
-      queryParams: { category: 'quizzes' },
-      state: { source: this.source || '/authed/parent-account' }
+    this.openParentingListing('quizzes');
+  }
+
+  private openParentingListing(category: 'blogs' | 'quizzes'): void {
+    void this.router.navigate(['/parent-learning'], {
+      queryParams: { category },
+      state: { source: this.source || '/parent-account' }
     });
   }
 
@@ -1494,11 +1400,11 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
       ? forkJoin([
           this.learningService.fetchArticleCards(true, scopedUserId, undefined, true).pipe(
             tap(items => this.parentingBlogCount = items.length),
-            map(items => this.pickLatestItems(items, 2))
+            map(items => this.pickLatestItems(items, 6))
           ),
           this.learningService.fetchQuizCards(true, scopedUserId, undefined, true).pipe(
             tap(items => this.parentingQuizCount = items.length),
-            map(items => this.pickLatestItems(items, 2))
+            map(items => this.pickLatestItems(items, 6))
           )
         ]).pipe(map(([articles, quizzes]) => {
           quizItemsForRequest = quizzes;
@@ -1514,7 +1420,7 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
           this.learningService.fetchQuizCards(true, scopedUserId, scopedAge),
           this.learningService.fetchPuzzleCards(true, scopedUserId, scopedAge),
           this.learningService.fetchArticleCards(true, scopedUserId, scopedAge)
-        ]).pipe(map(groups => this.pickDistinctLatestItems(groups)));
+        ]).pipe(map(groups => this.pickDistinctLatestItems(groups, this.rewardMode ? 6 : undefined)));
 
     requests
       .subscribe({
@@ -1534,24 +1440,29 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
       });
   }
 
-  /** One card per feed, without showing the same challenge twice when scoped APIs overlap. */
-  private pickDistinctLatestItems(groups: any[][]): any[] {
+  /** Prefer a mix of feeds and skip duplicates when scoped APIs overlap. */
+  private pickDistinctLatestItems(groups: any[][], limit?: number): any[] {
     const seen = new Set<string>();
     const selected: any[] = [];
-    for (const cards of groups) {
-      for (const card of this.pickLatestItems(cards, cards.length)) {
-        const raw = card.rawData || card;
-        const id = raw.challengeId ?? raw.articleId ?? raw.id ?? card.id;
-        const kind = card.type === 'article' ? 'article' : 'challenge';
-        const key = id != null
-          ? `${kind}:${id}`
-          : `${kind}:${String(card.title || '').trim().toLowerCase()}:${String(card.image || '').trim()}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        selected.push(card);
-        break;
+    const feeds = groups.map(cards => this.pickLatestItems(cards, cards.length));
+    do {
+      for (const feed of feeds) {
+        while (feed.length) {
+          const card = feed.shift();
+          const raw = card.rawData || card;
+          const id = raw.challengeId ?? raw.articleId ?? raw.id ?? card.id;
+          const kind = card.type === 'article' ? 'article' : 'challenge';
+          const key = id != null
+            ? `${kind}:${id}`
+            : `${kind}:${String(card.title || '').trim().toLowerCase()}:${String(card.image || '').trim()}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          selected.push(card);
+          if (selected.length === limit) return selected;
+          break;
+        }
       }
-    }
+    } while (limit !== undefined && feeds.some(feed => feed.length));
     return selected;
   }
 

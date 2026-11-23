@@ -34,6 +34,7 @@ type CourseLessonView = {
 })
 export class AcademyCourseComponent implements OnChanges, OnInit, OnDestroy {
   @Input() course: CourseCard | null = null;
+  coursePreview: Pick<CourseCard, 'title' | 'image'> | null = null;
 
   @Output() courseOpen = new EventEmitter<CourseCard>();
   @Output() lessonStart = new EventEmitter<{ courseId: string; lessonIndex: number }>();
@@ -133,7 +134,7 @@ export class AcademyCourseComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     // Check navigation state (router.navigate state) for passed course object
-    const navStateCourse = (history && (history.state as any) && (history.state as any).course) || null;
+    const { course: navStateCourse, coursePreview } = this.router.getCurrentNavigation()?.extras.state ?? history.state ?? {};
     if (navStateCourse) {
       this.course = navStateCourse as CourseCard;
       if (this.course.id && !isNaN(Number(this.course.id))) {
@@ -148,6 +149,13 @@ export class AcademyCourseComponent implements OnChanges, OnInit, OnDestroy {
     if (id) {
       // Try to fetch from API if id is numeric
       if (!isNaN(Number(id))) {
+        if (coursePreview?.id === Number(id) && typeof coursePreview.title === 'string' &&
+            typeof coursePreview.image === 'string' && coursePreview.image.trim()) {
+          this.coursePreview = {
+            title: coursePreview.title,
+            image: this.convertGoogleDriveUrl(coursePreview.image, this.fallbackCourseImage)
+          };
+        }
         this.fetchCourseFromApi(Number(id));
       } else {
         this.loadCourseById(id);
@@ -254,7 +262,7 @@ export class AcademyCourseComponent implements OnChanges, OnInit, OnDestroy {
       duration: `${apiResponse.duration} min`,
       level: this.formatDifficulty(apiResponse.difficulty),
       description: apiResponse.description,
-      image: this.convertGoogleDriveUrl(apiResponse.thumbnailUrl, this.fallbackCourseImage)
+      image: this.convertGoogleDriveUrl(apiResponse.thumbnailUrl, this.coursePreview?.image || this.fallbackCourseImage)
     };
   }
 

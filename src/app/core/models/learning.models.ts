@@ -59,6 +59,7 @@ export interface ChallengeQuestion {
  */
 export interface Challenge {
     challengeId: number;
+    slug?: string | null;
     name: string;
     description: string;
     descriptionExpanded: string;
@@ -114,6 +115,7 @@ export interface Article {
     title: string;
     description: string;
     tags: string[];
+    keywords?: string[] | string | null;
     ageGroup: AgeGroup;
     thumbnailUrl: string;
     content: string;
@@ -193,6 +195,8 @@ export interface ChallengeSubmissionRequest {
  * Challenge Submission Response
  */
 export interface ChallengeSubmissionResponse {
+    totalCorrect?: number;
+    totalPoints?: number;
     success: boolean;
     celebrationText: string;
     correctCount: number;

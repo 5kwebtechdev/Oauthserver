@@ -70,4 +70,4 @@
 
 <app-counselor-design-refer class="th-refer" [assetBase]="assetBase()" (refer)="refer.emit()" />
 <ng-content></ng-content>
-<app-counselor-filters class="th-filters" (filtersChange)="filtersChange.emit($event)" />
+<app-counselor-filters class="th-filters" [filterState]="filterState()" (filtersChange)="filtersChange.emit($event)" />

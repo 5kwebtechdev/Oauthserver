@@ -6,7 +6,8 @@
     class="sk-img"
     [class.sk-img--in]="loaded"
     [style.object-fit]="objectFit"
-    loading="lazy"
+    [attr.loading]="priority ? 'eager' : 'lazy'"
+    [attr.fetchpriority]="priority ? 'high' : null"
     (load)="onLoad()"
     (error)="onError($event)"
   />

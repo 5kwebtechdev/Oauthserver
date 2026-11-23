@@ -43,7 +43,10 @@ export class ParentLearningListingComponent implements OnInit, OnDestroy {
       icon: 'assets/figma/parent-home/parent-learning-quizzes.webp'
     }
   ];
-  readonly pageSize = Capacitor.isNativePlatform() ? 5 : 6;
+  get pageSize(): number {
+    if (Capacitor.isNativePlatform()) return 5;
+    return this.selectedCategory === 'blogs' ? 9 : 6;
+  }
 
   selectedCategory: ParentLearningCategory = 'blogs';
   searchOpen = false;

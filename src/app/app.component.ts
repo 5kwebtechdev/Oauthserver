@@ -186,6 +186,13 @@ export class AppComponent implements OnInit, OnDestroy {
         return;
       }
 
+      // This achievement is an app-level overlay, not a router destination.
+      // Consume Back here so the page underneath does not navigate/re-enter.
+      if (this.showBadgePopup) {
+        this.onBadgePopupClose(false);
+        return;
+      }
+
       processNextHandler();
     });
 

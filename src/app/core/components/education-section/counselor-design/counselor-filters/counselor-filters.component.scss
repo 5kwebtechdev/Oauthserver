@@ -184,6 +184,7 @@ button:focus-visible {
 
   h2 {
     margin: 0;
+    font-family: var(--sm-font-body, Nunito, sans-serif);
     font-size: var(--sm-font-size-subhead);
     font-weight: 700;
   }
@@ -277,6 +278,7 @@ button:focus-visible {
   align-items: center;
   gap: 12px;
   min-height: 44px;
+  font-family: var(--sm-font-body, Nunito, sans-serif);
   font-size: var(--sm-font-size-body);
   font-weight: 600;
   cursor: pointer;

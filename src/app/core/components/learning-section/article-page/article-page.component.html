@@ -90,6 +90,19 @@
         <p *ngIf="articleAnswerResult" role="status">Answers submitted. +{{ articleAnswerResult.questionCoinsAwarded }} question coins credited.</p>
       </section>
 
+      <section class="learning-details-related" *ngIf="relatedArticles.length">
+        <h2>Related articles</h2>
+        <button *ngFor="let relatedArticle of relatedArticles; trackBy: trackRelatedChallenge"
+          type="button" class="learning-details-related__card" (click)="openRelatedArticle(relatedArticle)"
+          [attr.aria-label]="'Read ' + relatedArticle.title">
+          <span class="learning-details-related__image">
+            <img *ngIf="hasRelatedImage(relatedArticle)" [src]="relatedArticle.image" [alt]="relatedArticle.title"
+              loading="lazy" (error)="hideBrokenImage($event)">
+          </span>
+          <span class="learning-details-related__body"><strong>{{ relatedArticle.title }}</strong></span>
+        </button>
+      </section>
+
       <section class="learning-details-related" *ngIf="relatedChallenges.length">
         <h2>Since you read this, try these</h2>
         <button *ngFor="let relatedChallenge of relatedChallenges; trackBy: trackRelatedChallenge"
@@ -121,14 +134,14 @@
       <section class="learning-details-action" *ngIf="isAuthenticated && !isParentAssignment && !showArticleQuestions">
         <button type="button" class="learning-details-action__button" (click)="confirmMarkAsRead()"
           [disabled]="isMarkAsReadDisabled" [class.learning-details-action__button--complete]="isArticleRead"
-          [attr.aria-label]="isArticleRead ? 'Article already read' : (!readTimerComplete ? 'Read this article, available in ' + readTimerDisplay : 'Mark this article as read')">
+          [attr.aria-label]="isArticleRead ? 'Article already read' : (!readTimerComplete ? articleReadAction + ', available in ' + readTimerDisplay : articleReadAction)">
           <ion-spinner *ngIf="isMarking" name="crescent"></ion-spinner>
           <ng-container *ngIf="!isMarking">
             <img src="assets/figma/learning-details/thumb-up.svg" alt="" aria-hidden="true">
-            <span>{{ isArticleRead ? 'Already Read' : 'Read This' }}</span>
-            <span class="learning-details-action__reward" *ngIf="articleCoins > 0">
+            <span>{{ isArticleRead ? 'Already Read' : (articleCoins > 0 ? 'Read & Earn' : 'Read This') }}</span>
+            <span class="learning-details-action__reward" *ngIf="!isArticleRead && articleCoins > 0">
+              {{ articleCoins }}
               <img src="assets/icons/superme-coin.webp" alt="" aria-hidden="true">
-              +{{ articleCoins }}
             </span>
           </ng-container>
         </button>
@@ -168,7 +181,7 @@
             [disabled]="isSubmittingFeedback"
             [attr.aria-pressed]="selectedHelpfulness === option.value">
             <span class="learning-details-feedback__image">
-              <img [src]="option.image" alt="" aria-hidden="true">
+              <img [src]="option.image" [class.learning-details-feedback__image--helpful]="option.value === 'helpful'" alt="" aria-hidden="true">
             </span>
             <span class="learning-details-feedback__label">{{ option.label }}</span>
           </button>

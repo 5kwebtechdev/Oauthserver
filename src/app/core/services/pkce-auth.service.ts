@@ -14,7 +14,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { LoadingService } from './loading.service';
 import { OnboardingStateService } from './onboarding-state.service';
-import { GOOGLE_AUTH_WEB_CLIENT_ID, GOOGLE_AUTH_ANDROID_DEV_CLIENT_ID } from '../config/google-auth.config';
+import { GOOGLE_AUTH_WEB_CLIENT_ID, isTrustedAndroidGooglePresenter } from '../config/google-auth.config';
 const nativeGoogle = registerPlugin<{ signIn(options: { nonce: string; serverClientId: string }): Promise<{ idToken: string }> }>('NativeGoogleAuth');
 class NativeGoogleSignInError extends Error {}
 
@@ -358,8 +358,14 @@ export class PkceAuthService {
       const claims = this.googleClaims(googleIdToken);
       const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
       // Preflight only; the server remains responsible for signature/issuer/expiry verification.
-      if (audiences.length !== 1 || audiences[0] !== GOOGLE_AUTH_WEB_CLIENT_ID || claims.azp !== GOOGLE_AUTH_ANDROID_DEV_CLIENT_ID || claims.nonce !== googleNonce) {
-        throw new NativeGoogleSignInError('Google sign-in configuration could not be verified. Please contact support.');
+      if (audiences.length !== 1 || audiences[0] !== GOOGLE_AUTH_WEB_CLIENT_ID) {
+        throw new NativeGoogleSignInError('Google sign-in configuration could not be verified (G-AUD). Please contact support.');
+      }
+      if (!isTrustedAndroidGooglePresenter(claims.azp, environment.production)) {
+        throw new NativeGoogleSignInError('Google sign-in configuration could not be verified (G-ANDROID). Please contact support.');
+      }
+      if (claims.nonce !== googleNonce) {
+        throw new NativeGoogleSignInError('Google sign-in attempt could not be verified (G-NONCE). Please try again.');
       }
       if (Date.now() >= security.expiresAt) throw new NativeGoogleSignInError('Google security check expired. Please start again.');
       let response: { code: string; expires_in: number };

@@ -34,6 +34,14 @@ const omitted = (platform === 'ios' ? [] : [
   'tab-all.png', 'tab-habit.png', 'tab-habit-selected.png',
   'tab-task.png', 'tab-task-selected.png', 'tab-planner.png', 'tab-planner-selected.png'
 ]).map(name => `assets/figma/home-blank-states/${name}`);
+if (platform === 'android') {
+  // Replaced Counselor artwork and retired Second-Hand Books category exports.
+  omitted.push(
+    'assets/figma/eduhub-navigation/counselors.png',
+    'assets/figma/eduhub-categories/second-hand.png',
+    'assets/figma/eduhub-categories/pre-loved.svg',
+  );
+}
 
 const sourcesBefore = await inventory(sourceRoot);
 const before = await inventory(outputRoot);
@@ -44,7 +52,7 @@ const referenceFiles = (await Promise.all(['src/app', 'src/theme', 'android/app/
 const references = await Promise.all(referenceFiles.map(async file => [file, await fs.readFile(file, 'utf8')]));
 for (const relative of omitted) {
   const name = path.basename(relative);
-  const found = references.find(([, text]) => text.includes(name));
+  const found = references.find(([, text]) => text.includes(relative.includes('/home-blank-states/') ? name : relative));
   if (found) throw new Error(`Retired asset referenced again: ${name} in ${found[0]}. Review the exclusion.`);
 }
 

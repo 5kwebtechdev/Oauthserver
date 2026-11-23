@@ -1,12 +1,17 @@
 @use "../listing-card";
 :host {display:block;min-width:0;}
 
-.education-listing__buttons button:first-child {
+// Keep the location icon beside the heading, even for multi-line addresses.
+.education-listing__field {
+  align-items: flex-start;
+}
+
+.education-listing__buttons .education-listing__directions {
   color: #1432a8;
-  border-color: #1432a8;
+  border-color: #3158a8;
   opacity: 1;
+  font-weight: 600;
   &:disabled { opacity: .7; cursor: default; }
-  &:enabled { font-weight: 700; }
 }
 
 .stationery-badge {position:relative;display:flex;align-items:center;justify-content:center;width:74px;height:72px;flex:none;

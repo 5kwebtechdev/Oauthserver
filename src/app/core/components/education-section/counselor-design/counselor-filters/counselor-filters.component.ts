@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { showSheetInFrame, slideCloseDialog } from '../shared/sheet-dialog';
 import {
   BAR_FILTER_FIELDS,
@@ -41,6 +41,10 @@ export class CounselorFiltersComponent {
   protected readonly quickSpecializations = QUICK_SPECIALIZATIONS;
 
   protected readonly applied = signal<CounselorFilterState>(EMPTY);
+
+  @Input() set filterState(state: CounselorFilterState) {
+    this.applied.set(state);
+  }
   protected readonly draft = signal<CounselorFilterState>(EMPTY);
   protected readonly activeTab = signal(SPECIALIZATION_FIELD_ID);
 

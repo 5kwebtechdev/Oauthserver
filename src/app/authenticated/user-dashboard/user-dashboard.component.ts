@@ -1,3 +1,4 @@
+import { MicroRewardService } from "src/app/core/services/micro-reward/micro-reward.service";
 import { secureTemporaryStorage as sessionStorage } from '../../core/storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../../core/storage/session-storage';
 import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
@@ -113,6 +114,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   public userAvatarUrl: string | null = null;
   public avatarImageName: string | null = null;
   public userCoins: number = 0;
+  readonly homeBalanceDuringReward = inject(MicroRewardService).homeBalanceDuringReward;
   public unreadNotificationCount = 0;
   public userStreaks: number = 0;
   public loginStreakDays: number | null = null;

@@ -1,6 +1,6 @@
 <ion-content [fullscreen]="true" class="course-content">
-  <div *ngIf="isLoadingCourse" class="loading-container">
-    <ion-spinner name="crescent"></ion-spinner>
+  <div *ngIf="isLoadingCourse && !coursePreview" class="loading-container" role="status">
+    <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
     <p>Loading course...</p>
   </div>
 
@@ -8,7 +8,7 @@
     <p class="error-message">{{ loadError }}</p>
   </div>
 
-  <main *ngIf="!isLoadingCourse && !loadError && course" class="course-page">
+  <main *ngIf="(!loadError && (isLoadingCourse ? coursePreview : course)) as hero" class="course-page">
     <section class="course-hero" aria-labelledby="course-title">
       <button type="button" class="hero-back" (click)="goBack()" aria-label="Go back">
         <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
@@ -22,8 +22,10 @@
       <div class="hero-shell">
         <div class="hero-art" aria-hidden="true">
           <img
-            [src]="course.image || fallbackCourseImage"
-            [alt]=""
+            [src]="hero.image || fallbackCourseImage"
+            alt=""
+            fetchpriority="high"
+            decoding="async"
             (error)="onImageError($event, fallbackCourseImage)">
         </div>
 
@@ -32,28 +34,34 @@
             <ion-icon name="sparkles" aria-hidden="true"></ion-icon>
             {{ courseCategory }}
           </p>
-          <h1 id="course-title">{{ course.title }}</h1>
+          <h1 id="course-title">{{ hero.title }}</h1>
 
-          <div class="hero-stats" aria-label="Course information">
-            <span><ion-icon name="star-outline" aria-hidden="true"></ion-icon>{{ course.lessons }} {{ course.lessons === 1 ? 'lesson' : 'lessons' }}</span>
-            <i aria-hidden="true"></i>
-            <span><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ course.duration }}</span>
-          </div>
+          <ng-container *ngIf="!isLoadingCourse && course">
+            <div class="hero-stats" aria-label="Course information">
+              <span><ion-icon name="star-outline" aria-hidden="true"></ion-icon>{{ course.lessons }} {{ course.lessons === 1 ? 'lesson' : 'lessons' }}</span>
+              <i aria-hidden="true"></i>
+              <span><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ course.duration }}</span>
+            </div>
 
-          <p class="hero-description">{{ course.description }}</p>
+            <p class="hero-description">{{ course.description }}</p>
 
-          <button
-            type="button"
-            class="hero-cta"
-            *ngIf="lessons.length > 0 && !courseDetail?.isCourseCompleted"
-            (click)="onHeroCta()">
-            <ion-icon name="play" aria-hidden="true"></ion-icon>
-            {{ resumeLessonIndex != null ? 'Continue with lesson ' + (resumeLessonIndex + 1) : 'Start with lesson 1' }}
-          </button>
+            <button
+              type="button"
+              class="hero-cta"
+              *ngIf="lessons.length > 0 && !courseDetail?.isCourseCompleted"
+              (click)="onHeroCta()">
+              <ion-icon name="play" aria-hidden="true"></ion-icon>
+              {{ resumeLessonIndex != null ? 'Continue with lesson ' + (resumeLessonIndex + 1) : 'Start with lesson 1' }}
+            </button>
+          </ng-container>
+          <p *ngIf="isLoadingCourse" class="hero-loading" role="status">
+            <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
+            Loading course details…
+          </p>
         </div>
       </div>
 
-      <ng-container *ngIf="learningMetadata as metadata">
+      <ng-container *ngIf="!isLoadingCourse && learningMetadata as metadata">
         <section *ngIf="metadata.length" class="learning-summary" aria-labelledby="learning-summary-title"
           [style.--learning-columns]="metadata.length < 3 ? metadata.length : 3">
           <h2 id="learning-summary-title" [style.grid-row]="'1 / span ' + learningMetadataRows">What<br>you'll<br>learn</h2>
@@ -66,7 +74,7 @@
       </ng-container>
     </section>
 
-    <section class="course-lessons" aria-labelledby="course-lessons-title">
+    <section *ngIf="!isLoadingCourse && course" class="course-lessons" aria-labelledby="course-lessons-title">
       <div class="course-lessons__heading">
         <h2 id="course-lessons-title"><ion-icon name="book-outline" aria-hidden="true"></ion-icon>Course Lessons</h2>
         <span>{{ course.lessons }} {{ course.lessons === 1 ? 'lesson' : 'lessons' }}</span>
@@ -91,7 +99,9 @@
             <img
               class="lesson-card__image"
               [src]="lesson.image || fallbackLessonImage"
-              [alt]=""
+              alt=""
+              loading="lazy"
+              decoding="async"
               (error)="onImageError($event, fallbackLessonImage)">
 
             <span class="lesson-card__copy">
@@ -127,7 +137,7 @@
       </div>
     </section>
 
-    <footer class="course-reward" *ngIf="courseCoins > 0">
+    <footer class="course-reward" *ngIf="!isLoadingCourse && courseCoins > 0">
       <span class="course-reward__star"><ion-icon name="star" aria-hidden="true"></ion-icon></span>
       <p>Earn coins <i aria-hidden="true"></i> Complete lessons <i aria-hidden="true"></i> Build skills</p>
       <strong><img [src]="learningCoinAsset" alt="" aria-hidden="true"> +{{ averageLessonCoins }} per lesson</strong>

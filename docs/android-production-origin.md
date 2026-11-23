@@ -1,6 +1,12 @@
 # Production Android origin
 
-After building production web assets, run:
+Prepare production Android web assets and sync with the required origin using:
+
+```sh
+npm run android:prepare:production
+```
+
+This builds production web assets, syncs Android and checks its hostname. For a manual sync after a production build, use:
 
 ```sh
 SUPERME_ANDROID_PRODUCTION=true npx cap sync android

@@ -12,6 +12,7 @@ export class SkeletonImageComponent implements OnInit, OnChanges {
   @Input() src: string = '';
   @Input() alt: string = '';
   @Input() circle = false;
+  @Input() priority = false;
   @Input() objectFit: 'cover' | 'contain' = 'cover';
   /** Optional fallback src shown if the primary src fails to load. */
   @Input() fallback?: string;

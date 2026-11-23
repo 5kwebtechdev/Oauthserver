@@ -194,22 +194,21 @@ export class TutorProfileComponent implements OnInit, OnDestroy {
   }
 
   async close(): Promise<void> {
-    if (this.route.snapshot.paramMap.has('id')) {
+    const isRoutedProfile = this.route.snapshot.paramMap.has('id');
+    if (!isRoutedProfile) {
+      const modal = await this.modalCtrl.getTop().catch(() => undefined);
+      if (modal?.component === TutorProfileComponent && await modal.dismiss()) return;
+    }
+
+    const previous = this.router.lastSuccessfulNavigation?.previousNavigation?.finalUrl;
+    if (previous && this.router.serializeUrl(previous) !== this.router.url) {
       this.location.back();
       return;
     }
 
-    try {
-      const topModal = await this.modalCtrl.getTop();
-      if (topModal) {
-        await topModal.dismiss();
-        return;
-      }
-    } catch {
-      // Fall back to browser history below.
-    }
-
-    this.location.back();
+    const directory = this.isCounselorProfile ? 'counselors'
+      : this.tutor?.entityType === 'ACADEMY' ? 'academies' : 'tutors';
+    await this.router.navigate(['/authed', directory], { replaceUrl: true });
   }
 
   toggleLike(): void {

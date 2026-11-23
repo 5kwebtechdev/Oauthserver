@@ -1,3 +1,4 @@
+import { EduHubCityService } from '../../../../services/eduhub-city.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EduHubCitySelectorComponent } from '../../eduhub-city-selector/eduhub-city-selector.component';
 import { PetAgeService } from '../../../../services/pet-age.service';
@@ -76,6 +77,8 @@ export class BookstoreHeaderComponent {
   readonly place = input<string | null>('Mumbai');
   /** Country code picking the background: the folder in assets/bookstore-header/bg. */
   readonly scene = input('in');
+  private readonly locationCountry = toSignal(inject(EduHubCityService).country$, { initialValue: 'IN' });
+  private readonly selectedScene = computed(() => this.locationCountry().toLowerCase());
   /** Folder holding the header layers (see src/assets/bookstore-header). */
   readonly assetBase = input('assets/bookstore-header');
   /** The pet the user chose for the whole app: panda, llama, owl or dragon. Anything else shows the panda. */
@@ -110,7 +113,7 @@ export class BookstoreHeaderComponent {
 
   constructor() {
     effect(() => {
-      const scene = this.scene();
+      const scene = this.selectedScene();
       const shown = untracked(this.sceneSets).slice(-1)[0];
       if (!shown) {
         this.sceneSets.set([{ id: this.nextSetId++, scene, intro: true }]);
@@ -154,7 +157,7 @@ export class BookstoreHeaderComponent {
       return image.decode();
     });
     await Promise.all(layers.map(layer => layer.catch(() => undefined)));
-    if (this.scene() !== scene) {
+    if (this.selectedScene() !== scene) {
       return; // the user has already picked another country
     }
 
@@ -224,7 +227,7 @@ export class BookstoreHeaderComponent {
       frame ||= requestAnimationFrame(update);
       // Ignore other scrollers on the screen, like a sheet's list.
       const target = event.target;
-      if (target === document || (target instanceof Element && target.contains(el))) {
+      if (target === document || target === scroller || (target instanceof Element && target.contains(el))) {
         scroller = target === document ? window : (target as Element);
         scheduleSettle();
       }
@@ -233,6 +236,16 @@ export class BookstoreHeaderComponent {
     const listeners = new AbortController();
     const options = { capture: true, passive: true, signal: listeners.signal };
     document.addEventListener('scroll', onScroll, options);
+    // Ionic scrolls inside its shadow root; that scroll event does not reach document.
+    const content = el.closest('ion-content');
+    if (content) {
+      void content.getScrollElement().then(scrollElement => {
+        if (listeners.signal.aborted) return;
+        scroller = scrollElement;
+        scrollElement.addEventListener('scroll', onScroll, options);
+        update();
+      });
+    }
     window.addEventListener('resize', () => (frame ||= requestAnimationFrame(update)), options);
     document.addEventListener('touchstart', () => (touching = true), options);
     for (const type of ['touchend', 'touchcancel']) {

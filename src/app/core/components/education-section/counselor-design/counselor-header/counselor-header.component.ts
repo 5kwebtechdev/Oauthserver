@@ -1,3 +1,4 @@
+import { EduHubCityService } from '../../../../services/eduhub-city.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EduHubCitySelectorComponent } from '../../eduhub-city-selector/eduhub-city-selector.component';
 import { PetAgeService } from '../../../../services/pet-age.service';
@@ -79,6 +80,8 @@ export class CounselorHeaderComponent {
   readonly place = input<string | null>('Mumbai');
   /** Country code picking the background: the folder in assets/counselor-header/bg. */
   readonly scene = input('in');
+  private readonly locationCountry = toSignal(inject(EduHubCityService).country$, { initialValue: 'IN' });
+  private readonly selectedScene = computed(() => this.locationCountry().toLowerCase());
   /** Folder holding the header layers (see src/assets/counselor-header). */
   readonly assetBase = input('assets/counselor-header');
   /** The pet the user chose for the whole app: panda, llama, owl or dragon. Anything else shows the panda. */
@@ -91,6 +94,7 @@ export class CounselorHeaderComponent {
   /** "Refer for listing" CTA. */
   readonly refer = output<void>();
   /** Ticked options, each time filters are applied or a one-tap chip changes. */
+  readonly filterState = input<CounselorFilterState>({ selections: {} });
   readonly filtersChange = output<CounselorFilterState>();
 
   private readonly pets = inject(PetAgeService);
@@ -117,7 +121,7 @@ export class CounselorHeaderComponent {
 
   constructor() {
     effect(() => {
-      const scene = this.scene();
+      const scene = this.selectedScene();
       const shown = untracked(this.sceneSets).slice(-1)[0];
       if (!shown) {
         this.sceneSets.set([{ id: this.nextSetId++, scene, intro: true }]);
@@ -161,7 +165,7 @@ export class CounselorHeaderComponent {
       return image.decode();
     });
     await Promise.all(layers.map(layer => layer.catch(() => undefined)));
-    if (this.scene() !== scene) {
+    if (this.selectedScene() !== scene) {
       return; // the user has already picked another country
     }
 
@@ -205,7 +209,7 @@ export class CounselorHeaderComponent {
       el.style.setProperty('--th-scroll', `${scrolled}px`);
       el.style.setProperty('--th-progress', String(progress));
       this.pinned.set(progress > 0.5);
-      this.stuck.set(filters.getBoundingClientRect().top - navBox.bottom < 0.5);
+      this.stuck.set(!!filters && filters.getBoundingClientRect().top - navBox.bottom < 0.5);
     };
 
     // The header never rests half-faded: when scrolling stops inside the collapse range, it
@@ -233,7 +237,7 @@ export class CounselorHeaderComponent {
       frame ||= requestAnimationFrame(update);
       // Ignore other scrollers on the screen, like the filter bar or a sheet's list.
       const target = event.target;
-      if (target === document || (target instanceof Element && target.contains(el))) {
+      if (target === document || target === scroller || (target instanceof Element && target.contains(el))) {
         scroller = target === document ? window : (target as Element);
         scheduleSettle();
       }
@@ -242,6 +246,16 @@ export class CounselorHeaderComponent {
     const listeners = new AbortController();
     const options = { capture: true, passive: true, signal: listeners.signal };
     document.addEventListener('scroll', onScroll, options);
+    // Ionic scrolls inside its shadow root; that scroll event does not reach document.
+    const content = el.closest('ion-content');
+    if (content) {
+      void content.getScrollElement().then(scrollElement => {
+        if (listeners.signal.aborted) return;
+        scroller = scrollElement;
+        scrollElement.addEventListener('scroll', onScroll, options);
+        update();
+      });
+    }
     window.addEventListener('resize', () => (frame ||= requestAnimationFrame(update)), options);
     document.addEventListener('touchstart', () => (touching = true), options);
     for (const type of ['touchend', 'touchcancel']) {

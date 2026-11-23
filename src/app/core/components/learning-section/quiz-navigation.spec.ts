@@ -1,3 +1,5 @@
+import { fakeAsync, tick } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { LearningDescriptionComponent } from './learning-description/learning-description.component';
 import { QuestionsComponent } from './questions/questions.component';
 import { ResultPageComponent } from './result-page/result-page.component';
@@ -28,7 +30,7 @@ describe('Completed quiz navigation history', () => {
     quiz.challenge = challenge;
     (quiz as any).navigateToResult({ totalQuestions: 5, correctCount: 5 });
     expect(stack[2]).toBe('/authed/content/result');
-    const result = new ResultPageComponent(router, null!, null!, null!);
+    const result = new ResultPageComponent(router, null!, null!, null!, null!);
     result.onContinue();
     expect(stack[2]).toBe('/authed/content');
     stack.pop(); // Back from the next screen.
@@ -36,6 +38,49 @@ describe('Completed quiz navigation history', () => {
     expect(stack.some(url => /description|questions|result/.test(url))).toBeFalse();
     expect(navigationState.completedChallengeId).toBe(7);
   });
+
+  it('plays a Self quiz reward once when only stored result data is available', fakeAsync(() => {
+    const router = { navigate: jasmine.createSpy('navigate'), getCurrentNavigation: () => null } as any;
+    const quiz = new QuestionsComponent(router, null!, null!, null!, null!, null!);
+    (quiz as any).navigateToResult({ coinsEarned: 25, totalCoins: 525 }, true);
+
+    const from = document.createElement('img');
+    from.className = 'reward-icon';
+    document.body.appendChild(from);
+    const celebrate = jasmine.createSpy('celebrate').and.resolveTo();
+    const makeResult = () => new ResultPageComponent(
+      router,
+      { reset() {} } as any,
+      { backButton: { subscribeWithPriority: () => ({ unsubscribe() {} }) } } as any,
+      { check() {} } as any,
+      { getBadgeProgress: () => of({ badges: [] }) } as any,
+      { getUserData: () => ({ relationship: 'SELF' }) } as any,
+      { celebrate } as any,
+      { nativeElement: document.body },
+    );
+    const originalHistory = history.state;
+    history.replaceState(null, '');
+    const result = makeResult();
+    try {
+      result.ngOnInit();
+      result.ngAfterViewInit();
+      tick(700);
+      expect(celebrate).toHaveBeenCalledOnceWith({
+        from, coins: 25, balance: 500, pill: 'floating', confetti: false,
+      });
+
+      const reopened = makeResult();
+      reopened.ngOnInit();
+      reopened.ngAfterViewInit();
+      tick(700);
+      expect(celebrate).toHaveBeenCalledTimes(1);
+      reopened.ngOnDestroy();
+    } finally {
+      result.ngOnDestroy();
+      history.replaceState(originalHistory, '');
+      from.remove();
+    }
+  }));
 
   it('also replaces the introduction in the no-challenge fallback', () => {
     const router = { navigate: jasmine.createSpy('navigate') } as any;
@@ -54,7 +99,7 @@ describe('Completed quiz navigation history', () => {
       navigateByUrl
     } as any;
     const parentAuth = { isParentUser: () => true } as any;
-    const result = new ResultPageComponent(router, null!, null!, null!, parentAuth);
+    const result = new ResultPageComponent(router, null!, null!, null!, null!, parentAuth);
 
     result.onContinue();
 
@@ -93,7 +138,7 @@ describe('Completed quiz navigation history', () => {
 
     onHardwareBack!();
     quiz.leaveChallengePopupConfig.secondaryCTA?.callback?.();
-    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/authed/content');
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/authed/content', { replaceUrl: true, state: { quizExit: true } });
 
     quiz.ionViewWillLeave();
     expect(unsubscribe).toHaveBeenCalled();

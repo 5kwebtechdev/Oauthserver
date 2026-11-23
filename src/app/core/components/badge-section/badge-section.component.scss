@@ -91,3 +91,30 @@ h1 { font-size: 28px; font-weight: 800; line-height: 1.2; }
 .tier-column time { background: #2e7d32; color: #fff; border-radius: 12px; padding: 1px 3px; font-size: 10px; margin-top: 3px; }
 .tier-column.upcoming app-badge-art { opacity: .2; }
 @media (min-width: 600px) { .badge-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .top-badges { grid-auto-columns: minmax(140px,1fr); } }
+
+.tier-date-trigger {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tier-dates {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: calc(4.5em + 20px);
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #eee8f7;
+  color: #342353;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}

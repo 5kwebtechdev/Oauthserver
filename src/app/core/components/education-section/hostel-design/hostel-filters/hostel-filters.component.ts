@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { showSheetInFrame, slideCloseDialog } from '../shared/sheet-dialog';
 import { HOSTEL_FILTER_FIELDS, HostelFilterField, HostelFilterState, SORT_FIELD_ID } from './hostel-filters.data';
 
@@ -32,6 +32,10 @@ export class HostelFiltersComponent {
   protected readonly fields = HOSTEL_FILTER_FIELDS;
 
   protected readonly applied = signal<HostelFilterState>(EMPTY);
+
+  @Input() set filterState(state: HostelFilterState) {
+    this.applied.set(state);
+  }
   protected readonly draft = signal<HostelFilterState>(EMPTY);
   protected readonly activeTab = signal(SORT_FIELD_ID);
 

@@ -6,7 +6,7 @@
 .eduhub-section {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 12px;
   width: 100%;
   padding: 8px 16px 16px;
   overflow: hidden;
@@ -125,7 +125,9 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
-  touch-action: pan-x;
+  // Let vertical gestures scroll Home while horizontal gestures move this row.
+  // Restricting this to pan-x traps page scrolling when a swipe starts here.
+  touch-action: manipulation;
 
   &::-webkit-scrollbar {
     display: none;
@@ -133,16 +135,16 @@
 }
 
 .eduhub-categories {
-  // Four complete choices fit initially; remaining categories scroll as whole tiles.
+  // Keep whole words readable; smaller screens scroll complete category tiles.
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 24px) / 4);
+  grid-auto-columns: minmax(92px, calc((100% - 12px) / 4));
   box-sizing: border-box;
-  gap: 8px;
+  gap: 4px;
   align-items: flex-start;
-  padding: 8px;
+  padding: 4px 2px;
   border-radius: 16px;
-  scroll-padding-inline: 8px;
+  scroll-padding-inline: 2px;
   scroll-snap-type: x proximity;
 }
 
@@ -175,11 +177,14 @@
     width: 100%;
     min-height: 2.8em;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
   }
 
   &.active {
-    border-bottom-color: #091530;
+    color: #1432a8;
+    font-weight: 700;
   }
 
   &:focus-visible {
@@ -189,6 +194,7 @@
 }
 
 .eduhub-category__image {
+  position: relative;
   display: flex;
   width: 64px;
   height: 64px;
@@ -478,7 +484,7 @@
 
 @media (max-width: 360px) {
   .eduhub-section {
-    gap: 18px;
+    gap: 12px;
     padding-right: 12px;
     padding-left: 12px;
   }
@@ -529,3 +535,19 @@
   min-width: 0;
   scroll-snap-align: start;
 }
+
+// Figma active category: a soft blue halo behind the existing artwork.
+.eduhub-category.active .eduhub-category__image::before {
+  content: '';
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 57px;
+  background: radial-gradient(circle, #1432a8 0%, #1452b8 50%, #1472c8 100%);
+  filter: blur(12px);
+  pointer-events: none;
+}
+.eduhub-category__image app-eduhub-category-icon { position: relative; }

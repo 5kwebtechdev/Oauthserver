@@ -4,7 +4,8 @@
   "author": "Ionic Framework",
   "homepage": "https://ionicframework.com/",
   "scripts": {
-    "capacitor:copy:after": "node scripts/export-auth-loader.mjs && node scripts/optimize-android-assets.mjs && node scripts/verify-mood-assets.mjs",
+    "android:prepare:production": "node scripts/prepare-production-android.mjs",
+    "capacitor:copy:after": "node scripts/export-auth-loader.mjs && node scripts/optimize-android-assets.mjs && node scripts/optimize-android-media.mjs && node scripts/verify-mood-assets.mjs",
     "android:optimize-assets": "node scripts/optimize-android-assets.mjs",
     "ng": "ng",
     "start": "ng serve",

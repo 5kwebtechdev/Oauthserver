@@ -1,2 +1,28 @@
 @use "../listing-card";
 :host {display:block;min-width:0;}
+
+// Reserve the same venue space for unlocked addresses and locked venue hints.
+.education-listing__field--venue {
+  min-height: 48px;
+
+  .education-listing__field-text { flex: 1; }
+
+  .education-listing__value--venue {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    min-height: 28px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .education-listing__helper {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.education-listing--home .education-listing__field--venue {
+  min-height: 47px;
+}
