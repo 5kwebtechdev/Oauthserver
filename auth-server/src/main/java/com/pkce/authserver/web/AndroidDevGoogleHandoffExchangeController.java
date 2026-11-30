@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,7 @@ import java.util.UUID;
 /** Redeems the hosted CAPTCHA ticket after native Google sign-in; intentionally Android DEV only. */
 @RestController
 @RequiredArgsConstructor
+@Slf4j
 public class AndroidDevGoogleHandoffExchangeController {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -86,6 +88,8 @@ public class AndroidDevGoogleHandoffExchangeController {
         // restart the short security flow, never make a potentially replayed ticket reusable.
         var attempt = handoffs.consumeTicket(request.handoffTicket());
         if (attempt.isEmpty() || !androidClientId.equals(attempt.get().clientId())) {
+            log.info("Android Google exchange: handoff ticket missing, expired, already used, or for a "
+                    + "different client - returning invalid_handoff.");
             return error(HttpStatus.UNAUTHORIZED, "invalid_handoff", "The security check expired or was already used. Start again.");
         }
 
@@ -95,12 +99,16 @@ public class AndroidDevGoogleHandoffExchangeController {
                     attempt.get().googleNonce(), googleAudience,
                     com.pkce.authserver.service.GoogleIdentityVerifier.parseAuthorizedParties(googleAuthorizedParty));
         } catch (GoogleLoginService.AccountNotRegisteredException e) {
+            log.info("Android Google exchange: Google identity verified but has no SuperMe account yet - "
+                    + "returning registration_required.");
             GoogleLoginService.GoogleIdentity identity = e.getIdentity();
             return error(HttpStatus.CONFLICT, "registration_required", "Complete your SuperMe profile before signing in.",
                     Map.of("registrationRequired", true, "email", value(identity.email()),
                             "name", value(identity.name()), "pictureUrl", value(identity.pictureUrl()),
                             "requiredFields", new String[]{"gender", "dateOfBirth", "relationship"}));
         } catch (BadCredentialsException e) {
+            log.info("Android Google exchange: Google ID token failed verification (signature/issuer/audience/"
+                    + "expiry/nonce) - returning invalid_google_credential.");
             return error(HttpStatus.UNAUTHORIZED, "invalid_google_credential",
                     "Google sign-in could not be verified. Please start again.");
         }
@@ -109,11 +117,15 @@ public class AndroidDevGoogleHandoffExchangeController {
         try {
             user = userDetailsService.loadVerifiedUser(account.user);
         } catch (UsernameNotFoundException e) {
+            log.warn("Android Google exchange: verified account '{}' cannot sign in (disabled/deleted) - "
+                    + "returning unusable_account.", account.user.getEmail());
             return error(HttpStatus.UNAUTHORIZED, "unusable_account", "This account cannot sign in. Contact support.");
         }
 
         String authorizationId = UUID.randomUUID().toString();
         if (!nonceReplayGuard.claim(attempt.get().googleNonce(), authorizationId)) {
+            log.warn("Android Google exchange: Google nonce already claimed for account '{}' - "
+                    + "returning google_token_replayed.", account.user.getEmail());
             return error(HttpStatus.CONFLICT, "google_token_replayed", "This Google sign-in attempt was already used. Start again.");
         }
         String codeValue = randomCode();

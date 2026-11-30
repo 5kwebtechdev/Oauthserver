@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,7 @@ import java.util.Optional;
 /** Hosted Cloudflare check for Android DEV native Google sign-in; unrelated to website login. */
 @RestController
 @RequiredArgsConstructor
+@Slf4j
 public class AndroidDevGoogleTurnstileController {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -89,15 +91,22 @@ public class AndroidDevGoogleTurnstileController {
     public ResponseEntity<Void> securityPage(@RequestParam("transaction") String transaction) {
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> attempt = handoffs.findTransaction(transaction);
         if (attempt.isEmpty()) {
-            return redirectToAppSilently();
+            log.info("Android Google security check: transaction {} not found or already expired/consumed - "
+                    + "redirecting back to the app silently, no error text shown.", shortId(transaction));
+            return redirectToAppSilently("transaction_not_found");
         }
 
         String ticket = randomValue();
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> issued = handoffs.issueTicket(
                 transaction, ticket, Instant.now().plusSeconds(TICKET_TTL_SECONDS));
         if (issued.isEmpty()) {
-            return redirectToAppSilently();
+            log.info("Android Google security check: transaction {} could not be converted to a ticket "
+                    + "(lost a race or expired between lookup and issuance) - redirecting back to the app "
+                    + "silently, no error text shown.", shortId(transaction));
+            return redirectToAppSilently("ticket_issue_failed");
         }
+        log.info("Android Google security check: transaction {} issued ticket, redirecting back to the app.",
+                shortId(transaction));
         URI callback = UriComponentsBuilder.fromUriString(issued.get().redirectUri())
                 .queryParam("android_google_ticket", ticket)
                 .queryParam("state", issued.get().state()).build().encode().toUri();
@@ -113,11 +122,14 @@ public class AndroidDevGoogleTurnstileController {
      * on screen. The app's own validation (missing ticket/state) then surfaces its own generic
      * "please try again" message instead of a blank page with backend error text on it.
      */
-    private ResponseEntity<Void> redirectToAppSilently() {
+    private ResponseEntity<Void> redirectToAppSilently(String reason) {
         RegisteredClient client = clients.findByClientId(androidClientId);
         if (client == null || client.getRedirectUris().isEmpty()) {
             // No registered redirect to send the user to at all; nothing safe to redirect to,
             // so end the request with no body rather than render any error text.
+            log.error("Android Google security check ({}): no registered redirect URI for client '{}' - "
+                    + "cannot redirect back to the app at all. Check the Android DEV client registration.",
+                    reason, androidClientId);
             return ResponseEntity.status(HttpStatus.NO_CONTENT).cacheControl(CacheControl.noStore()).build();
         }
         URI fallback = URI.create(client.getRedirectUris().iterator().next());
@@ -198,6 +210,11 @@ public class AndroidDevGoogleTurnstileController {
     private static String randomValue() {
         byte[] bytes = new byte[32]; RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** Logs can't contain the real transaction token - this is only enough to correlate log lines. */
+    private static String shortId(String transaction) {
+        return transaction == null || transaction.length() < 8 ? "***" : transaction.substring(0, 8) + "...";
     }
 
     private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String error, String description) {
