@@ -3,6 +3,7 @@ package com.pkce.authserver.security;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
@@ -20,6 +21,7 @@ import java.io.IOException;
  * all), so this only removes the extra round trip for the common case of clicking Login from
  * a client's own frontend.
  */
+@Slf4j
 public final class ClientAwareLoginEntryPoint implements AuthenticationEntryPoint {
 
     private final String apkDevClientId;
@@ -52,6 +54,18 @@ public final class ClientAwareLoginEntryPoint implements AuthenticationEntryPoin
                 || (!adminDevClientId.isBlank() && adminDevClientId.equals(clientId))) {
             loginPath = "/adminlogin";
         }
+        // Proves (don't just suspect) the "goes back to the login page after signup" report:
+        // an authorize request with no existing authenticated session always lands here, no
+        // matter why the session is missing - a genuine first sign-in, OR the native app's
+        // post-registration auto-login skipping the cookie-based shortcut and starting a brand
+        // new, unauthenticated authorize flow (see PkceAuthService.loginAfterRegistration's
+        // nativeDev branch in the FE repo). redirectUri/state identify which app screen sent
+        // the user here; authException.getMessage() is Spring Security's own reason, never a
+        // credential or token.
+        log.info("[oauth-authorize][no-session] redirecting unauthenticated authorize request to '{}': "
+                + "clientId='{}' redirectUri='{}' state='{}' reason='{}'",
+                loginPath, clientId, request.getParameter("redirect_uri"), request.getParameter("state"),
+                authException == null ? "n/a" : authException.getMessage());
         requestCache.saveRequest(request, response);
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + loginPath));
     }
