@@ -69,7 +69,16 @@ describe('Temporary referral popup', () => {
     expect(f.nativeElement.querySelector('.dynamic-amount').textContent).toContain('+75');
     f.componentInstance.event = { ...f.componentInstance.event, overlayType: 'REFERRAL_JOINED', amount: 100 };
     f.detectChanges();
-    expect(f.nativeElement.querySelector('.reward img').getAttribute('src')).toContain('reward-500.png');
+    expect(f.nativeElement.querySelector('.reward img').getAttribute('src')).toContain('reward.png');
+    expect(f.nativeElement.querySelector('.dynamic-amount')).toBeNull();
+  });
+  it('shows the shared coin icon and actual amount if the reward artwork fails to load', () => {
+    const f = create();
+    f.componentInstance.event.amount = 100;
+    f.detectChanges();
+    f.nativeElement.querySelector('.reward img').dispatchEvent(new Event('error'));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.reward img').getAttribute('src')).toContain('superme-coin.webp');
     expect(f.nativeElement.querySelector('.dynamic-amount').textContent).toContain('+100');
   });
 });

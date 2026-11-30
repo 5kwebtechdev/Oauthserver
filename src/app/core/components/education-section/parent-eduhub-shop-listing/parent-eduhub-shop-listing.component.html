@@ -63,6 +63,7 @@
           </div>
         </div>
 
+        <p role="status" *ngIf="!loading && locationNotice">{{ locationNotice }}</p>
         <div class="directory-state directory-state--error" *ngIf="!loading && loadError">
           <img src="assets/figma/parent-eduhub-inner/refer-listing.webp" alt="" aria-hidden="true">
           <h3>Couldn’t load listings</h3>

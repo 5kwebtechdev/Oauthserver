@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../core/services/interaction-haptics.service';
 import { SecondHandBooksBannerComponent } from '../../core/components/second-hand-books-banner/second-hand-books-banner.component';
 import { secureTemporaryStorage as sessionStorage } from '../../core/storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../../core/storage/session-storage';
@@ -428,6 +429,8 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
         private coinService: CoinService
     ) { }
 
+    private readonly haptics = inject(InteractionHapticsService);
+
     assignLearningReward(event: { item?: any; coins?: number } | null): void {
         const childId = Number(this.selectedChild?.id);
         if (!Number.isFinite(childId) || childId <= 0) {
@@ -483,6 +486,7 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
                         || item?.title
                         || 'Learning content'
                     ).trim();
+                    this.haptics?.play('tap');
                     this.toastService.success(`${contentName} assigned to ${childName}.`);
                 },
                 error: (error: any) => {
@@ -1440,6 +1444,7 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
         this.sendMessageToChild(childId, 'CUSTOM', message).subscribe({
             next: () => {
                 this.isSendingMessage = false;
+                this.haptics?.play('tap');
                 this.toastService.success('Message sent successfully.');
                 // The modal lives on the home screen itself, so closing it
                 // naturally leaves the user right where they were.

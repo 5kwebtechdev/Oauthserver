@@ -1,18 +1,20 @@
+import { AndroidTestAdComponent } from '../android-test-ad.component';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
 import { Component, ElementRef, ViewChild, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { HttpClientModule } from '@angular/common/http';
-import { IonicModule } from '@ionic/angular';
+import { IonicModule, Platform } from '@ionic/angular';
 import { Share } from '@capacitor/share';
-import { Subject, of } from 'rxjs';
-import { map, switchMap, takeUntil } from 'rxjs/operators';
+import { Subject, Subscription, firstValueFrom, of } from 'rxjs';
+import { map, switchMap, takeUntil, timeout } from 'rxjs/operators';
 import { SupermePopupConfig } from '../../superme-popup/superme-popup.component';
 import { ArticleAnswerResult, LearningService } from 'src/app/core/services/learning.service';
 import { BadgePopupService } from 'src/app/core/services/badge-popup.service';
 import { PetAgeService } from 'src/app/core/services/pet-age.service';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { CoinService } from 'src/app/core/services/coin.service';
 import { UserService } from 'src/app/core/services/user.service';
 import { Article, ArticleQuestion, Challenge, LearningCardData } from 'src/app/core/models/learning.models';
 import { environment } from 'src/environments/environment';
@@ -33,6 +35,7 @@ interface HelpfulnessOption {
   styleUrls: ['./article-page.component.scss'],
   standalone: true,
   imports: [
+    AndroidTestAdComponent,
     CommonModule,
     RouterModule,
     IonicModule,
@@ -66,6 +69,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   checkArticleAnswers(): void {
     if (!this.article || !this.showArticleQuestions || !this.isAuthenticated || this.isParentAssignment || !this.allArticleQuestionsAnswered
       || this.submittingArticleAnswers || this.articleAnswersChecked || this.isMarking) return;
+    const origin = this.element.nativeElement.querySelector('.article-answers-submit')?.getBoundingClientRect();
+    this.microReward.unlockSound();
     this.submittingArticleAnswers = true;
     this.articleAnswerError = '';
     this.learningService.submitArticleAnswers(this.article.id, { ...this.selectedArticleAnswers })
@@ -76,15 +81,19 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
           this.articleAnswersChecked = true;
           if (result.completed) {
             this.article = { ...this.article!, alreadyRead: true };
-            void this.playReadReward(result.questionCoinsAwarded);
+            this.learningService.recordArticleRead(result.articleId, this.profileUserId ?? this.authService.getUserId());
+            void this.playReadReward(result.questionCoinsAwarded, origin);
             this.badgePopupService.check();
             this.petAgeService.recordActivity('articles');
             window.dispatchEvent(new CustomEvent('superme:learning-completed', { detail: { id: result.articleId, type: 'article' } }));
+          } else {
+            this.userService.refreshStats().pipe(takeUntil(this.destroy$)).subscribe({
+              next: stats => {
+                if (stats && Number.isFinite(stats.coins)) this.authService.updateUserData({ coins: stats.coins });
+              },
+              error: () => { /* Wallet refresh is independent of the submission. */ }
+            });
           }
-          this.userService.refreshStats().pipe(takeUntil(this.destroy$)).subscribe({
-            next: stats => { if (stats && Number.isFinite(stats.coins)) this.authService.updateUserData({ coins: stats.coins }); },
-            error: () => { /* Submission succeeded; wallet refresh is independent. */ }
-          });
         },
         error: () => {
           this.submittingArticleAnswers = false;
@@ -111,7 +120,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   showFeedbackPrompt = false;
   rewardMessage = '';
-  showRewardAnimation = false;
+  private rewardViewVersion = 0;
+  private readonly coins = inject(CoinService);
 
   readonly helpfulnessOptions: HelpfulnessOption[] = [
     {
@@ -146,7 +156,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   private canonicalLink: HTMLLinkElement | null = null;
   private previousCanonicalHref: string | null = null;
   private createdCanonicalLink = false;
-  private readonly returnUrl: string;
+  private readonly platform = inject(Platform);
+  private hardwareBackSubscription?: Subscription;
   private readonly profileUserId: string | number | null;
   /** Parent detail pages assign the article to the selected child instead of reading it. */
   readonly parentAssignmentChildId: number | null;
@@ -190,7 +201,6 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     this.isAuthenticated = this.authService.isLoggedIn();
     const navigationState = this.router.getCurrentNavigation()?.extras.state || history.state;
     const source = String(navigationState?.['source'] || '');
-    this.returnUrl = (source.startsWith('/') || source.startsWith('/authed/')) ? source : '/article';
     this.profileUserId = navigationState?.['ownProfile'] === true
       ? navigationState?.['forUserId'] ?? this.authService.getUserId()
       : null;
@@ -203,7 +213,9 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   }
 
   get isArticleRead(): boolean {
-    return !!this.article?.alreadyRead;
+    return this.article?.alreadyRead === true || this.article?.status === 'READ'
+      || (this.article != null && !this.isParentAssignment
+        && this.learningService.hasLocallyCompletedArticle(this.article.id, this.profileUserId ?? this.authService.getUserId()));
   }
 
   get isMarkAsReadDisabled(): boolean {
@@ -305,10 +317,6 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     }).format(date);
   }
 
-  get articleReadAction(): string {
-    return this.articleCoins > 0 ? `Read & Earn ${this.articleCoins} coins` : 'Mark this article as read';
-  }
-
   get articleCoins(): number {
     const article = this.article as any;
     return Math.max(0, Number(article?.coins ?? article?.rewardCoins ?? 0) || 0);
@@ -326,21 +334,26 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     this.confirmMarkAsRead();
   }
 
-  private async playReadReward(coins: number): Promise<void> {
-    const user = this.authService.getUserData();
-    const role = String(user?.relationship).toUpperCase();
+  private async playReadReward(coins: number, origin?: DOMRect): Promise<void> {
     const articleId = this.article?.id;
-    if (role === 'CHILD' || role === 'PARENT') {
-      const from = this.element.nativeElement.querySelector<HTMLElement>('.learning-details-action__button')
-        ?? this.element.nativeElement;
-      await this.microReward.celebrate({ from, coins, balance: Number(user?.coins) || 0, pill: 'floating', confetti: false })
+    const viewVersion = this.rewardViewVersion;
+    const isCurrentView = () => this.rewardViewVersion === viewVersion
+      && this.article?.id === articleId && this.element.nativeElement.isConnected;
+    const wallet = await firstValueFrom(this.coins.loadAccountCoinHistory().pipe(
+      timeout(3000), takeUntil(this.destroy$)
+    )).catch(() => null);
+    if (!isCurrentView()) return;
+    const rawTotal = wallet?.totalCoins;
+    const total = typeof rawTotal === 'number' || (typeof rawTotal === 'string' && rawTotal.trim())
+      ? Number(rawTotal) : NaN;
+    if (Number.isFinite(total) && coins > 0 && total >= coins) {
+      const visibleOrigin = origin && origin.width > 0 && origin.height > 0 &&
+        origin.bottom > 0 && origin.top < window.innerHeight;
+      const from = visibleOrigin ? origin : new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
+      await this.microReward.celebrate({ from, coins, balance: total - coins, pill: 'floating', confetti: false })
         .catch(() => undefined);
-    } else {
-      this.showRewardAnimation = coins > 0;
     }
-    if (this.article?.id === articleId && this.element.nativeElement.isConnected) {
-      this.showFeedbackPrompt = !this.feedbackSubmitted;
-    }
+    if (isCurrentView()) this.showFeedbackPrompt = !this.feedbackSubmitted;
   }
 
   openFeedbackPrompt(): void {
@@ -371,17 +384,12 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
       next: response => {
         this.isMarking = false;
         this.showMarkPopup = false;
+        const origin = this.element.nativeElement.querySelector('.learning-details-action__button')?.getBoundingClientRect();
         this.article = { ...this.article!, alreadyRead: true };
-        this.rewardMessage = `You have received ${this.articleCoins} coins for completing this article.`;
-        void this.playReadReward(Number(response?.coinsAwarded ?? response?.coinsEarned ?? this.articleCoins));
-        this.userService.refreshStats().pipe(takeUntil(this.destroy$)).subscribe({
-          next: stats => {
-            if (stats && Number.isFinite(stats.coins)) {
-              this.authService.updateUserData({ coins: stats.coins });
-            }
-          },
-          error: () => { /* Completion succeeded; wallet refresh can retry on the next screen. */ }
-        });
+        this.learningService.recordArticleRead(this.article.id, this.profileUserId ?? this.authService.getUserId());
+        const awarded = Number(response?.coinsAwarded ?? response?.coinsEarned ?? this.articleCoins);
+        this.rewardMessage = awarded > 0 ? `You have received ${awarded} coins for completing this article.` : '';
+        void this.playReadReward(awarded, origin);
         this.petAgeService.recordActivity('articles');
         this.badgePopupService.check();
         if (typeof window !== 'undefined') {
@@ -457,7 +465,21 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     }
   }
 
+  ionViewWillEnter(): void {
+    this.hardwareBackSubscription?.unsubscribe();
+    if (this.isAuthenticated) {
+      this.hardwareBackSubscription = this.platform.backButton.subscribeWithPriority(100, () => this.goBack());
+    }
+  }
+
+  ionViewWillLeave(): void {
+    this.rewardViewVersion++;
+    this.hardwareBackSubscription?.unsubscribe();
+  }
+
   ngOnDestroy(): void {
+    this.rewardViewVersion++;
+    this.hardwareBackSubscription?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
     this.stopReadingTimer();
@@ -472,7 +494,15 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   }
 
   goBack(): void {
-    this.location.back();
+    if (!this.isAuthenticated) {
+      this.location.back();
+      return;
+    }
+
+    void this.router.navigate(['/authed/content'], {
+      queryParams: { tab: 'articles', ...(this.isParentAssignment ? { view: 'parent' } : {}) },
+      replaceUrl: true
+    });
   }
 
   async shareArticle(): Promise<void> {
@@ -507,7 +537,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
           try {
             localStorage.setItem(this.getFeedbackStorageKey(this.article!.id), value);
           } catch { /* Storage can be unavailable in restricted browser modes. */ }
-          this.goBack();
+          this.location.back();
         },
         error: () => {
           this.isSubmittingFeedback = false;

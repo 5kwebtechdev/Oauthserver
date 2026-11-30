@@ -10,7 +10,7 @@ import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
 import { IonicModule } from '@ionic/angular';
-import { Observable, Subscription, catchError, forkJoin, map, of, skip, switchMap, take } from 'rxjs';
+import { Observable, Subscription, forkJoin, map, skip, take } from 'rxjs';
 
 import { AdBannerComponent, AdScreen } from '../../ad-banner/ad-banner.component';
 import { FooterComponent } from '../../footer/footer.component';
@@ -120,7 +120,7 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
       const city = this.cityService.city;
       const nextCity = this.normalizeLocation(city);
       const cityChanged = nextCity !== this.selectedCity || this.selectedState !== this.cityService.state
-        || (this.entityType === 'ACADEMY' && this.selectedCountry !== this.cityService.country);
+        || this.selectedCountry !== this.cityService.country;
       this.selectedCity = nextCity;
       this.selectedState = this.cityService.state;
       this.selectedCountry = this.cityService.country;
@@ -324,7 +324,6 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
     const directoryRequest = this.entityType === 'ACADEMY'
       ? this.loadAcademyDirectory()
       : this.entityType === 'INDIVIDUAL' && !this.educationFilters
-      && (this.tutorScope !== 'CITY' || this.cityService.isAutomaticLocation)
       ? this.tutorService.getHomeTutorListings(this.tutorScope).pipe(map(result => {
           this.showingOnlineFallback = result.usedOnlineFallback && result.tutors.length > 0;
           if (this.showingOnlineFallback) this.tutorScope = 'ALL_INDIA';
@@ -332,7 +331,7 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
         }))
       : this.entityType !== 'COUNSELOR' && this.educationFilters
       ? this.tutorService.searchDirectory(this.entityType, this.educationFilters)
-      : this.getDirectoryWithFallback();
+      : this.tutorService.getTutorsByEntityType(this.entityType);
     this.subscriptions.add(
       directoryRequest.subscribe({
         next: counselors => {
@@ -344,9 +343,7 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
           }
           // A successful filtered search may legitimately contain no matches.
           // In that case the old unfiltered cards must not remain on screen.
-          if (requestedEntityType === 'ACADEMY' || this.educationFilters || refreshed.length || !this.counselors.length) {
-            this.counselors = refreshed;
-          }
+          this.counselors = refreshed;
           this.counselors.forEach(counselor => this.watchLikes(counselor));
           this.isLoading = false;
           this.cdr.detectChanges();
@@ -384,35 +381,6 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
     this.loadCounselors();
   }
 
-  /**
-   * Home already loads the general tutor directory successfully. Some mobile
-   * sessions receive an empty/error response from the entityType variant, so
-   * reuse that proven endpoint and filter locally instead of showing 0 cards.
-   */
-  private getDirectoryWithFallback(): Observable<Tutor[]> {
-    const expectedType = this.entityType;
-    const normalizeRequestedType = (items: Tutor[]) => (Array.isArray(items) ? items : [])
-      // The endpoint is already filtered by entityType. Some Academy payloads
-      // omit that property or return a legacy alias; normalizing it prevents
-      // valid Academy records from being discarded only on the inner page.
-      .map(item => ({ ...item, entityType: expectedType } as Tutor));
-    const filterExpectedType = (items: Tutor[]) => (Array.isArray(items) ? items : [])
-      .filter(item => String(item?.entityType || '').trim().toUpperCase() === expectedType);
-
-    // Unlike paginated workshops, the tutors endpoint returns the complete
-    // INDIVIDUAL directory. Fetch it without a city parameter and apply the
-    // same local city matcher as Home so active unverified tutors remain.
-    return this.tutorService.getTutorsByEntityType(expectedType).pipe(
-      switchMap(items => {
-        const requestedDirectory = normalizeRequestedType(items);
-        return requestedDirectory.length || !!this.cityService.state
-          ? of(requestedDirectory)
-          : this.tutorService.fetchTutors(true).pipe(map(filterExpectedType));
-      }),
-      catchError(() => this.tutorService.fetchTutors(true).pipe(map(filterExpectedType)))
-    );
-  }
-
   private filterDirectoryType(items: Tutor[] | null | undefined): Tutor[] {
     return (Array.isArray(items) ? items : []).filter(item =>
       String(item?.entityType || '').trim().toUpperCase() === this.entityType
@@ -433,7 +401,8 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
 
   private normalizeLocation(value: unknown): string {
     return String(value ?? '')
-      .normalize('NFKC')
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
       .trim()
       .toLocaleLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, ' ')

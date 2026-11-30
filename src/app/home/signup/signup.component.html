@@ -424,7 +424,7 @@
             <div class="username-input-shell"
               [class.username-input-shell--error]="shouldShowUsernameError()"
               [class.username-input-shell--success]="shouldShowUsernameSuccess()">
-              <input formControlName="username" type="text" placeholder="Enter your username"
+              <input appSignupUsername formControlName="username" type="text" placeholder="Enter your username"
                 autocomplete="username" autocapitalize="none" spellcheck="false"
                 (blur)="onUsernameBlur()" [attr.aria-invalid]="shouldShowUsernameError()"
                 aria-describedby="username-validation-message username-policy-message"

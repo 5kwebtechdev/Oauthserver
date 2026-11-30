@@ -24,6 +24,22 @@ describe('FocusTimerService', () => {
     expect(await service.open(null)).toBeFalse();
     expect(modals.create).not.toHaveBeenCalled();
   });
+  it('plays the completion reward for Self, Child, and Parent accounts', async () => {
+    const rewards = {
+      unlockSound: jasmine.createSpy(),
+      celebrate: jasmine.createSpy().and.resolveTo()
+    };
+    modal.onDidDismiss.and.resolveTo({ data: { completed: true, coinsAwarded: 5 } });
+    for (const relationship of ['SELF', 'CHILD', 'PARENT']) {
+      rewards.celebrate.calls.reset();
+      const auth = { getUserData: () => ({ relationship, coins: 20 }) };
+      service = new FocusTimerService(modals, undefined, document, auth as any, rewards as any);
+      expect(await service.open(activity)).toBeTrue();
+      expect(rewards.celebrate).withContext(relationship).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ coins: 5, balance: 20 })
+      );
+    }
+  });
   it('prevents duplicate screens and allows reopening after dismissal', async () => {
     const opening = service.open(activity);
     expect(await service.open(activity)).toBeFalse();

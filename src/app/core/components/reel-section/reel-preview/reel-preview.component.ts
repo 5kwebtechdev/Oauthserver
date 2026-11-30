@@ -41,7 +41,7 @@ export class ReelPreviewSectionComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadReels();
+    this.refreshFromApi();
   }
 
   trackByReel(_: number, item: ReelPreviewItem): string | number {
@@ -60,7 +60,7 @@ export class ReelPreviewSectionComponent implements OnInit {
     this.router.navigate(['/authed/reel-section'], { queryParams: { reel: item.id } });
   }
 
-  private loadReels(): void {
+  refreshFromApi(): void {
     this.reelService.getReels().pipe(
       map(response => this.normalizeResponse(response)),
       catchError(() => of([] as ReelPreviewItem[]))

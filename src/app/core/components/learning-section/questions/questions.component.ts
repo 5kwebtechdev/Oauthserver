@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, ViewChild, OnInit, OnDestroy, Inject, Optional } from '@angular/core';
@@ -215,7 +216,8 @@ export class QuestionsComponent implements OnInit, OnDestroy {
         private platform: Platform,
         private shareLinks: ShareLinkService,
         @Optional() @Inject(AuthService) private authService: AuthService | null = null,
-        private readonly microReward?: MicroRewardService
+        private readonly microReward?: MicroRewardService,
+        private readonly haptics?: InteractionHapticsService
     ) { }
 
     ionViewWillEnter(): void {
@@ -572,6 +574,7 @@ export class QuestionsComponent implements OnInit, OnDestroy {
                 ? currentAnswer.selectedOptionId === currentQuestion.correctOptionId
                 : this.selectedAnswer === this.correctAnswer;
             this.questionAnswers[currentQuestionId].correct = this.isAnswerCorrect;
+            this.haptics?.play(this.isAnswerCorrect ? 'tap' : 'warning');
 
             this.showPopup = true;
 

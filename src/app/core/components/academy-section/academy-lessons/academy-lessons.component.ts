@@ -1,4 +1,4 @@
-import { AuthService } from 'src/app/core/services/auth.service';
+import { UserService } from 'src/app/core/services/user.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { inject, ElementRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -8,8 +8,8 @@ import { SupermePetComponent } from '../../superme-pet/superme-pet.component';
 import { AdBannerComponent } from '../../ad-banner/ad-banner.component';
 import { AcademyService, CourseLesson, LessonDetailResponse } from '../../../services/academy.service';
 import { PetAgeService } from '../../../services/pet-age.service';
-import { catchError, finalize } from 'rxjs/operators';
-import { of } from 'rxjs';
+import { catchError, finalize, timeout } from 'rxjs/operators';
+import { firstValueFrom, of } from 'rxjs';
 
 @Component({
   selector: 'app-academy-lessons',
@@ -19,7 +19,7 @@ import { of } from 'rxjs';
   styleUrls: ['./academy-lessons.component.scss']
 })
 export class AcademyLessonsComponent implements OnInit, OnDestroy {
-  private readonly authService = inject(AuthService);
+  private readonly userService = inject(UserService);
   private destroyed = false;
   private readonly microReward = inject(MicroRewardService);
   private readonly rewardElement = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -233,7 +233,7 @@ export class AcademyLessonsComponent implements OnInit, OnDestroy {
 
   get lessonCoins(): number | null {
     const courseLesson = this.courseLessons.find(item => item.id === this.lesson?.id);
-    const coins = Number(courseLesson?.coins);
+    const coins = Number(this.lesson?.coins ?? courseLesson?.coins);
     return Number.isFinite(coins) && coins > 0 ? coins : null;
   }
 
@@ -287,9 +287,9 @@ export class AcademyLessonsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Handler for the Done button: mark lesson complete but keep modal open so user can go to next.
+   * Save the lesson and play its reward before advancing or closing the modal.
    */
-  onDoneClick(): void {
+  onDoneClick(from: HTMLElement): void {
     if (!this.lesson || this.isCompleting || !this.canMarkDone) return;
     if (this.wasCompletedOnLoad || this.doneClicked) {
       if (this.isLastLesson) {
@@ -301,9 +301,7 @@ export class AcademyLessonsComponent implements OnInit, OnDestroy {
     }
 
     this.isCompleting = true;
-    const user = this.authService.getUserData();
-    const animateReward = String(user?.relationship).toUpperCase() === 'CHILD';
-    if (animateReward) this.microReward.unlockSound();
+    this.microReward.unlockSound();
     this.completionError = '';
     this.academyService.completeLessonById(this.lesson.id)
       .pipe(
@@ -329,11 +327,17 @@ export class AcademyLessonsComponent implements OnInit, OnDestroy {
           this.courseLessons[this.currentLessonIndex].isCompleted = true;
         }
 
-        if (animateReward) {
-          await this.microReward.celebrate({
-            from: this.rewardElement.nativeElement, coins: this.lessonCoins ?? 0,
-            balance: Number(user?.coins) || 0, pill: 'floating', confetti: false,
-          }).catch(() => undefined);
+        const coins = this.lessonCoins;
+        if (coins) {
+          const stats = await firstValueFrom(this.userService.refreshStats().pipe(timeout(3000)))
+            .catch(() => null);
+          const total = stats?.coins;
+          if (!this.destroyed && total != null && Number.isFinite(total) && total >= coins) {
+            await this.microReward.celebrate({
+              from: from.isConnected ? from : this.rewardElement.nativeElement, coins,
+              balance: total - coins, pill: 'floating', confetti: false,
+            }).catch(() => undefined);
+          }
         }
         this.isCompleting = false;
         if (this.destroyed) return;

@@ -120,6 +120,8 @@ export class ParentEduHubShopListingComponent implements OnInit, OnDestroy {
   get directorySearchTerms(): string[] { return this.listings.map(item => item.name); }
   runDirectorySearch(value: string): void { this.updateSearch(value); }
   searchOpen = false;
+  locationNotice = '';
+
   get searchLocationLabel(): string { return this.cityService.filter.city || this.cityService.filter.state || this.cityService.academyFilter.country || 'All locations'; }
 
   searchVerifiedOnly = false;
@@ -570,6 +572,7 @@ export class ParentEduHubShopListingComponent implements OnInit, OnDestroy {
     const requestId = ++this.listingsRequestId;
     this.loading = true;
     this.loadError = '';
+    this.locationNotice = '';
     this.listings = [];
 
     const userId = this.authService.getUserId();
@@ -577,16 +580,18 @@ export class ParentEduHubShopListingComponent implements OnInit, OnDestroy {
       page: '0',
       size: '100'
     };
-    Object.assign(params, this.cityService.filter);
+    Object.assign(params, this.cityService.nearbyFilter);
     if (userId != null) params['forUserId'] = String(userId);
     if (this.entityType) params['entityType'] = this.entityType;
 
     this.http.get<any>(
-      `${environment.apiUrl}/eduhub/shops`,
+      `${environment.apiUrl}/eduhub/nearby`,
       { headers: this.getApiHeaders(), params }
     ).subscribe({
       next: response => {
         if (requestId !== this.listingsRequestId) return;
+        this.locationNotice = response?.searchScope === 'STATE' && response?.content?.length
+          ? response.message || 'Showing listings across the selected state.' : '';
         const rawItems = this.extractDirectoryItems(response);
         this.listings = rawItems
           .filter(item => this.isPublished(item))

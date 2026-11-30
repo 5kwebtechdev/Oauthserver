@@ -438,7 +438,10 @@ export class EditProfileComponent implements OnInit, OnDestroy {
         const currentUserData = this.coreAuthService.getUserData();
         updateData.avatar = { ...(currentUserData?.avatar || {}) };
         if (payload.avatarName) updateData.avatar.avatarName = payload.avatarName;
-        if (payload.avatarImageName) updateData.avatar.avatarImageName = payload.avatarImageName;
+        if (payload.avatarImageName) {
+          updateData.avatarImageName = payload.avatarImageName;
+          updateData.avatar.avatarImageName = payload.avatarImageName;
+        }
       }
       
       // Use CoreAuthService to update and broadcast to all subscribers
@@ -814,7 +817,13 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       if (response.dobChanged !== undefined) merged.dobChanged = response.dobChanged;
       if (response.gender !== undefined) merged.gender = response.gender;
       if (response.avatar !== undefined) merged.avatar = response.avatar;
-      if (response.avatarImageName !== undefined) merged.avatarImageName = response.avatarImageName;
+      const avatarImageName = response.avatarImageName || response.avatar?.avatarImageName;
+      if (avatarImageName) {
+        // Home and Profile read the nested avatar from the shared session.
+        // Keep it in sync even when the API returns only the top-level field.
+        merged.avatarImageName = avatarImageName;
+        merged.avatar = { ...response.avatar, avatarImageName };
+      }
 
       // The Profile page displays a precomputed `age` field rather than
       // deriving it live from dateOfBirth, so it must be refreshed here too —

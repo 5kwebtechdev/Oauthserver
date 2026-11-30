@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from './core/services/interaction-haptics.service';
 import { secureTemporaryStorage as sessionStorage } from './core/storage/session-storage';
 import { sessionStorageAdapter as localStorage } from './core/storage/session-storage';
 import { Component, OnInit, OnDestroy } from '@angular/core';
@@ -61,6 +62,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private badgePopupQueue: BadgePopupData[] = [];
   isMonitoringChild = false;
   monitoringChildName = '';
+  private stopHapticListeners?: () => void;
   private monitoringStateListener = () => this.loadMonitoringState();
 
   // Force update popup state (blocks the app until the user updates)
@@ -101,6 +103,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private appUpdate: AppUpdateService,
     private pushNotifications: PushNotificationService,
     private coreAuthService: CoreAuthService,
+    private readonly haptics?: InteractionHapticsService,
   ) {
     this.toast$ = this.toastService.toast$;
   }
@@ -117,6 +120,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.stopHapticListeners = this.haptics?.listen();
     this.loadMonitoringState();
     window.addEventListener('family-monitoring-changed', this.monitoringStateListener);
 
@@ -275,6 +279,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopHapticListeners?.();
     this.navigationLoaderTokens.forEach(token => this.loadingService.hide(token));
     this.navigationLoaderTokens.clear();
     this.badgeSubscription.unsubscribe();
@@ -487,6 +492,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private showBadgeNotification(badge: BadgePopupData): void {
     this.currentBadge = badge;
     this.showBadgePopup = true;
+    this.haptics?.play('celebrate');
     this.badgePopupService.setPopupVisible(true);
   }
 

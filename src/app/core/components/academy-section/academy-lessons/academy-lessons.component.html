@@ -100,9 +100,10 @@
 
       <button
         type="button"
+        #completionButton
         class="lesson-complete-button"
         [disabled]="!canMarkDone || isCompleting"
-        (click)="onDoneClick()">
+        (click)="onDoneClick(completionButton)">
         <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
         <span>{{ isCompleting ? 'Saving…' : 'Mark Done & Continue' }}</span>
         <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>

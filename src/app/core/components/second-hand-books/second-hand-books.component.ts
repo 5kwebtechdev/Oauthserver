@@ -1,5 +1,6 @@
 import { toSignal } from '@angular/core/rxjs-interop';
 import { PetAgeService } from '../../services/pet-age.service';
+import { InteractionHapticsService } from '../../services/interaction-haptics.service';
 import { SupermePetComponent } from '../superme-pet/superme-pet.component';
 import { secureTemporaryStorage as sessionStorage } from '../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
@@ -121,6 +122,7 @@ interface SellerConditionOption {
 })
 export class SecondHandBooksComponent implements OnInit, OnDestroy {
   private readonly eduHubPets = inject(PetAgeService);
+  private readonly haptics = inject(InteractionHapticsService);
   readonly eduHubPetState = toSignal(this.eduHubPets.petData$, { initialValue: this.eduHubPets.getCurrentPetData() });
   get usesPandaArt(): boolean { return !this.eduHubPetState().petType || this.eduHubPetState().petType === 'panda'; }
 
@@ -683,6 +685,7 @@ export class SecondHandBooksComponent implements OnInit, OnDestroy {
   unlockSelectedListingContact(): void {
     const listing = this.selectedListing;
     if (!listing || listing.contactUnlocked || this.contactUnlockInProgress) return;
+    const unlockCost = this.selectedListingUnlockCost;
 
     this.contactUnlockInProgress = true;
     this.contactUnlockError = '';
@@ -692,10 +695,13 @@ export class SecondHandBooksComponent implements OnInit, OnDestroy {
         this.selectedListing = unlockedListing;
         this.replaceListing(unlockedListing);
         this.contactUnlockInProgress = false;
+        if (unlockedListing.contactUnlocked && unlockCost) this.haptics.play('tap');
       },
       error: error => {
         this.contactUnlockInProgress = false;
         this.contactUnlockError = this.apiErrorMessage(error, 'Unable to unlock contact details. Please check your coins and try again.');
+        const insufficientCoins = /insufficient\s+coins?|not enough coins/i.test(this.contactUnlockError);
+        this.haptics.play(insufficientCoins ? 'warning' : 'error');
       }
     });
   }

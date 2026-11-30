@@ -148,6 +148,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
   };
   private readonly externalPreviews = new Map<CategoryKey, EduHubPreview[]>();
   private readonly externalCounts = new Map<CategoryKey, number>();
+  private externalLocationVersion = 0;
   private readonly externalLoading = new Set<CategoryKey>();
 
   private subscriptions = new Subscription();
@@ -284,10 +285,12 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     const source = this.externalCategorySources[categoryKey];
     if (!source || this.externalLoading.has(categoryKey) || this.externalPreviews.has(categoryKey)) return;
 
+    const locationVersion = this.externalLocationVersion;
     this.externalLoading.add(categoryKey);
     if (categoryKey === 'hostels') {
       this.subscriptions.add(this.pgHostels.list(0, 20, this.cityService.filter).subscribe({
         next: page => {
+          if (locationVersion !== this.externalLocationVersion) return;
           this.externalPreviews.set(categoryKey, page.content.map(hostel => ({
             id: hostel.id,
             name: hostel.name || hostel.title || 'PG / Hostel',
@@ -301,6 +304,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
           this.externalLoading.delete(categoryKey);
         },
         error: () => {
+          if (locationVersion !== this.externalLocationVersion) return;
           this.externalPreviews.delete(categoryKey);
           this.externalLoading.delete(categoryKey);
         }
@@ -311,6 +315,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
       // Use the same API and normalization as the full counselor directory.
       this.subscriptions.add(this.tutorService.getTutorsByEntityType('COUNSELOR').subscribe({
         next: counselors => {
+          if (locationVersion !== this.externalLocationVersion) return;
           const previews = counselors
             .filter(counselor => counselor?.isActive === true)
             .map(counselor => ({
@@ -326,6 +331,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
           this.externalLoading.delete(categoryKey);
         },
         error: () => {
+          if (locationVersion !== this.externalLocationVersion) return;
           this.externalLoading.delete(categoryKey);
           this.externalCounts.set(categoryKey, 0);
         }
@@ -338,6 +344,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     if (categoryKey === 'workshops' || categoryKey === 'events') {
       this.subscriptions.add(this.eduhubEventsService.getCombinedPage(0, 20, this.homeCity).subscribe({
         next: response => {
+          if (locationVersion !== this.externalLocationVersion) return;
           // Category artwork is navigation chrome, not a person's/listing's
           // profile image. Keep it as a fallback only for shop cards that
           // intentionally use branded category art; Workshops and Events must
@@ -353,6 +360,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
           this.externalLoading.delete(categoryKey);
         },
         error: () => {
+          if (locationVersion !== this.externalLocationVersion) return;
           // Do not cache failed requests as successful empty responses; a
           // later tap should be able to retry after auth/network recovery.
           this.externalPreviews.delete(categoryKey);
@@ -365,14 +373,19 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     const baseUrl = this.getUserFacingApiBaseUrl();
     const endpointUrl = source.endpoint === 'tutors'
       ? `${baseUrl}/tutors`
-      : `${baseUrl}/eduhub/${source.endpoint}`;
+      : `${baseUrl}/eduhub/nearby`;
     let params = new HttpParams().set('entityType', source.entityType);
+    if (source.endpoint === 'tutors') {
+      for (const [key, value] of Object.entries(this.cityService.tutorDirectoryFilter)) {
+        if (value) params = params.set(key, value);
+      }
+    }
     if (source.endpoint !== 'tutors') {
       params = params.set('page', '0').set('size', '20');
       const userId = this.authService.getUserId();
       if (userId != null) params = params.set('forUserId', String(userId));
       if (source.endpoint === 'shops') {
-        for (const [key, value] of Object.entries(this.cityService.filter)) {
+        for (const [key, value] of Object.entries(this.cityService.nearbyFilter)) {
           if (value) params = params.set(key, value);
         }
       }
@@ -383,6 +396,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
         params
       }).subscribe({
         next: response => {
+          if (locationVersion !== this.externalLocationVersion) return;
           const rawItems = this.extractDirectoryItems(response);
           const fallbackImage = this.categories.find(category => category.key === categoryKey)?.image || '';
           const previews = rawItems
@@ -410,6 +424,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
           this.externalLoading.delete(categoryKey);
         },
         error: () => {
+          if (locationVersion !== this.externalLocationVersion) return;
           this.externalPreviews.delete(categoryKey);
           this.externalCounts.set(categoryKey, 0);
           this.externalLoading.delete(categoryKey);
@@ -426,6 +441,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
   }
 
   private onEduHubCityChanged(): void {
+    this.externalLocationVersion++;
     this.externalPreviews.clear();
     this.externalCounts.clear();
     this.externalLoading.clear();
@@ -625,7 +641,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
 
     this.academyRequest = this.http.get<any>(`${environment.apiUrl}/tutors`, {
       headers: this.academyHeaders(),
-      params: { entityType: 'ACADEMY', ...this.cityService.academyFilter }
+      params: { entityType: 'ACADEMY', ...this.cityService.tutorDirectoryFilter }
     }).subscribe({
       next: (res) => {
         const raw = Array.isArray(res)

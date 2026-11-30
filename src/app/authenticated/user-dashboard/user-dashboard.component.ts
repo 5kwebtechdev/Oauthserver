@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../core/services/interaction-haptics.service';
 import { MicroRewardService } from "src/app/core/services/micro-reward/micro-reward.service";
 import { secureTemporaryStorage as sessionStorage } from '../../core/storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../../core/storage/session-storage';
@@ -106,6 +107,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
 
   @ViewChild(ActivityCardComponent) activityCard?: ActivityCardComponent;
   @ViewChild(LearningSectionComponent) learningSection?: LearningSectionComponent;
+  @ViewChild(ReelPreviewSectionComponent) reelPreview?: ReelPreviewSectionComponent;
   @ViewChild(AcademySectionComponent) academySection?: AcademySectionComponent;
 
   // Minimal properties used by the template
@@ -227,6 +229,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   private notificationNavigation = inject(NotificationNavigationService);
   private notificationUnread = inject(NotificationUnreadService);
   private platform = inject(Platform);
+  private readonly haptics = inject(InteractionHapticsService);
   private refreshScheduled$ = new Subject<void>();
   private hasEnteredDashboard = false;
   private homeTimeChangeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -703,6 +706,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
       this.loadRecentHabitsAndTasks(true);
       this.learningSection?.refreshFromApi();
       this.academySection?.refreshFromApi();
+      this.reelPreview?.refreshFromApi();
     }
     this.hasEnteredDashboard = true;
   }
@@ -1521,6 +1525,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
 
             this.markDailyStreakShown(today);
             this.showDailyStreakPopup = true;
+            if (nextOverlay === 'streak-milestone') this.haptics?.play('celebrate');
           }
 
           if (resp.message) {

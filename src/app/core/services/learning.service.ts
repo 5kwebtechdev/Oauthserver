@@ -36,6 +36,20 @@ export interface ArticleAnswerResult {
     providedIn: 'root'
 })
 export class LearningService {
+    private readonly completedArticlesByUser = new Map<string, Set<number>>();
+
+    recordArticleRead(articleId: number, userId: string | number | null = this.authService.getUserId()): void {
+        if (userId == null) return;
+        const key = String(userId);
+        const articles = this.completedArticlesByUser.get(key) ?? new Set<number>();
+        articles.add(articleId);
+        this.completedArticlesByUser.set(key, articles);
+    }
+
+    hasLocallyCompletedArticle(articleId: number, userId: string | number | null = this.authService.getUserId()): boolean {
+        return userId != null && this.completedArticlesByUser.get(String(userId))?.has(articleId) === true;
+    }
+
     submitArticleAnswers(articleId: number, questionAnswers: Record<number, number>): Observable<ArticleAnswerResult> {
         return this.http.post<ArticleAnswerResult>(`${this.apiUrl}/articles/${articleId}/submit-answers`,
             { questionAnswers }, { headers: this.getHeaders() });

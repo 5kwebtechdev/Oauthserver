@@ -72,7 +72,9 @@ export interface SelectedFilters {
 export type TutorSearchSort = 'RECENT' | 'ALPHABETICAL' | 'MOST_LIKED' | 'EXPERIENCE' | 'RATING';
 export type TutorSearchScope = 'CITY' | 'ALL_INDIA' | 'WORLDWIDE';
 
-export interface TutorSearchRequest extends SelectedFilters {
+export interface TutorSearchRequest extends Partial<SelectedFilters> {
+    countryCode?: string;
+    autoFallbackToState?: boolean;
     page: number;
     size: number;
     sort: TutorSearchSort;

@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
@@ -88,7 +89,8 @@ export class ActivityDetailComponent implements OnInit, OnChanges, OnDestroy {
     private focusTimer: FocusTimerService,
     private navigation: NavigationService,
     private readonly microReward?: MicroRewardService,
-    private readonly rewardElement?: ElementRef<HTMLElement>
+    private readonly rewardElement?: ElementRef<HTMLElement>,
+    private readonly haptics?: InteractionHapticsService
   ) {}
 
   ngOnInit() {
@@ -896,7 +898,8 @@ export class ActivityDetailComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.habit || !this.isDoneEnabled()) return;
 
     const user = this.authService.getUserData();
-    const animateReward = String(user?.relationship).toUpperCase() === 'CHILD';
+    const relationship = String(user?.relationship).trim().toUpperCase();
+    const animateReward = relationship === 'SELF' || relationship === 'CHILD' || relationship === 'PARENT';
     const origin = this.rewardElement?.nativeElement.getBoundingClientRect();
     if (animateReward) this.microReward?.unlockSound();
 
@@ -907,9 +910,10 @@ export class ActivityDetailComponent implements OnInit, OnChanges, OnDestroy {
 
     api$.subscribe({
       next: (res: any) => {
-          if (animateReward && origin && !res?.requiresConfirmation) {
+        if (!res?.requiresConfirmation) this.haptics?.play('success');
+        if (animateReward && origin && !res?.requiresConfirmation) {
             void this.microReward?.celebrate({
-              from: origin, coins: Number(res?.coinsAwarded ?? res?.coinsEarned ?? this.habit?.coinReward ?? 0),
+              from: origin, coins: Number(res?.coinsAwarded ?? res?.coinsEarned ?? (relationship === 'PARENT' ? 0 : this.habit?.coinReward ?? 0)),
               balance: Number(user?.coins) || 0, pill: 'floating', confetti: 'both',
             }).catch(() => undefined);
           }
@@ -929,7 +933,10 @@ export class ActivityDetailComponent implements OnInit, OnChanges, OnDestroy {
         // Check for newly earned badges
         this.badgePopupService.check();
       },
-      error: (err) => console.error('Failed to complete', err)
+      error: (err) => {
+        this.haptics?.play('error');
+        console.error('Failed to complete', err);
+      }
     });
   }
 

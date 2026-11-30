@@ -1,10 +1,11 @@
+import { InteractionHapticsService } from './interaction-haptics.service';
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class ReelBookmarksService {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService, private readonly haptics?: InteractionHapticsService) {}
 
   isSaved(reelId: number | string): boolean {
     return this.readIds().has(String(reelId));
@@ -15,6 +16,7 @@ export class ReelBookmarksService {
     const key = String(reelId);
     ids.has(key) ? ids.delete(key) : ids.add(key);
     this.writeIds(ids);
+    this.haptics?.play('tap');
     return ids.has(key);
   }
 

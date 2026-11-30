@@ -28,9 +28,10 @@ import { PetMessageApiResponse } from '../../services/pet-message-api.service';
             <ng-template #noAmount><p>{{ event.message || 'Thanks for growing the SuperMe community!' }}</p></ng-template>
           </div>
         </div>
-        <div class="reward" *ngIf="amount !== null" aria-hidden="true">
-          <img src="assets/figma/referral-popup/reward-500.png" alt="">
-          <span class="dynamic-amount" *ngIf="amount !== 500">+{{ amount | number }}</span>
+        <div class="reward" *ngIf="amount !== null" [class.reward--fallback]="rewardImageFailed" aria-hidden="true">
+          <img *ngIf="!rewardImageFailed; else fallbackCoin" [src]="rewardImageUrl" alt="" (error)="rewardImageFailed = true">
+          <ng-template #fallbackCoin><img src="assets/icons/superme-coin.webp" alt=""></ng-template>
+          <span class="dynamic-amount" *ngIf="rewardImageFailed || (amount !== 100 && amount !== 500)">+{{ amount | number }}</span>
         </div>
       </div>
       <p *ngIf="notice" class="error" role="alert">{{ notice }}</p>
@@ -58,6 +59,9 @@ import { PetMessageApiResponse } from '../../services/pet-message-api.service';
     .dynamic-amount { position:absolute; left:70px; bottom:13px; display:block; min-width:57px;
       padding:0 3px; border-radius:10px; background:#f0e9ff; color:#432477;
       font-size:19px; font-weight:900; line-height:25px; }
+    .reward--fallback { display:grid; justify-items:center; align-content:center; gap:8px; }
+    .reward--fallback img { width:64px; height:64px; }
+    .reward--fallback .dynamic-amount { position:static; }
     .close { position:absolute; z-index:1; top:10px; right:10px; display:grid; place-items:center;
       width:36px; height:36px; padding:0; border:0; background:transparent; cursor:pointer; }
     .close-crop { position:relative; display:block; width:14px; height:14px; overflow:hidden; }
@@ -75,12 +79,18 @@ export class ReferralTestPopupComponent {
   @Input() notice = '';
   @Output() dismiss = new EventEmitter<void>();
   imageFailed = false;
+  rewardImageFailed = false;
   constructor(private avatars: AvatarService) {}
   get received(): boolean { return this.event.overlayType === 'REFERRAL_RECEIVED'; }
   get name(): string { return displayName(this.event.relatedUser) || 'Your friend'; }
   get amount(): number | null {
     const value = this.event.amount;
     return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  get rewardImageUrl(): string {
+    return this.amount === 100
+      ? 'assets/figma/referral-popup/reward.png'
+      : 'assets/figma/referral-popup/reward-500.png';
   }
   get avatarUrl(): string {
     const person = this.event.relatedUser;

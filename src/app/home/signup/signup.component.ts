@@ -34,6 +34,8 @@ import { SupermeButtonComponent } from '../../core/components/superme-button/sup
 import { SocialMediaComponent } from '../../core/components/social-media/social-media.component';
 import { AuthBackButtonComponent } from '../../core/components/auth-back-button/auth-back-button.component';
 
+import { SignupUsernameDirective, lowercaseSignupUsername } from './signup-username.directive';
+
 type SignupRole = 'child' | 'parent' | 'self';
 type SignupGender = StoredGender;
 
@@ -58,6 +60,7 @@ export function shouldRefreshSignupOnboarding(step: number, reviewPrevious: bool
     SupermeButtonComponent,
     SocialMediaComponent,
     AuthBackButtonComponent,
+    SignupUsernameDirective,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   animations: [
@@ -2039,7 +2042,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       email,
       password,
       name: profile.name || persistedDraft.name || this.profileForm.get('name')?.value,
-      username: profile.username || persistedDraft.username || this.profileForm.get('username')?.value,
+      username: lowercaseSignupUsername(profile.username || persistedDraft.username || this.profileForm.get('username')?.value || ''),
       relationship: 'CHILD',
       familyCode: this.managedChildFamilyCode,
       avatarName: avatar?.key,
@@ -3372,7 +3375,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
 
     const payload: any = {
       name: profile.name || this.profileForm.get('name')?.value,
-      username: profile.username || this.profileForm.get('username')?.value || undefined,
+      username: lowercaseSignupUsername(profile.username || this.profileForm.get('username')?.value || '') || undefined,
       ...(genderValue ? { gender: toApiGender(genderValue) } : {}),
       relationship: (role || '').toUpperCase(),
       password: password || undefined,
@@ -3716,7 +3719,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       || this.profileForm.get('username')?.value
       || persistedDraft.username;
     if (username) {
-      googlePayload.username = username;
+      googlePayload.username = lowercaseSignupUsername(username);
     }
     const profilePhone = String(
       profile.phone
@@ -4209,7 +4212,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
 
     const payload: any = {
       name: profile.name || persistedDraft.name || this.profileForm.get('name')?.value,
-      username: profile.username || persistedDraft.username || this.profileForm.get('username')?.value || undefined,
+      username: lowercaseSignupUsername(profile.username || persistedDraft.username || this.profileForm.get('username')?.value || '') || undefined,
       ...(genderValue2 ? { gender: toApiGender(genderValue2) } : {}),
       relationship: 'SELF',
       password: password || undefined,
@@ -4478,7 +4481,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       || this.profileForm.get('username')?.value
       || '';
     if (resolvedUsername) {
-      payload.username = resolvedUsername;
+      payload.username = lowercaseSignupUsername(resolvedUsername);
     }
 
     const resolvedGender = userData?.gender
@@ -5022,7 +5025,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     const dateOfBirth = this.toDateInputValue(savedData.dateOfBirth);
     this.profileForm.patchValue({
       name: savedData.name || this.profileForm.get('name')?.value || '',
-      username: savedData.username || this.profileForm.get('username')?.value || '',
+      username: lowercaseSignupUsername(savedData.username || this.profileForm.get('username')?.value || ''),
       phone: savedData.phone || this.profileForm.get('phone')?.value || '',
       dob: dateOfBirth || this.profileForm.get('dob')?.value || ''
     }, { emitEvent: false });

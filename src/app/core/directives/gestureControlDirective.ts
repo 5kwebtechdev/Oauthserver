@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../services/interaction-haptics.service';
 import {
   Directive,
   ElementRef,
@@ -46,7 +47,8 @@ export class LongPressDirective implements AfterViewInit, OnDestroy {
   constructor(
     private el: ElementRef,
     private gestureCtrl: GestureController,
-    private zone: NgZone
+    private zone: NgZone,
+    private readonly haptics?: InteractionHapticsService
   ) { }
 
   ngAfterViewInit() {
@@ -106,6 +108,7 @@ export class LongPressDirective implements AfterViewInit, OnDestroy {
         if (this.longPressActive === true) {
           this.longPressActive = false;
           this.suppressClickUntil = Date.now() + 1000;
+          this.haptics?.play('tap');
           this.press.emit();
         } else {
           this.tap.emit();

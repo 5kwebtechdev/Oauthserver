@@ -498,7 +498,10 @@ export class AcademyCourseComponent implements OnChanges, OnInit, OnDestroy {
         lessonId: lessonId,
         courseId: this.course.id,
         courseTitle: this.course.title,
-        courseLessons: this.courseDetail?.lessons || [],
+        courseLessons: (this.courseDetail?.lessons ?? []).map((entry, index) => ({
+          ...entry,
+          coins: entry.coins ?? this.lessons[index]?.coins
+        })),
         currentLessonIndex: lessonIndex,
         readOnly: !!lesson.isCompleted
       }

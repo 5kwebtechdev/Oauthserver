@@ -1,3 +1,13 @@
+.result-without-badges {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100%;
+}
+
+.result-without-badges > .result-container {
+  margin-block: auto;
+}
+
 .result-container {
   display: flex;
   flex-direction: column;

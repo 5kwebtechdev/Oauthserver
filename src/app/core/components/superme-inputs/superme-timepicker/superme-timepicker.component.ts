@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import {
   Component,
   Inject,
@@ -62,6 +63,9 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   readonly rowHeight = 44;
   readonly hoursList = Array.from({ length: 12 }, (_, i) => i + 1);
   readonly minutesList = Array.from({ length: 60 }, (_, i) => i);
+  readonly hourRows = [...this.hoursList, ...this.hoursList, ...this.hoursList];
+  readonly minuteRows = [...this.minutesList, ...this.minutesList, ...this.minutesList];
+  readonly wheelIndex = { hour: this.hoursList.length * 2 - 1, minute: this.minutesList.length };
   readonly periodsList: Array<'AM' | 'PM'> = ['AM', 'PM'];
 
   showPopup = false;
@@ -80,7 +84,10 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   onChange: any = () => {};
   onTouched: any = () => {};
 
-  constructor(@Inject(DOCUMENT) private readonly document: Document) {}
+  constructor(
+    @Inject(DOCUMENT) private readonly document: Document,
+    private readonly haptics?: InteractionHapticsService
+  ) {}
 
   get timeString(): string {
     const h = this.selectedHour.toString().padStart(2, '0');
@@ -204,8 +211,8 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
 
   private scrollWheelsToCurrentValues() {
     this.isProgrammaticScroll = true;
-    this.scrollWheelTo(this.hourWheelRef, this.hoursList.indexOf(this.selectedHour));
-    this.scrollWheelTo(this.minuteWheelRef, this.minutesList.indexOf(this.selectedMinute));
+    this.scrollWheelTo(this.hourWheelRef, this.hoursList.length + this.hoursList.indexOf(this.selectedHour));
+    this.scrollWheelTo(this.minuteWheelRef, this.minutesList.length + this.minutesList.indexOf(this.selectedMinute));
     this.scrollWheelTo(this.periodWheelRef, this.periodsList.indexOf(this.ampm));
     setTimeout(() => { this.isProgrammaticScroll = false; }, 50);
   }
@@ -223,14 +230,26 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
 
   private setWheelIndex(field: WheelField, index: number): number {
     const list = this.valuesFor(field);
-    const safeIndex = Math.max(0, Math.min(list.length - 1, index));
-    const value = list[safeIndex];
+    const rowCount = field === 'period' ? list.length : list.length * 3;
+    const safeIndex = Math.max(0, Math.min(rowCount - 1, index));
+    const value = list[safeIndex % list.length];
+    if (field !== 'period') this.wheelIndex[field] = safeIndex;
 
+    const previousValue = field === 'hour' ? this.selectedHour : field === 'minute' ? this.selectedMinute : this.ampm;
     if (field === 'hour') this.selectedHour = value as number;
     else if (field === 'minute') this.selectedMinute = value as number;
     else this.ampm = value as 'AM' | 'PM';
+    if (!this.isProgrammaticScroll && previousValue !== value) this.haptics?.play('tick');
 
     return safeIndex;
+  }
+
+  // Keep the scroll position in the middle copy so both ends always have
+  // more rows. Preserve the fractional offset while the pointer is moving.
+  private centerWheelOffset(field: WheelField, offset: number): number {
+    if (field === 'period') return offset;
+    const cycle = this.valuesFor(field).length * this.rowHeight;
+    return cycle + ((offset % cycle) + cycle) % cycle;
   }
 
   private commitWheelSelection(): void {
@@ -239,10 +258,11 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   }
 
   private snapWheel(field: WheelField, el: HTMLDivElement, smooth = true): void {
-    const index = this.setWheelIndex(field, Math.round(el.scrollTop / this.rowHeight));
+    const offset = Math.round(el.scrollTop / this.rowHeight) * this.rowHeight;
+    const index = this.setWheelIndex(field, this.centerWheelOffset(field, offset) / this.rowHeight);
     const target = index * this.rowHeight;
     if (Math.abs(el.scrollTop - target) > 0.5) {
-      el.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' });
+      el.scrollTo({ top: target, behavior: smooth && target === offset ? 'smooth' : 'auto' });
     }
     this.commitWheelSelection();
   }
@@ -269,7 +289,7 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
 
     const delta = state.startY - event.clientY;
     if (Math.abs(delta) > 3) state.moved = true;
-    el.scrollTop = state.startScrollTop + delta;
+    el.scrollTop = this.centerWheelOffset(field, state.startScrollTop + delta);
     event.preventDefault();
   }
 
@@ -314,7 +334,9 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
     this.wheelGestureActive[field] = true;
 
     const current = Math.round(el.scrollTop / this.rowHeight);
-    const index = this.setWheelIndex(field, current + (event.deltaY > 0 ? 1 : -1));
+    const next = current + (event.deltaY > 0 ? 1 : -1);
+    const offset = this.centerWheelOffset(field, next * this.rowHeight);
+    const index = this.setWheelIndex(field, offset / this.rowHeight);
     el.scrollTop = index * this.rowHeight;
     this.commitWheelSelection();
   }
@@ -357,8 +379,8 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
     this.selectedDurationMinutes = minutes;
 
     this.isProgrammaticScroll = true;
-    this.scrollWheelTo(this.hourWheelRef, this.hoursList.indexOf(this.selectedHour), true);
-    this.scrollWheelTo(this.minuteWheelRef, this.minutesList.indexOf(this.selectedMinute), true);
+    this.scrollWheelTo(this.hourWheelRef, this.hoursList.length + this.hoursList.indexOf(this.selectedHour), true);
+    this.scrollWheelTo(this.minuteWheelRef, this.minutesList.length + this.minutesList.indexOf(this.selectedMinute), true);
     this.scrollWheelTo(this.periodWheelRef, this.periodsList.indexOf(this.ampm), true);
     setTimeout(() => { this.isProgrammaticScroll = false; }, 400);
 

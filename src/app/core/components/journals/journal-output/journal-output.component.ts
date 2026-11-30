@@ -22,6 +22,7 @@ export interface JournalOutputEntry {
   emoji?: string;
   tags?: string[];
   images?: string[];
+  attachments?: { fileId?: number | string; url: string }[];
   emotions?: string;
   sleep?: string;
   health?: string;
@@ -322,6 +323,11 @@ export class JournalOutputComponent implements OnInit, OnDestroy, ViewWillEnter 
         ?? item.fileUrl ?? item.imageUrl ?? item.mediaUrl;
       const rawImages = Array.isArray(imageSource) ? imageSource : imageSource ? [imageSource] : [];
 
+      const attachments = rawImages.map(image => ({
+        fileId: image?.fileId,
+        url: this.absoluteImageUrl(image),
+      }));
+
       return {
         id: item.id,
         date: Number.isNaN(date.getTime()) ? undefined : date,
@@ -329,7 +335,8 @@ export class JournalOutputComponent implements OnInit, OnDestroy, ViewWillEnter 
         text: item.notes || item.text || '',
         mood: item.emotions || item.mood || '',
         tags,
-        images: rawImages.map((image) => this.absoluteImageUrl(image)).filter(Boolean),
+        images: attachments.map(({ url }) => url).filter(Boolean),
+        attachments,
         emotions: item.emotions,
         sleep: item.sleep,
         health: item.health,

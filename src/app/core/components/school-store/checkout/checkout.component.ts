@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
@@ -84,7 +85,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         private cartService: CartService,
         private toastService: CustomToastService,
         private router: Router,
-        private cdr: ChangeDetectorRef
+        private cdr: ChangeDetectorRef,
+        private readonly haptics?: InteractionHapticsService
     ) {}
 
     ngOnInit(): void {
@@ -724,6 +726,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.cartService.reset();
         await this.closePaymentBrowser();
         this.showSuccessSheet = true;
+        if (this.authService.isParentUser()) this.haptics?.play('success');
         if (!this.destroyed) this.cdr.detectChanges();
     }
 

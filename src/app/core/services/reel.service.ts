@@ -1,6 +1,7 @@
+import { InteractionHapticsService } from './interaction-haptics.service';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
@@ -36,17 +37,43 @@ export interface ReelCategory {
   name: string;
 }
 
+type ReelFeedResponse = YoutubeReel[] | {
+  content?: YoutubeReel[];
+  data?: YoutubeReel[];
+  reels?: YoutubeReel[];
+};
+
+function reelDate(reel: YoutubeReel): number {
+  for (const value of [reel['publishedAt'], reel['createdAt']]) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const timestamp = Date.parse(value);
+    if (Number.isFinite(timestamp)) return timestamp;
+  }
+  return Number.NEGATIVE_INFINITY;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReelService {
   private readonly endpoint = `${environment.apiUrl}/api/reels`;
 
   constructor(
     private readonly http: HttpClient,
-    private readonly authService: AuthService
+    private readonly authService: AuthService,
+    private readonly haptics?: InteractionHapticsService
   ) {}
 
   getReels(): Observable<YoutubeReel[]> {
-    return this.http.get<YoutubeReel[]>(this.endpoint, this.authOptions());
+    return this.http.get<ReelFeedResponse>(this.endpoint, this.authOptions()).pipe(
+      map(response => {
+        const reels = Array.isArray(response)
+          ? response
+          : response?.content ?? response?.data ?? response?.reels ?? [];
+        return reels
+          .map(reel => ({ reel, date: reelDate(reel) }))
+          .sort((a, b) => b.date - a.date || b.reel.id - a.reel.id)
+          .map(({ reel }) => reel);
+      })
+    );
   }
 
   /** Categories are managed in the admin panel and intentionally public. */
@@ -59,7 +86,7 @@ export class ReelService {
   }
 
   toggleLike(reelId: number | string): Observable<ReelLikeResult> {
-    return this.http.post<ReelLikeResult>(`${this.endpoint}/${reelId}/like`, {}, this.authOptions());
+    return this.http.post<ReelLikeResult>(`${this.endpoint}/${reelId}/like`, {}, this.authOptions()).pipe(tap(() => this.haptics?.play('tap')));
   }
 
   getComments(reelId: number | string): Observable<ReelComment[]> {

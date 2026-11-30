@@ -1,3 +1,4 @@
+import { AndroidTestAdComponent } from '../android-test-ad.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
@@ -17,6 +18,7 @@ import { TopicBannerComponent } from './topic-banner/topic-banner.component';
 
 export type LearningsLandingTab = 'quizzes' | 'articles' | 'masterclass';
 type ProgressFilter = 'all' | 'pending' | 'completed';
+const DEFAULT_PROGRESS: ProgressFilter = 'pending';
 interface ContentEntry { item: LearningCardData; category: string; }
 interface TabContent { categories: LearningCategorySummary[]; entries: ContentEntry[]; loading: boolean; error: boolean; }
 const emptyTab = (): TabContent => ({ categories: [], entries: [], loading: true, error: false });
@@ -25,7 +27,7 @@ const emptyTab = (): TabContent => ({ categories: [], entries: [], loading: true
 @Component({
   selector: 'app-learnings-landing',
   standalone: true,
-  imports: [CommonModule, EduHubDirectorySearchComponent, IonicModule, SkeletonImageComponent, QuizBannerComponent, TopicBannerComponent],
+  imports: [AndroidTestAdComponent, CommonModule, EduHubDirectorySearchComponent, IonicModule, SkeletonImageComponent, QuizBannerComponent, TopicBannerComponent],
   templateUrl: './learnings-landing.component.html',
   styleUrls: ['./learnings-landing.component.scss']
 })
@@ -42,7 +44,7 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
   ];
   content: Record<LearningsLandingTab, TabContent> = { quizzes: emptyTab(), articles: emptyTab(), masterclass: emptyTab() };
   pet: PetType = 'panda';
-  progress: ProgressFilter = 'all';
+  progress: ProgressFilter = DEFAULT_PROGRESS;
   filterSheet: 'progress' | 'category' | null = null;
   desktopFilters = window.matchMedia('(min-width: 768px)').matches;
 
@@ -93,7 +95,11 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
 
   get active(): TabContent { return this.content[this.tab]; }
   get items(): LearningCardData[] {
-    if (!this.query) return this.unique(this.active.entries);
+    if (!this.query) {
+      const items = this.unique(this.active.entries);
+      return this.tab === 'articles' && this.progress === 'pending'
+        ? items.filter(item => !this.completed(item)) : items;
+    }
     const query = this.query.trim().toLocaleLowerCase();
     return this.unique(this.active.entries.filter(entry => {
       const searchable = [entry.item.title, entry.item.description, entry.category, ...(entry.item.tags || [])].join(' ').toLocaleLowerCase();
@@ -182,7 +188,7 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
 
   private resetFilters(): void {
     this.filterSheet = null;
-    this.progress = 'all';
+    this.progress = DEFAULT_PROGRESS;
     this.category = '';
     this.query = '';
     this.searchOpen = false;
@@ -194,7 +200,8 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
     const status = String(raw?.['userLearningStatus'] || raw?.['progressStatus'] || '').toUpperCase();
     if (status === 'COMPLETED' || status === 'READ') return true;
     if (item.type === 'masterclass') return raw?.['isCourseCompleted'] === true || Number(raw?.['completionPercentage'] || 0) >= 100;
-    if (item.type === 'article') return raw?.['alreadyRead'] === true || raw?.['status'] === 'READ';
+    if (item.type === 'article') return raw?.['alreadyRead'] === true || raw?.['status'] === 'READ'
+      || raw?.['completed'] === true || this.learning.hasLocallyCompletedArticle(item.id, this.auth.getUserId());
     return raw?.['completed'] === true || raw?.['isCompleted'] === true;
   }
 

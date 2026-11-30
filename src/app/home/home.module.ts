@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { QRCodeComponent } from 'angularx-qrcode';
+import { SplashPage } from './mobile-splash/app/pages/splash/splash.page';
 import { HomePage } from './home.page';
 
 import { HomePageRoutingModule } from './home-routing.module';
@@ -21,6 +22,7 @@ import { AuthBackButtonComponent } from "../core/components/auth-back-button/aut
 @NgModule({
   imports: [
     CommonModule,
+    SplashPage,
     FormsModule,
     IonicModule,
     HomePageRoutingModule,

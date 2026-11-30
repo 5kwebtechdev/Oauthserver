@@ -1,0 +1,294 @@
+<ion-content class="sp-content" [fullscreen]="true" [scrollY]="false">
+  <div class="sp-page">
+    <!-- EduHub backdrop: the landing page's street map with pinging location pins (shown on the EduHub slide) -->
+    <div class="sp-map" aria-hidden="true">
+      <svg viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
+        <path d="M-20 150C90 130 190 230 300 200S380 120 420 160" />
+        <path d="M-20 560C100 600 200 480 300 520S380 640 420 580" />
+        <path d="M70 -20C110 200 40 420 110 880" />
+        <path d="M310 -20C270 220 350 460 290 880" />
+      </svg>
+      <i class="sp-pin" style="--x: 14%; --y: 13%; --d: 0s"><b></b><b></b><b></b><svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 32 12 32s12-11.6 12-20.3C24 5.2 18.6 0 12 0z" /><circle cx="12" cy="11.6" r="4.4" /></svg></i>
+      <i class="sp-pin" style="--x: 88%; --y: 22%; --d: 1.3s"><b></b><b></b><b></b><svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 32 12 32s12-11.6 12-20.3C24 5.2 18.6 0 12 0z" /><circle cx="12" cy="11.6" r="4.4" /></svg></i>
+      <i class="sp-pin" style="--x: 9%; --y: 52%; --d: 2.6s"><b></b><b></b><b></b><svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 32 12 32s12-11.6 12-20.3C24 5.2 18.6 0 12 0z" /><circle cx="12" cy="11.6" r="4.4" /></svg></i>
+      <i class="sp-pin" style="--x: 91%; --y: 58%; --d: 0.7s"><b></b><b></b><b></b><svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 32 12 32s12-11.6 12-20.3C24 5.2 18.6 0 12 0z" /><circle cx="12" cy="11.6" r="4.4" /></svg></i>
+    </div>
+
+    <!-- progress: one bar per slide, filling as the slide plays (it advances on its own) -->
+    <ol class="sp-bars" aria-hidden="true"><li><i></i></li><li><i></i></li><li><i></i></li><li><i></i></li><li><i></i></li><li><i></i></li></ol>
+
+    <div class="sp-slides" role="region" aria-roledescription="carousel" aria-label="What SuperMeApp does">
+
+      <!-- ================= 1 · the brand: the website hero, as it is ================= -->
+      <section class="sp-slide" data-key="intro" aria-roledescription="slide" aria-label="Super App for Super You">
+        <div class="sp-stage hv-page hv-hero sp-hero">
+          <div class="hv-stage v1-stage sm-typed" role="img" aria-label="Habit Formation, Task Completion, Time Management and Learning come together to form the SuperMeApp logo">
+            <div class="v1-words" aria-hidden="true">
+              <p class="v1-w v1-w1 sm-theme-habit" data-h="0"></p>
+              <p class="v1-w v1-w2 sm-theme-task" data-h="1"></p>
+              <p class="v1-w v1-w3 sm-theme-time-management" data-h="2"></p>
+              <p class="v1-w v1-w4 sm-theme-learning" data-h="3"></p>
+            </div>
+            <div class="v1-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="v1-logo" aria-hidden="true">
+              <div class="v1-logo-art"><img src="assets/mobile-splash/home-landing/logo-app.png" alt="" /></div>
+              <p class="v1-sum">
+                <b>Four Foundations, One App</b>
+                <span class="v1-dots"><i></i><i></i><i></i><i></i>Habits · Tasks · Time · Learning</span>
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="sp-copy">
+          <h1 class="sp-title">Super App for <span class="sp-hl sp-hl-four">Super You.</span></h1>
+          <p class="sp-sub">The cape doesn't make a superhero. <b>The Four Foundations do.</b></p>
+        </div>
+      </section>
+
+      <!-- ================= 2 · habits, tasks, time ================= -->
+      <section class="sp-slide" data-key="day" aria-roledescription="slide" aria-label="Show Up. Follow Through. Own Your Time.">
+        <div class="sp-stage">
+          <i class="sp-light" aria-hidden="true"></i><div class="sp-streaks" aria-hidden="true"></div>
+          <div class="sp-tilt"><div class="sp-phone" aria-hidden="true"><div class="sp-screen">
+            <div class="ap-status"><b>9:41</b><i class="ap-island"></i><span class="ap-sig"><i></i><i></i><i></i></span></div>
+            <div class="ap-hello"><div><small>Good morning,</small><b>Rahul</b></div><span class="ap-wallet"><img src="assets/mobile-splash/splash/coin.png" alt="" /><b data-coins>120</b></span></div>
+            <div class="ap-glance">
+              <div class="ap-g-top"><b>Today at a Glance</b><small>1 Habit · 1 Task · 1 Time Table</small></div>
+              <div class="ap-bar"><i data-bar></i></div>
+              <div class="ap-tabs"><span class="on">All</span><span>Habit</span><span>Task</span><span>Planner</span></div>
+            </div>
+            <div class="ap-card sm-theme-habit" data-card>
+              <div class="ap-card-l"><b>Reading</b><small>8:00 – 9:15 AM</small></div>
+              <div class="ap-card-r"><span class="ap-tag">Habit</span><span class="ap-btns"><i class="ap-go">Let's Go</i><i class="ap-done">Done?<span class="ap-ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span></i></span></div>
+            </div>
+            <div class="ap-card sm-theme-task" data-card>
+              <div class="ap-card-l"><b>Pack school bag</b><small>Today, 9:00 PM</small></div>
+              <div class="ap-card-r"><span class="ap-tag">Task</span><span class="ap-btns"><i class="ap-go">Let's Go</i><i class="ap-done">Done?<span class="ap-ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span></i></span></div>
+            </div>
+            <div class="ap-card sm-theme-time-management">
+              <div class="ap-card-l"><b>Maths tuition</b><small>Mon, Wed, Fri · 5:00 PM</small></div>
+              <div class="ap-card-r"><span class="ap-tag">Time Table</span></div>
+            </div>
+            <!-- the app navbar (Figma 27968:51785), authored at 393 px and scaled to the phone -->
+            <nav class="ap-nav"><img class="ap-nav-bg" src="assets/mobile-splash/splash/nav-shape.svg" alt="" /><i class="ap-nav-notch"></i><span class="ap-nav-orb on"><img src="assets/mobile-splash/splash/nav-orb-ring.svg" alt="" /><i><img src="assets/mobile-splash/splash/nav-logo.png" alt="" /></i></span><span class="ap-t" style="left: 16px"><i style="--ico: url(assets/mobile-splash/splash/nav-learning.svg)"></i>Learning</span><span class="ap-t" style="left: 88px"><i style="--ico: url(assets/mobile-splash/splash/nav-shop.svg)"></i>Shop</span><span class="ap-t" style="left: 259px"><i style="--ico: url(assets/mobile-splash/splash/nav-hub.svg)"></i>EduHub</span><span class="ap-t" style="left: 321px"><i style="--ico: url(assets/mobile-splash/splash/nav-insights.svg)"></i>Insights</span></nav>
+            <!-- app notifications: they drop in from the top, as on the landing page -->
+            <div class="ap-notes">
+              <div class="ap-note sm-theme-time-management"><span class="ap-note-logo"><img src="assets/mobile-splash/splash/logo.png" alt="" /></span>
+                <span class="ap-note-t"><span>SuperMeApp · now</span><b>Maths tuition in 15 min</b><small>Time Table · 5:00 – 6:00 PM</small></span></div>
+              <div class="ap-note ap-note-event"><span class="ap-note-logo"><img src="assets/mobile-splash/splash/logo.png" alt="" /></span>
+                <span class="ap-note-t"><span>SuperMeApp · now</span><b>Science exhibition tomorrow</b><small>Event · Fri, 10:00 AM</small></span></div>
+            </div>
+            <span class="ap-finger"></span>
+          </div></div></div>
+        </div>
+        <div class="sp-copy">
+          <h2 class="sp-title"><span class="sp-hl sm-theme-habit">Show Up.</span> <span class="sp-hl sm-theme-task">Follow Through.</span> <span class="sp-hl sm-theme-time-management">Own Your Time.</span></h2>
+          <p class="sp-sub">Habits, tasks, your time table and events, all in one place.</p>
+        </div>
+      </section>
+
+      <!-- ================= 3 · learning ================= -->
+      <section class="sp-slide" data-key="learn" aria-roledescription="slide" aria-label="Stay Curious. Learn Your Way.">
+        <div class="sp-stage">
+          <!-- the app's own Learning screens (quiz → articles → MasterClass → reels), frames taken from the landing page flows -->
+          <i class="sp-light" aria-hidden="true"></i><div class="sp-streaks" aria-hidden="true"></div>
+          <div class="sp-tilt"><div class="sp-phone" aria-hidden="true"><div class="sp-screen ap-learn">
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l01-quiz-0.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l02-quiz-6.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l03-quiz-9.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l04-art-1.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l05-art-3.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l06-art-6.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l07-art-9.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l08-art-10.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l09-art-12.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l10-mc-0.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l11-mc-6.webp" alt="" />
+            <!-- a lesson, read like an article: top → scroll → scroll → Mark Done enabled → Done! +10 -->
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l12-mc-13_5.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l12b-mc-14.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l12c-mc-15.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l12d-mc-15_6.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l12e-mc-16.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l13-rl-3.webp" alt="" />
+            <img class="ap-frame" data-frame src="assets/mobile-splash/splash/learn/l14-rl-5.webp" alt="" />
+            <!-- the next reel (swiped up to): a website reels tile in the player's layout -->
+            <div class="ap-frame ap-reel" data-frame>
+              <img src="assets/mobile-splash/splash/learn/l15-reel-lighthouse.jpg" alt="" />
+              <svg class="ap-reel-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+              <span class="ap-reel-side">
+                <span><i><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></i>860</span>
+                <span><i><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z" /></svg></i>Save</span>
+                <span><i><svg viewBox="0 0 24 24"><circle cx="17" cy="5.5" r="2.2" /><circle cx="6.5" cy="12" r="2.2" /><circle cx="17" cy="18.5" r="2.2" /><path d="M8.5 11l6.6-4M8.5 13l6.6 4" /></svg></i>Share</span>
+              </span>
+              <span class="ap-reel-by"><span class="ap-reel-who"><i>A</i>ava.explores</span><b>How a Lighthouse Guides Ships</b><small>#Geography #Science</small></span>
+            </div>
+          </div></div></div>
+        </div>
+        <div class="sp-copy">
+          <h2 class="sp-title">Stay Curious. <span class="sp-hl">Learn Your Way.</span></h2>
+          <p class="sp-sub">Quizzes, articles, MasterClass and reels. Learn something new, earn coins for it.</p>
+        </div>
+      </section>
+
+      <!-- ================= 4 · EduHub ================= -->
+      <section class="sp-slide" data-key="eduhub" aria-roledescription="slide" aria-label="Everything You Need, Listed Nearby">
+        <div class="sp-stage">
+          <i class="sp-light" aria-hidden="true"></i><div class="sp-streaks" aria-hidden="true"></div>
+          <div class="sp-tilt"><div class="sp-phone" aria-hidden="true"><div class="sp-screen ap-eh">
+            <div class="ap-status"><b>9:41</b><i class="ap-island"></i><span class="ap-sig"><i></i><i></i><i></i></span></div>
+            <div class="ap-eh-head"><b>EduHub</b><span class="ap-loc"><svg viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.4 12 32 12 32s12-11.6 12-20.3C24 5.2 18.6 0 12 0z" /><circle cx="12" cy="11.6" r="4.4" /></svg>Mumbai</span></div>
+            <div class="ap-search"><svg viewBox="0 0 24 24"><path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15zM16 16l5 5" /></svg><span data-typed></span><i class="ap-caret"></i></div>
+            <div class="ap-chips"><span data-chip>Tutors</span><span data-chip>Academies</span><span data-chip>Counsellors</span><span>PG / Hostels</span><span>Events</span><span>Shops</span></div>
+            <div class="eh-stack">
+              <!-- the website's EduHub cards (Figma "Tutor card / Home"), unchanged -->
+              <article class="eh-card" data-query="maths tutor near me">
+                <div class="eh-top">
+                  <span class="eh-av"><img src="assets/mobile-splash/splash/eh-frame-tutor.png" alt="" /><b>MK</b></span>
+                  <div class="eh-info">
+                    <p class="eh-name"><span>Meera Kapoor</span><img class="eh-tick" src="assets/mobile-splash/splash/eh-verified.png" alt="" /></p>
+                    <div class="eh-fields">
+                      <div class="eh-field"><i><img src="assets/mobile-splash/splash/eh-ico-auto_stories.svg" alt="" /></i><span><small>Subjects</small><em>Maths, Physics, Science</em></span></div>
+                      <div class="eh-field eh-f2"><i><img src="assets/mobile-splash/splash/eh-ico-school.svg" alt="" /></i><span><small>Class</small><em>6, 7, 8, 9, 10</em></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="eh-foot"><span class="eh-price"><b>₹ 800</b>/hour</span><span class="eh-mode"><img src="assets/mobile-splash/splash/eh-ico-videocam.svg" alt="" />Online, Offline</span><span class="eh-likes"><img src="assets/mobile-splash/splash/eh-ico-favorite.svg" alt="" />100</span></div>
+              </article>
+              <article class="eh-card" data-query="football coaching">
+                <div class="eh-top">
+                  <span class="eh-av"><img src="assets/mobile-splash/splash/eh-frame-academy.png" alt="" /><b>KF</b></span>
+                  <div class="eh-info">
+                    <p class="eh-name"><span>Kickoff Football</span><img class="eh-tick" src="assets/mobile-splash/splash/eh-verified.png" alt="" /></p>
+                    <div class="eh-fields">
+                      <div class="eh-field"><i><img src="assets/mobile-splash/splash/eh-ico-workspace_premium.svg" alt="" /></i><span><small>Sport</small><em>Football · All levels</em></span></div>
+                      <div class="eh-field eh-f2"><i><img src="assets/mobile-splash/splash/eh-ico-calendar_clock.svg" alt="" /></i><span><small>Batch</small><em>Sat &amp; Sun, 7:00–9:00 AM</em></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="eh-foot"><span class="eh-price"><b>₹ 1500</b>/month</span><span class="eh-mode"><img src="assets/mobile-splash/splash/eh-ico-videocam.svg" alt="" />Offline</span><span class="eh-likes"><img src="assets/mobile-splash/splash/eh-ico-favorite.svg" alt="" />180</span></div>
+              </article>
+              <article class="eh-card" data-query="career counsellor">
+                <div class="eh-top">
+                  <span class="eh-photo"><img src="assets/mobile-splash/splash/eh-photo-counsellor.png" alt="" /></span>
+                  <div class="eh-info">
+                    <p class="eh-name"><span>Rahul Sharma</span><img class="eh-tick" src="assets/mobile-splash/splash/eh-verified.png" alt="" /></p>
+                    <div class="eh-fields">
+                      <div class="eh-field"><i><img src="assets/mobile-splash/splash/eh-ico-workspace_premium.svg" alt="" /></i><span><small>Specialization</small><em>Career guidance</em></span></div>
+                      <div class="eh-field eh-f2"><i><img src="assets/mobile-splash/splash/eh-ico-school.svg" alt="" /></i><span><small>Qualifications</small><em>MSc Applied Psychology</em></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="eh-foot"><span class="eh-price"><b>₹ 800</b>/session</span><span class="eh-mode"><img src="assets/mobile-splash/splash/eh-ico-videocam.svg" alt="" />Online, Offline</span><span class="eh-likes"><img src="assets/mobile-splash/splash/eh-ico-favorite.svg" alt="" />100</span></div>
+              </article>
+            </div>
+            <!-- for businesses that listed on the website: their place in the app -->
+            <div class="ap-you"><span class="ap-you-av">You</span><span><b>Your business, here</b><small>Promoted listing · seen first</small></span></div>
+            <!-- the app navbar (Figma 27968:51785), authored at 393 px and scaled to the phone -->
+            <nav class="ap-nav"><img class="ap-nav-bg" src="assets/mobile-splash/splash/nav-shape.svg" alt="" /><i class="ap-nav-notch"></i><span class="ap-nav-orb"><img src="assets/mobile-splash/splash/nav-orb-ring.svg" alt="" /><i><img src="assets/mobile-splash/splash/nav-logo.png" alt="" /></i></span><span class="ap-t" style="left: 16px"><i style="--ico: url(assets/mobile-splash/splash/nav-learning.svg)"></i>Learning</span><span class="ap-t" style="left: 88px"><i style="--ico: url(assets/mobile-splash/splash/nav-shop.svg)"></i>Shop</span><span class="ap-t on" style="left: 259px"><i style="--ico: url(assets/mobile-splash/splash/nav-hub.svg)"></i>EduHub</span><span class="ap-t" style="left: 321px"><i style="--ico: url(assets/mobile-splash/splash/nav-insights.svg)"></i>Insights</span></nav>
+          </div></div></div>
+        </div>
+        <div class="sp-copy">
+          <h2 class="sp-title">Everything You Need, <span class="sp-hl">Listed Nearby</span></h2>
+          <p class="sp-sub">Verified tutors, academies, counselors, PG &amp; hostels, events &amp; workshops and stationery, book &amp; sports shops in your city.</p>
+        </div>
+      </section>
+
+      <!-- ================= 5 · Shop ================= -->
+      <section class="sp-slide" data-key="shop" aria-roledescription="slide" aria-label="Every School Essential, One App Away.">
+        <div class="sp-stage">
+          <i class="sp-light" aria-hidden="true"></i><div class="sp-streaks" aria-hidden="true"></div>
+          <div class="sp-tilt"><div class="sp-phone" aria-hidden="true"><div class="sp-screen ap-shop">
+            <div class="ap-status"><b>9:41</b><i class="ap-island"></i><span class="ap-sig"><i></i><i></i><i></i></span></div>
+            <div class="ap-shop-head"><b>Shop</b><span class="ap-cart"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7" /><circle cx="9.5" cy="19" r="1.6" /><circle cx="17" cy="19" r="1.6" /></svg><i data-count>1</i></span></div>
+            <div class="ap-cats">
+              <span data-cat><i><img src="assets/mobile-splash/splash/cat-uniform.png" alt="" /></i>Uniforms</span>
+              <span data-cat><i><img src="assets/mobile-splash/splash/cat-school-books.svg" alt="" /></i>Textbooks</span>
+              <span data-cat><i><img src="assets/mobile-splash/splash/cat-stationery.png" alt="" /></i>Stationery</span>
+              <span data-cat><i><img src="assets/mobile-splash/splash/cat-entrance.png" alt="" /></i>Exam books</span>
+            </div>
+            <div class="ap-prods">
+              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-shirt.jpg" alt="" /><b>School shirt</b><small>₹ 540</small><i>+</i></div>
+              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-maths.jpg" alt="" /><b>Maths · Class 8</b><small>₹ 320</small><i>+</i></div>
+            </div>
+            <!-- the app navbar (Figma 27968:51785), authored at 393 px and scaled to the phone -->
+            <nav class="ap-nav"><img class="ap-nav-bg" src="assets/mobile-splash/splash/nav-shape.svg" alt="" /><i class="ap-nav-notch"></i><span class="ap-nav-orb"><img src="assets/mobile-splash/splash/nav-orb-ring.svg" alt="" /><i><img src="assets/mobile-splash/splash/nav-logo.png" alt="" /></i></span><span class="ap-t" style="left: 16px"><i style="--ico: url(assets/mobile-splash/splash/nav-learning.svg)"></i>Learning</span><span class="ap-t on" style="left: 88px"><i style="--ico: url(assets/mobile-splash/splash/nav-shop.svg)"></i>Shop</span><span class="ap-t" style="left: 259px"><i style="--ico: url(assets/mobile-splash/splash/nav-hub.svg)"></i>EduHub</span><span class="ap-t" style="left: 321px"><i style="--ico: url(assets/mobile-splash/splash/nav-insights.svg)"></i>Insights</span></nav>
+            <div class="ap-sheet">
+              <b>Checkout</b>
+              <p><span>Total</span><span>₹ 860</span></p>
+              <p class="ap-coins"><span><img src="assets/mobile-splash/splash/coin.png" alt="" />Your coins</span><span>− ₹ 120</span></p>
+              <p class="ap-pay"><span>You pay</span><span>₹ 740</span></p>
+              <span class="ap-cta">Place order</span>
+            </div>
+            <div class="ap-ok-toast"><span><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span><b>Order placed!</b></div>
+            <span class="ap-finger"></span>
+          </div></div></div>
+        </div>
+        <div class="sp-copy">
+          <h2 class="sp-title">Every School Essential, <span class="sp-hl">One App</span> Away.</h2>
+          <p class="sp-sub">Uniforms, books and stationery, delivered. Pay with coins + money.</p>
+        </div>
+      </section>
+
+<!-- ================= 6 · for parents: the landing page Parent flow (pick Parent → family tree → insights) ================= -->
+      <section class="sp-slide" data-key="parent" aria-roledescription="slide" aria-label="Their Growth, Your Guidance.">
+        <div class="sp-stage">
+          <i class="sp-light" aria-hidden="true"></i><div class="sp-streaks" aria-hidden="true"></div>
+          <div class="sp-tilt"><div class="sp-phone" aria-hidden="true"><div class="sp-screen ap-par">
+            <div class="ap-status"><b>9:41</b><i class="ap-island"></i><span class="ap-sig"><i></i><i></i><i></i></span></div>
+            <!-- 1 · role selection (landing page "Who's using the app?"): Parent is picked -->
+            <div class="ap-scene ap-role" data-scene="role">
+              <p class="ap-role-q">Who’s using the app?</p>
+              <p class="ap-role-sub">Choose your journey. You can always connect accounts later.</p>
+              <div class="ap-rc"><div><b>Self</b><small>100% private</small><small>Your journey, your progress</small></div><img src="assets/mobile-splash/splash/who-role-self.png" alt="" /></div>
+              <div class="ap-rc"><div><b>Child</b><small>Show off your wins!</small><small>Sync your account with parents</small></div><img src="assets/mobile-splash/splash/who-role-child.png" alt="" /></div>
+              <div class="ap-rc" data-pick><div><b>Parent</b><small>Guide, reward, celebrate</small><small>Set your child up for success</small></div><img src="assets/mobile-splash/splash/who-role-parent.png" alt="" /><span class="ap-pick"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span></div>
+            </div>
+            <!-- 2 · the family tree (landing page), seen by the parent -->
+            <div class="ap-scene ap-tree" data-scene="tree">
+              <div class="ap-fam-head"><div><b>Chandran’s Family</b><small>Created on: Mar 15 2025</small></div><div class="ap-code"><small>Family Code</small><b>ABC14578</b></div></div>
+              <div class="ap-tree-box">
+                <svg class="ap-links" viewBox="0 0 280 290"><path class="ap-l1" d="M120 56H160" /><path class="ap-l2" d="M140 56V150M70 150H210M70 150V172M210 150V172" /></svg>
+                <div class="ap-mem is-you" style="left: 70px; top: 0"><img src="assets/mobile-splash/home-landing/who-av-suresh.png" alt="" /><b>Suresh</b><small>35 years old</small><i>Parent / You</i></div>
+                <div class="ap-mem" style="left: 210px; top: 0"><img src="assets/mobile-splash/home-landing/who-av-rita.png" alt="" /><b>Rita</b><small>32 years old</small><i>Co Parent</i></div>
+                <div class="ap-mem" style="left: 70px; top: 172px"><img src="assets/mobile-splash/home-landing/who-av-chandra.png" alt="" /><b>Chandra</b><small>13 years old</small><i>Child</i></div>
+                <div class="ap-mem" style="left: 210px; top: 172px"><img src="assets/mobile-splash/home-landing/who-av-rahul.png" alt="" /><b>Rahul</b><small>11 years old</small><i>Child</i></div>
+              </div>
+            </div>
+            <!-- 3 · parent insights (landing page "Last 7 Days at a glance") -->
+            <div class="ap-scene ap-ins" data-scene="ins">
+              <div class="ap-ins-head"><b>Insights</b></div>
+              <div class="ap-kids">
+                <div class="ap-kid on"><img src="assets/mobile-splash/home-landing/who-av-rahul.png" alt="" /><div><b>Rahul</b><small><img src="assets/mobile-splash/home-landing/streak-sm.png" alt="" />30 <img src="assets/mobile-splash/splash/coin.png" alt="" />2500</small></div></div>
+                <div class="ap-kid"><img src="assets/mobile-splash/home-landing/who-av-chandra.png" alt="" /><div><b>Chandra</b><small><img src="assets/mobile-splash/home-landing/streak-sm.png" alt="" />15 <img src="assets/mobile-splash/splash/coin.png" alt="" />500</small></div></div>
+              </div>
+              <div class="ap-stats">
+                <div class="ap-s-top"><b>Last 7 Days at a glance</b><span>Apr 21–27</span></div>
+                <p class="ap-label">Mood Balance</p>
+                <div class="ap-mood"><i class="ap-m1" data-w="58">58%</i><i class="ap-m2" data-w="20">20%</i><i class="ap-m3" data-w="12">12%</i><i class="ap-m4" data-w="10">10%</i></div>
+                <div class="ap-legend"><span class="g">Growing Well</span><span class="o">Needs Support</span><span class="r">Difficult</span></div>
+                <p class="ap-label">Performance</p>
+                <div class="ap-rings"><div class="ap-ring g" data-v="0.8"><small>Completion</small><svg viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="25" /><circle class="fg" cx="31" cy="31" r="25" /><text x="31" y="36" text-anchor="middle">80%</text></svg><em>Great progress!</em></div><div class="ap-ring o" data-v="0.6"><small>Consistency</small><svg viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="25" /><circle class="fg" cx="31" cy="31" r="25" /><text x="31" y="36" text-anchor="middle">60%</text></svg><em>Needs attention</em></div><div class="ap-ring r" data-v="0.12"><small>Improvement</small><svg viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="25" /><circle class="fg" cx="31" cy="31" r="25" /><text x="31" y="36" text-anchor="middle">+12%</text></svg><em>Needs work</em></div><div class="ap-ring o" data-v="0.65"><small>App’s Score</small><svg viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="25" /><circle class="fg" cx="31" cy="31" r="25" /><text x="31" y="36" text-anchor="middle">65</text></svg><em>Needs attention</em></div></div>
+                <div class="ap-ai"><img src="assets/mobile-splash/home-landing/who-p-insight.png" alt="" /><p><b>AI Insight:</b> Rahul is doing well, with room to tighten one or two areas.</p></div>
+              </div>
+            </div>
+            <nav class="ap-nav"><img class="ap-nav-bg" src="assets/mobile-splash/splash/nav-shape.svg" alt="" /><i class="ap-nav-notch"></i><span class="ap-nav-orb"><img src="assets/mobile-splash/splash/nav-orb-ring.svg" alt="" /><i><img src="assets/mobile-splash/splash/nav-logo.png" alt="" /></i></span><span class="ap-t" style="left: 16px"><i style="--ico: url(assets/mobile-splash/splash/nav-learning.svg)"></i>Learning</span><span class="ap-t" style="left: 88px"><i style="--ico: url(assets/mobile-splash/splash/nav-shop.svg)"></i>Shop</span><span class="ap-t" style="left: 259px"><i style="--ico: url(assets/mobile-splash/splash/nav-hub.svg)"></i>EduHub</span><span class="ap-t" style="left: 321px"><i style="--ico: url(assets/mobile-splash/splash/nav-insights.svg)"></i>Insights</span></nav>
+            <span class="ap-finger"></span>
+          </div></div></div>
+        </div>
+        <div class="sp-copy">
+          <h2 class="sp-title">Their Growth, <span class="sp-hl">Your Guidance.</span></h2>
+          <p class="sp-sub">Guide, reward, celebrate. See how your child is doing, every week.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Back (←) on every screen but the first; forward (→) only on screens before the furthest one reached; last screen: Back + Continue (primary). -->
+    <footer class="sp-foot">
+      <button type="button" class="sp-back" data-back aria-label="Previous screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg><span>Back</span></button>
+      <button type="button" class="sp-fwd" data-fwd aria-label="Next screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+      <button type="button" class="sp-btn" data-next>Continue</button>
+    </footer>
+    <p class="sp-live" aria-live="polite" data-live></p>
+  </div>
+</ion-content>

@@ -1,8 +1,9 @@
 export const environment = {
   oauth: { enabled: false, issuer: 'https://auth.supermeapp.com', clientId: 'supermeapp-web-4204' },
   production: false,
-  apiUrl: 'https://devapis.supermeapp.com/v1',
-  //apiUrl: 'https://api.supermeapp.com/v1',
+  //apiUrl: 'https://devapis.supermeapp.com/v1',
+  //apiUrl: 'https://new.supermeapp.com/v1',
+  apiUrl: 'https://api.supermeapp.com/v1',
   // Public website used by native share sheets. Never use the local Angular dev URL.
   publicWebUrl: 'https://supermeapp.com',
   // Razorpay Key ID is a public checkout identifier. N ever add the Key Secret here.
@@ -14,7 +15,7 @@ export const environment = {
     nativeClientId: 'com.supermeapp.app',
     // Native AuthenticationServices does not use a redirect URL. Keep this
     // empty unless a separate web Sign in with Apple flow is introduced.
-    redirectUri: '',
+    redirectUri: '',  
     // Requires the explicit localStorage opt-in documented in
     // docs/apple-sign-in-release-checklist.md.
     developmentMockEnabled: true

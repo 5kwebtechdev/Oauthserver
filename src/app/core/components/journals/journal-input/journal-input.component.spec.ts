@@ -18,7 +18,7 @@ describe('Journal read-only daily mood', () => {
   beforeEach(async () => {
     bodyStyle = document.body.style.cssText;
     records = new BehaviorSubject({ [moodDateKey()]: dailyMoodRecord('HAPPY') });
-    http = { post: jasmine.createSpy().and.returnValue(of({})) };
+    http = { post: jasmine.createSpy().and.returnValue(of({})), put: jasmine.createSpy().and.returnValue(of({})) };
     await TestBed.configureTestingModule({
       imports: [JournalInputComponent],
       providers: [
@@ -26,7 +26,7 @@ describe('Journal read-only daily mood', () => {
         { provide: HttpClient, useValue: http },
         { provide: Router, useValue: { navigate: jasmine.createSpy().and.resolveTo(true) } },
         { provide: AuthApi, useValue: { getToken: () => null } },
-        { provide: AuthService, useValue: { getCurrentUserAge: () => 12 } },
+        { provide: AuthService, useValue: { getCurrentUserAge: () => 12, getUserData: () => null } },
         { provide: RefreshService, useValue: { notifyJournalAdded: () => {} } },
         { provide: ToastController, useValue: {} },
         { provide: Location, useValue: { back: () => {} } },
@@ -77,7 +77,30 @@ describe('Journal read-only daily mood', () => {
     expect(body.get('emotions')).toBe('happy');
   });
 
-  it('accepts a 1 MB image and rejects an image one byte larger', async () => {
+  [
+    { removed: 0, add: false, keep: null },
+    { removed: 0, add: true, keep: null },
+    { removed: 1, add: true, keep: '15' },
+    { removed: 2, add: false, keep: '' },
+  ].forEach(({ removed, add, keep }) => it(`sends fileIds=${JSON.stringify(keep)} when removing ${removed} saved photos and add=${add}`, async () => {
+    const component = fixture.componentInstance;
+    component.editingEntryId = 42;
+    component['restoreImages']({
+      attachments: [{ fileId: 12, url: '/first.png' }, { fileId: 15, url: '/second.png' }],
+    });
+    for (let index = 0; index < removed; index++) component.removeImage(0);
+    if (add) {
+      const file = new File(['image'], 'replacement.png', { type: 'image/png' });
+      await component.onFileSelected({ target: { files: [file], value: '' } } as unknown as Event);
+    }
+    await component.submit();
+    const [url, body] = http.put.calls.mostRecent().args as [string, FormData];
+    expect(url).toMatch(/\/journal\/42$/);
+    expect(body.get('fileIds')).toBe(keep);
+    expect(body.getAll('files').map(file => (file as File).name)).toEqual(add ? ['replacement.png'] : []);
+  }));
+
+  it('accepts a 2 MB image and rejects an image one byte larger', async () => {
     const component = fixture.componentInstance;
     const select = async (file: File) => {
       const input = { files: [file], value: 'selected' } as unknown as HTMLInputElement;
@@ -85,14 +108,14 @@ describe('Journal read-only daily mood', () => {
       expect(input.value).toBe('');
     };
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Max 1 MB per image');
-    await select(new File([new Uint8Array(1024 * 1024)], 'allowed.png', { type: 'image/png' }));
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Max 2 MB per image');
+    await select(new File([new Uint8Array(2 * 1024 * 1024)], 'allowed.png', { type: 'image/png' }));
     expect(component.uploadedImages.length).toBe(1);
     expect(component.imageUploadError).toBeNull();
 
-    await select(new File([new Uint8Array(1024 * 1024 + 1)], 'too-large.png', { type: 'image/png' }));
+    await select(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'too-large.png', { type: 'image/png' }));
     expect(component.uploadedImages.length).toBe(1);
-    expect(component.imageUploadError).toBe('Each image must be 1 MB or less.');
+    expect(component.imageUploadError).toBe('Each image must be 2 MB or less.');
   });
 
   [360, 375, 390, 414].forEach(width => it(`keeps the selected-vibe card and tooltip within ${width}px`, () => {

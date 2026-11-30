@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../services/interaction-haptics.service';
 import { sessionStorageAdapter as localStorage } from '../../storage/session-storage';
 import { ChangeDetectorRef, Component, Input, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -52,6 +53,8 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
   confirmConfig: SupermePopupConfig = {};
   private expired = false;
   private presented = false;
+  private runningInForeground = false;
+  private appActive = true;
   invalidSchedule = false;
   private destroyed = false;
   private frame = 0;
@@ -60,8 +63,12 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
   private soundRequest = 0;
   private appListener?: PluginListenerHandle;
   private visibility = () => {
-    if (document.hidden) this.stopSound();
-    else this.zone.run(() => this.tick());
+    if (document.hidden) {
+      this.runningInForeground = false;
+      this.stopSound();
+    } else {
+      this.zone.run(() => this.tick());
+    }
   };
 
   constructor(private modal: ModalController, private router: Router,
@@ -69,7 +76,8 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
     private habitApi: HabitApi, private taskApi: TaskApi, private habits: HabitService,
     private autoAbort: AutoAbortService, private badges: BadgePopupService,
     private petAge: PetAgeService, private calendar: CalendarService,
-    private presentation: ActiveTimerPresentationService) {}
+    private presentation: ActiveTimerPresentationService,
+    private readonly haptics?: InteractionHapticsService) {}
 
   get formattedTime(): string {
     return String(Math.floor(this.remainingSeconds / 60)).padStart(2, '0') + ':' + String(this.remainingSeconds % 60).padStart(2, '0');
@@ -98,8 +106,10 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
     document.addEventListener('visibilitychange', this.visibility);
     void App.addListener('appStateChange', ({ isActive }) => {
       this.zone.run(() => {
+        this.appActive = isActive;
         if (isActive) { this.presentation.foreground(); this.tick(); }
         else {
+          this.runningInForeground = false;
           this.stopSound();
           if (!this.completed && !this.invalidSchedule && !this.expired) this.presentation.background(this.title, this.endTime);
         }
@@ -130,7 +140,12 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
     this.remainingSeconds = snapshot.remainingSeconds;
     this.progress = snapshot.progress;
     this.cd.markForCheck();
-    if (snapshot.finished) {
+    if (!snapshot.finished) {
+      this.runningInForeground = this.presented && this.appActive && !document.hidden;
+    } else {
+      if (this.activityId && this.runningInForeground && this.appActive && !document.hidden) {
+        this.haptics?.timerFinished({ id: this.activityId, type: this.activityType }, this.endTime);
+      }
       this.expired = true;
       this.stopSound();
       if (this.presented) void this.complete();
@@ -186,6 +201,7 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
         this.confirmVisible = true;
         return;
       }
+      if (!this.expired) this.haptics?.play('success');
       this.completed = true;
       this.presentation.stop();
       localStorage.removeItem('ongoing_' + this.activityType + '_' + this.activityId);
@@ -201,6 +217,7 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
         : { completed: true, coinsAwarded }, 'completed');
       this.badges.check();
     } catch {
+      this.haptics?.play('error');
       this.completionError = 'Completion could not be saved. Please try again.';
     } finally {
       this.busy = false;
@@ -232,6 +249,7 @@ export class SupermeTimerComponent implements OnInit, OnDestroy {
       this.stopSound();
       await this.modal.dismiss({ aborted: true }, 'aborted');
     } catch {
+      this.haptics?.play('error');
       this.completionError = 'Unable to abort this activity. Please try again.';
     } finally {
       this.busy = false;

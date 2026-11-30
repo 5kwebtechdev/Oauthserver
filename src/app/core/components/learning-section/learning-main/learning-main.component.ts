@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, ElementRef, Input, OnInit, OnDestroy, NgZone, ViewChild } from '@angular/core';
 import { IonContent, ViewWillEnter, Platform } from '@ionic/angular';
@@ -224,7 +225,8 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
     private location: Location,
     private userService: UserService,
     private platform: Platform,
-    private navigation: NavigationService
+    private navigation: NavigationService,
+    private readonly haptics?: InteractionHapticsService
   ) { }
 
   /** Panda uses the same Figma artwork shown on Home/Coins instead of the generic 3D render. */
@@ -430,7 +432,9 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
         : 'pending';
     }
     if (item.type === 'article') {
-      return raw?.alreadyRead === true || raw?.status === 'READ' ? 'completed' : 'pending';
+      const userId = this.parentView ? this.selectedChildId : this.authService.getUserId();
+      return raw?.alreadyRead === true || raw?.status === 'READ' || raw?.completed === true
+        || this.learningService.hasLocallyCompletedArticle(item.id, userId) ? 'completed' : 'pending';
     }
     return raw?.completed === true || raw?.isCompleted === true ? 'completed' : 'pending';
   }
@@ -570,6 +574,7 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
               : content,
           );
           const childName = String(this.selectedChild?.name || 'your child').trim();
+          this.haptics?.play('tap');
           this.toastService.success(`${response.challengeName || item.title} assigned to ${childName}.`);
         },
         error: error => {
@@ -610,6 +615,7 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
               : content,
           );
           const childName = String(this.selectedChild?.name || 'your child').trim();
+          this.haptics?.play('tap');
           this.toastService.success(`${response.articleTitle || item.title} assigned to ${childName}.`);
         },
         error: error => {
@@ -651,6 +657,7 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
               : course,
           );
           const childName = String(this.selectedChild?.name || 'your child').trim();
+          this.haptics?.play('tap');
           this.toastService.success(`${response.courseName || item.title} assigned to ${childName}.`);
           this.refreshAssignedCourseListing();
         },

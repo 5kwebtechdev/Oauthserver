@@ -1,13 +1,14 @@
+import { InteractionHapticsService } from './interaction-haptics.service';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, throwError, forkJoin, map } from 'rxjs';
+import { Observable, throwError, forkJoin, map, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { EduHubCityService } from './eduhub-city.service';
 
 /**
- * The response contract exposed by GET /eduhub/events.  Keeping this model
+ * The response contract exposed by GET /eduhub/nearby.  Keeping this model
  * deliberately aligned with the live API avoids displaying Figma sample data
  * for fields the backend does not currently provide (for example, a schedule).
  */
@@ -63,6 +64,8 @@ export interface EduHubEventPage {
   size: number;
   totalElements: number;
   totalPages: number;
+  searchScope?: 'NEARBY' | 'CITY' | 'STATE' | 'COUNTRY' | 'ALL';
+  message?: string;
 }
 
 export type EduHubEventEntityType = 'Events' | 'Workshop';
@@ -78,6 +81,8 @@ export class EduHubEventsService {
       content: Array.from({ length: Math.max(events.content.length, workshops.content.length) }, (_, index) =>
         [events.content[index], workshops.content[index]].filter(Boolean)
       ).reduce((items, pair) => items.concat(pair), [] as EduHubEventItem[]),
+      searchScope: [events, workshops].some(result => result.searchScope === 'STATE' && result.content.length)
+        ? 'STATE' : undefined,
       page,
       size: size * 2,
       totalElements: events.totalElements + workshops.totalElements,
@@ -87,7 +92,8 @@ export class EduHubEventsService {
   constructor(
     private readonly http: HttpClient,
     private readonly authService: AuthService,
-    private readonly location: EduHubCityService
+    private readonly location: EduHubCityService,
+    private readonly haptics?: InteractionHapticsService
   ) {}
 
   getPage(
@@ -97,7 +103,7 @@ export class EduHubEventsService {
     city?: string
   ): Observable<EduHubEventPage> {
     let params = new HttpParams()
-      .set('entityType', entityType)
+      .set('entityType', entityType === 'Events' ? 'event' : 'workshop')
       .set('page', String(page))
       .set('size', String(size));
 
@@ -106,12 +112,14 @@ export class EduHubEventsService {
       params = params.set('forUserId', String(userId));
     }
     const selectedCity = String(city ?? '').trim();
-    if (selectedCity) params = params.set('city', selectedCity);
-    else for (const [key, value] of Object.entries(this.location.filter)) {
+    for (const [key, value] of Object.entries(this.location.nearbyFilter)) {
       if (value) params = params.set(key, value);
     }
+    if (selectedCity && selectedCity !== this.location.city) {
+      params = params.delete('state').set('city', selectedCity);
+    }
 
-    return this.http.get<EduHubEventPage>(`${environment.apiUrl}/eduhub/events`, {
+    return this.http.get<EduHubEventPage>(`${environment.apiUrl}/eduhub/nearby`, {
       headers: this.getHeaders(),
       params
     });
@@ -137,7 +145,7 @@ export class EduHubEventsService {
       `${environment.apiUrl}/eduhub/like`,
       null,
       { headers: this.getHeaders(), params }
-    );
+    ).pipe(tap(() => this.haptics?.play('tap')));
   }
 
   /**
@@ -159,7 +167,9 @@ export class EduHubEventsService {
       `${environment.apiUrl}/eduhub/unlock-contact`,
       null,
       { headers: this.getHeaders(), params }
-    );
+    ).pipe(tap(response => {
+      if (Number(response?.coinsSpent) > 0) this.haptics?.play('tap');
+    }));
   }
 
   private getHeaders(): HttpHeaders {

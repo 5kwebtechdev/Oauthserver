@@ -11,25 +11,47 @@ import {
  * Element motions used by the reward, as plain Web Animations. No Angular.
  */
 
+/** A suspended WebView can leave the animation timeline pending. Keep the reward flow bounded. */
+export async function playRewardMotion(
+  el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions & { duration: number },
+): Promise<void> {
+  if (typeof el.animate !== 'function') return;
+
+  const animation = el.animate(frames, options);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      animation.finished.catch(() => undefined),
+      new Promise<void>(resolve => {
+        timer = setTimeout(() => {
+          animation.cancel();
+          resolve();
+        }, options.duration + 250);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Drops an element in from above: free fall from rest, then small bounces that die out (restitution e). */
 export function dropIn(el: HTMLElement, distance: number, gravity: number, restitution: number): Promise<void> {
   const fall = dropAndBounce(distance, gravity, restitution);
   const frames = sample(fall.duration, (t) => ({ transform: `translateY(${fall.at(t)}px)` }));
-  return el.animate(frames, { duration: fall.duration * 1000, easing: 'linear', fill: 'both' }).finished.then(() => undefined);
+  return playRewardMotion(el, frames, { duration: fall.duration * 1000, easing: 'linear', fill: 'both' });
 }
 
 /** Lifts an element away upward from rest with constant acceleration, fading as it goes. */
 export function riseOut(el: HTMLElement, distance: number, acceleration: number): Promise<void> {
   const duration = accelerationTime(distance, acceleration);
-  return el
-    .animate(
-      [
-        { transform: 'translateY(0)', opacity: 1, easing: EASE_CONSTANT_ACCELERATION },
-        { transform: `translateY(${-distance}px)`, opacity: 0 },
-      ],
-      { duration: duration * 1000, fill: 'forwards' },
-    )
-    .finished.then(() => undefined);
+  return playRewardMotion(
+    el,
+    [
+      { transform: 'translateY(0)', opacity: 1, easing: EASE_CONSTANT_ACCELERATION },
+      { transform: `translateY(${-distance}px)`, opacity: 0 },
+    ],
+    { duration: duration * 1000, fill: 'forwards' },
+  );
 }
 
 /**

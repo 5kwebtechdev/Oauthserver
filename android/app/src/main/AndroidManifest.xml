@@ -45,6 +45,35 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${deeplinkHost}" />
+                <!-- Keep the public homepage in the browser. -->
+                <data android:path="/referral" />
+                <data android:path="/join-family" />
+                <data android:path="/join-family2" />
+                <data android:path="/academy" />
+                <data android:path="/academy/subject" />
+                <data android:path="/product" />
+                <data android:path="/school-store/product" />
+                <data android:pathPrefix="/authed/" />
+                <data android:pathPrefix="/share/" />
+                <data android:pathPrefix="/article/" />
+                <data android:pathPrefix="/articles/" />
+                <data android:pathPrefix="/academy/course/" />
+                <data android:pathPrefix="/product/" />
+                <data android:pathPrefix="/school-store/product/" />
+                <data android:path="/app/referral" />
+                <data android:path="/app/join-family" />
+                <data android:path="/app/join-family2" />
+                <data android:path="/app/academy" />
+                <data android:path="/app/academy/subject" />
+                <data android:path="/app/product" />
+                <data android:path="/app/school-store/product" />
+                <data android:pathPrefix="/app/authed/" />
+                <data android:pathPrefix="/app/share/" />
+                <data android:pathPrefix="/app/article/" />
+                <data android:pathPrefix="/app/articles/" />
+                <data android:pathPrefix="/app/academy/course/" />
+                <data android:pathPrefix="/app/product/" />
+                <data android:pathPrefix="/app/school-store/product/" />
             </intent-filter>
 
             <intent-filter>

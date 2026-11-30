@@ -28,6 +28,7 @@ interface JournalSection {
 
 interface UploadedJournalImage {
   file?: File;
+  fileId?: string;
   previewUrl: string;
 }
 
@@ -54,6 +55,8 @@ export class JournalInputComponent implements OnInit, OnDestroy {
   selected: Record<string, number | null> = {};
   selectedFeelings: number[] = [];
   uploadedImages: UploadedJournalImage[] = [];
+  private existingImages: UploadedJournalImage[] = [];
+  private removedImages = new Set<UploadedJournalImage>();
   emotionError: string | null = null;
   imageUploadError: string | null = null;
   noteMaxLength = 100;
@@ -298,6 +301,14 @@ export class JournalInputComponent implements OnInit, OnDestroy {
     }
 
     const formData = new FormData();
+    if (this.editingEntryId != null && this.removedImages.size) {
+      if (this.existingImages.some(image => !image.fileId)) {
+        this.imageUploadError = 'Photo details are unavailable. Reopen the journal entry before changing its saved photos.';
+        return;
+      }
+      const keptIds = this.existingImages.filter(image => !this.removedImages.has(image)).map(image => image.fileId);
+      formData.append('fileIds', keptIds.join(','));
+    }
     formData.append('notes', this.text || '');
     // Retain the existing journal request contract. This is a read-only copy
     // of the daily record; cards/calendar always resolve the live mood API.
@@ -318,9 +329,9 @@ export class JournalInputComponent implements OnInit, OnDestroy {
 
     this.submitting = true;
     const user = this.authService.getUserData();
-    const isNewChildEntry = this.editingEntryId == null && String(user?.relationship).toUpperCase() === 'CHILD';
+    const isNewEntry = this.editingEntryId == null;
     const origin = this.rewardElement.nativeElement.getBoundingClientRect();
-    if (isNewChildEntry) this.microReward.unlockSound();
+    if (isNewEntry) this.microReward.unlockSound();
     const request = this.editingEntryId != null
       ? this.http.put(`${environment.apiUrl}/journal/${encodeURIComponent(String(this.editingEntryId))}`, formData, this.authHeaders())
       : this.http.post(`${environment.apiUrl}/journal/add`, formData, this.authHeaders());
@@ -332,7 +343,7 @@ export class JournalInputComponent implements OnInit, OnDestroy {
         this.resetForm();
         this.submitting = false;
         void this.router.navigate(['/journal-output']).then(navigated => {
-          if (!navigated || !isNewChildEntry) return;
+          if (!navigated || !isNewEntry) return;
           return this.microReward.celebrate({
             from: origin, coins: Number(response?.coinsAwarded ?? response?.coinsEarned ?? 0),
             balance: Number(user?.coins) || 0, pill: 'floating', confetti: false,
@@ -372,7 +383,7 @@ export class JournalInputComponent implements OnInit, OnDestroy {
   }
 
   triggerFileInput(index: number): void {
-    if (index >= JournalInputComponent.MAX_IMAGES) return;
+    if (index >= this.uploadedImages.length && index >= JournalInputComponent.MAX_IMAGES) return;
     this.currentUploadIndex = index;
     this.fileInput?.nativeElement.click();
   }
@@ -395,8 +406,8 @@ export class JournalInputComponent implements OnInit, OnDestroy {
       const previewUrl = URL.createObjectURL(file);
       const index = this.currentUploadIndex >= 0 ? this.currentUploadIndex : this.uploadedImages.length;
       if (index < this.uploadedImages.length) {
-        URL.revokeObjectURL(this.uploadedImages[index].previewUrl);
-        this.uploadedImages[index] = { file, previewUrl };
+        this.removeImage(index);
+        this.uploadedImages.splice(index, 0, { file, previewUrl });
       } else if (index < JournalInputComponent.MAX_IMAGES) {
         this.uploadedImages.push({ file, previewUrl });
       }
@@ -410,7 +421,8 @@ export class JournalInputComponent implements OnInit, OnDestroy {
   removeImage(index: number): void {
     const image = this.uploadedImages[index];
     if (!image) return;
-    URL.revokeObjectURL(image.previewUrl);
+    if (image.file) URL.revokeObjectURL(image.previewUrl);
+    else this.removedImages.add(image);
     this.uploadedImages.splice(index, 1);
   }
 
@@ -439,6 +451,8 @@ export class JournalInputComponent implements OnInit, OnDestroy {
     this.selected = {};
     this.selectedFeelings = [];
     this.uploadedImages = [];
+    this.existingImages = [];
+    this.removedImages.clear();
     this.imageUploadError = null;
     this.emotionError = null;
     this.editingEntryId = null;
@@ -474,13 +488,13 @@ export class JournalInputComponent implements OnInit, OnDestroy {
   }
 
   private restoreImages(entry: any): void {
-    const source = entry?.images ?? entry?.attachments ?? entry?.imageUrls ?? [];
+    const source = entry?.attachments ?? entry?.images ?? entry?.imageUrls ?? [];
     const images = Array.isArray(source) ? source : source ? [source] : [];
-    this.uploadedImages = images
-      .map((image: any) => String(image?.url ?? image?.fileUrl ?? image ?? '').trim())
-      .filter(Boolean)
-      .slice(0, JournalInputComponent.MAX_IMAGES)
-      .map(previewUrl => ({ previewUrl }));
+    this.existingImages = images.map(image => ({
+      previewUrl: String(typeof image === 'string' ? image : image?.url ?? image?.fileUrl ?? '').trim(),
+      fileId: /^\d+$/.test(String(image?.fileId)) ? String(image.fileId) : undefined,
+    }));
+    this.uploadedImages = this.existingImages.filter(image => image.previewUrl);
   }
 
   private revokePreviewUrls(): void {

@@ -17,7 +17,7 @@ import { PetAgeService, PetType } from 'src/app/core/services/pet-age.service';
       <div class="score-card" [class.score-card--good]="isGood" aria-live="polite">
         <span class="score-label">Your Score</span>
         <p class="score-count"><strong>{{ correctAnswers }}</strong><span> out of </span><strong>{{ totalQuestions }}</strong></p>
-        <p class="score-message">{{ isGood ? "Great job! You're on a roll" : 'Keep learning, you’ll get there!' }}</p>
+        <p class="score-message">{{ isQuizReattempt ? 'You’ve already attempted this quiz. No coins are awarded for reattempts.' : isGood ? "Great job! You're on a roll" : 'Keep learning, you’ll get there!' }}</p>
       </div>
     </section>
   `,
@@ -27,6 +27,7 @@ export class ScoreStatusComponent {
   @Input() score = 0;
   @Input() correctAnswers = 0;
   @Input() totalQuestions = 0;
+  @Input() isQuizReattempt = false;
 
   readonly petData$ = this.petAgeService.petData$;
 

@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
@@ -423,7 +424,8 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     private buttonLogic: HabitButtonLogicService,
     private autoAbortService: AutoAbortService,
     private focusTimer: FocusTimerService,
-    private profileSelectorService: ProfileSelectorService
+    private profileSelectorService: ProfileSelectorService,
+    private readonly haptics?: InteractionHapticsService
   ) {
     this.habitCardService.lastToggled$.subscribe((data: any) => {
       if (!data) return;
@@ -655,6 +657,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     if (type === 'tasks') {
       this.taskApi.completeTask(id, true).subscribe({
         next: () => {
+          this.haptics?.play('success');
           this.trackCompletion('tasks', this.habit?.title || '');
           this.habit = { ...this.habit!, status: 'completed' } as any;
           this.clearOngoingState();
@@ -673,11 +676,15 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
           this.habitService.notifyTaskCompleted();
           this.cdr.detectChanges();
         },
-        error: (err: any) => console.error('Failed to confirm-complete task', err)
+        error: (err: any) => {
+          this.haptics?.play('error');
+          console.error('Failed to confirm-complete task', err);
+        }
       });
     } else {
       this.habitApi.completeHabit(id, true).subscribe({
         next: () => {
+          this.haptics?.play('success');
           this.trackCompletion('habits', this.habit?.title || '');
           const updated = { ...this.habit!, status: 'completed' } as Habit;
           this.habitService.completeHabit(updated.id);
@@ -697,7 +704,10 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
           this.clearProgress();
           this.cdr.detectChanges();
         },
-        error: (err: any) => console.error('Failed to confirm-complete habit', err)
+        error: (err: any) => {
+          this.haptics?.play('error');
+          console.error('Failed to confirm-complete habit', err);
+        }
       });
     }
   }
@@ -895,11 +905,12 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
 
     // Skipped is a terminal state and must never be completed from a stale UI.
     const user = this.authService.getUserData();
-    const animateReward = String(user?.relationship).toUpperCase() === 'CHILD';
+    const relationship = String(user?.relationship).trim().toUpperCase();
+    const animateReward = relationship === 'SELF' || relationship === 'CHILD' || relationship === 'PARENT';
     const source = this.rewardElement.nativeElement;
     const activityId = this.habit.id;
     const card = source.querySelector<HTMLElement>('.habit-wrapper, .task-at-a-glance');
-    const origin = (source.querySelector('.activity-reward__icon') ?? source).getBoundingClientRect();
+    const origin = (source.querySelector('img.activity-reward__icon') ?? source).getBoundingClientRect();
     if (animateReward) this.microReward.unlockSound();
 
     const status = this.habit.status?.toLowerCase();
@@ -913,7 +924,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     const releaseHomeBalance = animateReward && home ? this.microReward.holdHomeBalance(balance) : undefined;
     const playCompletionReward = async (response: any) => {
       if (!animateReward) return;
-      const coins = Number(response?.coinsAwarded ?? response?.coinsEarned ?? this.getCoinReward());
+      const coins = Number(response?.coinsAwarded ?? response?.coinsEarned ?? (relationship === 'PARENT' ? 0 : this.getCoinReward()));
       if (!Number.isFinite(coins) || coins <= 0) {
         releaseHomeBalance?.();
         return;
@@ -957,6 +968,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
             this.openCoinCapConfirmPopup(res.message || '', this.habit!.id, 'tasks');
             return;
           }
+          this.haptics?.play('success');
           this.trackCompletion('tasks', this.habit?.title || '');
           const updated = { ...this.habit!, status: 'completed' } as any;
           this.habit = updated;
@@ -998,6 +1010,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
         },
         error: (err: any) => {
           releaseHomeBalance?.();
+          this.haptics?.play('error');
           console.error('Failed to complete task', err);
         }
       });
@@ -1010,6 +1023,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
             this.openCoinCapConfirmPopup(res.message || '', this.habit!.id, 'habits');
             return;
           }
+          this.haptics?.play('success');
           this.trackCompletion('habits', this.habit?.title || '');
           const updated = { ...this.habit!, status: 'completed' } as Habit;
           this.habit = updated;
@@ -1050,6 +1064,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
         },
         error: (err: any) => {
           releaseHomeBalance?.();
+          this.haptics?.play('error');
           console.error('Failed to complete habit', err);
         }
       });
@@ -1717,12 +1732,18 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
   completionRateBump = false;
   completionRateTarget?: number;
   private completionRateFrame = 0;
+  private lastGlanceComplete?: boolean;
 
   ngDoCheck(): void {
     if (this.mode === 'single' || !this.glanceDataReady || typeof window === 'undefined') return;
 
     const target = this.overallCompletionRate;
     const previousTarget = this.completionRateTarget;
+    if (!this.isParent && this.mode === 'recent') {
+      const allComplete = target === 100 && this.isAllLoadedContentCompleted;
+      if (this.lastGlanceComplete === false && allComplete) this.haptics?.play('celebrate');
+      this.lastGlanceComplete = allComplete;
+    }
     if (target === previousTarget) return;
 
     this.completionRateTarget = target;

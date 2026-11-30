@@ -16,6 +16,7 @@
           </article>
         </div>
 
+        <p role="status" *ngIf="!isLoading && locationNotice">{{ locationNotice }}</p>
         <div class="events-state events-state--error" *ngIf="!isLoading && errorMessage">
           <img src="assets/figma/parent-eduhub-inner/refer-listing.webp" alt="" aria-hidden="true">
           <h3>Couldn’t load {{ title.toLowerCase() }}</h3>

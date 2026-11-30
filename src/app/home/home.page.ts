@@ -1,4 +1,5 @@
-import { Component, HostListener, OnDestroy, OnInit, Optional } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, Optional, ViewChild } from '@angular/core';
+import { SplashPage } from './mobile-splash/app/pages/splash/splash.page';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -21,6 +22,10 @@ export class HomePage implements OnInit, OnDestroy {
     'Three Ways to Join SuperMeApp',
     'Stay Consistent and Earn Rewards',
   ];
+
+  readonly isNative = Capacitor.isNativePlatform();
+  splashVisible = true;
+  @ViewChild(SplashPage) private nativeSplash?: SplashPage;
 
   currentSlide = 0;
   isAuthenticated = false;
@@ -51,6 +56,7 @@ export class HomePage implements OnInit, OnDestroy {
     document.body.classList.add('onboarding-active');
     if (Capacitor.getPlatform() === 'android') {
       this.reviewBackSubscription = this.platform?.backButton.subscribeWithPriority(20, processNextHandler => {
+        if (this.router.url.split('?')[0] === '/home' && this.nativeSplash?.goBack()) return;
         if (!/^\/home\?/.test(this.router.url) || !this.router.url.includes('reviewPrevious=true')) {
           processNextHandler();
           return;
@@ -81,7 +87,15 @@ export class HomePage implements OnInit, OnDestroy {
    * the global splash presentation before the next route is drawn so it can
    * never leave the signup page inside a transparent/blank router outlet.
    */
+  ionViewWillEnter(): void {
+    if (this.isAuthenticated) return;
+    this.splashVisible = true;
+    document.body.classList.add('onboarding-active');
+    void this.setOnboardingStatusBar();
+  }
+
   ionViewWillLeave(): void {
+    this.splashVisible = false;
     this.clearOnboardingPresentation();
   }
 

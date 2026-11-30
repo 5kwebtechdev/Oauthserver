@@ -57,6 +57,18 @@ export class EduHubCityService {
       : this.city ? { city: this.city } : {};
   }
 
+  get nearbyFilter(): { countryCode?: string; city?: string; state?: string } {
+    return {
+      ...this.filter,
+      ...(this.country === ALL_EDUHUB_LOCATIONS ? {} : { countryCode: this.country })
+    };
+  }
+
+  get tutorDirectoryFilter(): { country?: string; location?: string; state?: string } {
+    const { country, city, state } = this.academyFilter;
+    return { ...(country ? { country } : {}), ...(city ? { location: city } : {}), ...(state ? { state } : {}) };
+  }
+
   get academyFilter(): { country?: string; city?: string; state?: string } {
     const country = LOCATION_COUNTRIES.find(option => option.code === this.country)?.name;
     const { city, state } = this.filter;

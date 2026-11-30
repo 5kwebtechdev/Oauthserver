@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../services/interaction-haptics.service';
 import {
   Component,
   Input,
@@ -46,6 +47,7 @@ export class FooterComponent implements OnInit, OnDestroy {
     private renderer: Renderer2,
     private elRef: ElementRef,
     private ngZone: NgZone,
+    private readonly haptics?: InteractionHapticsService,
   ) {}
 
   ngOnInit() {
@@ -166,6 +168,7 @@ export class FooterComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.haptics?.play('tick');
     this.navController.navigateRoot(targetRoute, {
       animated: false,
       replaceUrl: true,
@@ -181,6 +184,7 @@ export class FooterComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.haptics?.play('tick');
     this.navController.navigateRoot(targetRoute, {
       animated: false,
       replaceUrl: true,

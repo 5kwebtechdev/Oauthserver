@@ -1,7 +1,9 @@
+import { InteractionHapticsService } from './interaction-haptics.service';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 
 export type ToastType = 'success' | 'error' | 'info' | 'default';
+const warningMessage = /insufficient\s+coins?|not enough coins|blocked|ask your parent to unlock/i;
 
 export interface Toast {
   message: string;
@@ -20,6 +22,8 @@ export class CustomToastService {
 
   private hideTimer: any = null;
 
+  constructor(private readonly haptics?: InteractionHapticsService) {}
+
   show(message: string, type: ToastType = 'default', duration = 3000): void {
     this.clearTimer();
     const variant = type === 'error' && /insufficient\s+coins?/i.test(message)
@@ -30,6 +34,9 @@ export class CustomToastService {
     const resolvedDuration = variant ? 0 : duration;
     const toast: Toast = { message, type, visible: true, duration: resolvedDuration, variant };
     this.subject.next(toast);
+    if (type === 'error') {
+      this.haptics?.play(warningMessage.test(message) ? 'warning' : 'error');
+    }
     if (resolvedDuration > 0) {
       this.hideTimer = setTimeout(() => this.hide(), resolvedDuration);
     }
@@ -39,6 +46,9 @@ export class CustomToastService {
     this.clearTimer();
     const toast: Toast = { message, type, visible: true, duration, iconPath, iconColor };
     this.subject.next(toast);
+    if (type === 'error') {
+      this.haptics?.play(warningMessage.test(message) ? 'warning' : 'error');
+    }
     if (duration > 0) {
       this.hideTimer = setTimeout(() => this.hide(), duration);
     }

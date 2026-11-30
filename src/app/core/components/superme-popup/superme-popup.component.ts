@@ -1,4 +1,5 @@
-import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
+import { InteractionHapticsService } from '../../services/interaction-haptics.service';
+import { Component, Input, Output, EventEmitter, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
@@ -45,7 +46,7 @@ export interface SupermePopupConfig {
   templateUrl: './superme-popup.component.html',
   styleUrls: ['./superme-popup.component.scss']
 })
-export class SupermePopupComponent implements OnInit {
+export class SupermePopupComponent implements OnInit, OnChanges {
   @Input() config: SupermePopupConfig = {};
   @Input() isVisible: boolean = false;
 
@@ -127,7 +128,16 @@ export class SupermePopupComponent implements OnInit {
     return this.hasImage || this.hasHeading || this.hasSubtitle;
   }
 
-  constructor(private sanitizer: DomSanitizer) { }
+  constructor(private sanitizer: DomSanitizer, private readonly haptics?: InteractionHapticsService) {}
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['isVisible']?.currentValue) return;
+    const { primaryCTA, secondaryCTA, heading } = this.finalConfig;
+    if ([primaryCTA, secondaryCTA].some(cta => /^(delete|remove|abort|unlink|discard changes)\b/i.test(cta?.text ?? ''))
+      || /insufficient coins|coin limit reached/i.test(heading ?? '')) {
+      this.haptics?.play('warning');
+    }
+  }
 
   /** Return heading HTML with newlines converted to <br/> and marked safe for innerHTML binding */
   get headingHtml(): SafeHtml {

@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from './interaction-haptics.service';
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
@@ -25,7 +26,7 @@ export class TutorLikeService {
   private locallySettled = new Set<string>();
   private bc: BroadcastChannel | null = null;
 
-  constructor(private http: HttpClient, private auth: AuthService) {
+  constructor(private http: HttpClient, private auth: AuthService, private readonly haptics?: InteractionHapticsService) {
     // cross-tab sync
     try {
       // Use BroadcastChannel when available
@@ -160,6 +161,7 @@ export class TutorLikeService {
             this.broadcast(id, settled);
             this.saveUserLike(id, settled.liked);
             this.savePending(id, false);
+            this.haptics?.play('tap');
             resolve(settled);
           },
           error: (err) => {

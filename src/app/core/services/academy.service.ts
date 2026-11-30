@@ -196,6 +196,7 @@ export interface LessonDetailResponse {
   timeSpentMinutes: number;
   lastAccessedAt: string | null;
   isLocked: boolean;
+  coins?: number;
   /** Optional assessment metadata returned for lessons that end with a quiz. */
   hasQuiz?: boolean;
   quizId?: number | string | null;
@@ -309,7 +310,7 @@ export class AcademyService {
     return this.http.post<LessonDetailResponse>(
       `${this.base}/courses/lessons/${lessonId}/complete`,
       {},
-      { headers: this.getHeaders() },
+      { headers: this.getHeaders().set('x-skip-loading', 'true') },
     );
   }
 

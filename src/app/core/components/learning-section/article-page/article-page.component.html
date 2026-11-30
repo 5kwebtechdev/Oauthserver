@@ -59,7 +59,8 @@
         *ngIf="secondaryArticleContent" [innerHTML]="secondaryArticleContent">
       </section>
 
-      <section #articleQuestionsSection class="article-questions" *ngIf="showArticleQuestions && articleQuestions.length" aria-labelledby="article-questions-title">
+      <app-android-test-ad format="native"></app-android-test-ad>
+  <section #articleQuestionsSection class="article-questions" *ngIf="showArticleQuestions && articleQuestions.length" aria-labelledby="article-questions-title">
         <h2 id="article-questions-title">Questions</h2>
         <article class="article-question" *ngFor="let question of articleQuestions; let index = index; trackBy: trackQuestion">
           <h3>{{ index + 1 }}. {{ question.questionText }}</h3>
@@ -103,7 +104,47 @@
         </button>
       </section>
 
-      <section class="learning-details-related" *ngIf="relatedChallenges.length">
+      <section class="learning-details-action" *ngIf="isAuthenticated && !isParentAssignment && !showArticleQuestions && (!isArticleRead || rewardMessage)">
+        <button *ngIf="!isArticleRead" type="button" class="learning-details-action__button" (click)="confirmMarkAsRead()"
+          [disabled]="isMarkAsReadDisabled"
+          [attr.aria-label]="!readTimerComplete ? 'Mark as Read, available in ' + readTimerDisplay : 'Mark as Read'">
+          <ion-spinner *ngIf="isMarking" name="crescent"></ion-spinner>
+          <ng-container *ngIf="!isMarking">
+            <img src="assets/figma/learning-details/thumb-up.svg" alt="" aria-hidden="true">
+            <span>Mark as Read</span>
+            <span class="learning-details-action__reward" *ngIf="articleCoins > 0">
+              {{ articleCoins }}
+              <img src="assets/icons/superme-coin.webp" alt="" aria-hidden="true">
+            </span>
+          </ng-container>
+        </button>
+        <p class="learning-details-action__timer" *ngIf="!isArticleRead && !readTimerComplete" aria-live="polite">
+          <span class="learning-details-action__timer-icon" aria-hidden="true">◷</span>
+          Read for {{ readTimerDisplay }} to unlock your coins
+        </p>
+        <p class="learning-details-action__ready" *ngIf="!isArticleRead && readTimerComplete && justUnlocked">
+          You’re ready to mark this as read!
+        </p>
+        <p class="learning-details-action__error" *ngIf="actionError" role="alert">{{ actionError }}</p>
+        <div class="learning-details-action__reward-confirmation" *ngIf="rewardMessage" role="status" aria-live="polite">
+          <span>{{ rewardMessage }}</span>
+        </div>
+      </section>
+      <section class="learning-details-action learning-details-action--parent" *ngIf="isAuthenticated && isParentAssignment">
+        <button type="button" class="learning-details-action__button" [class.learning-details-action__button--complete]="parentAssignmentComplete" (click)="assignToChild()"
+          [disabled]="isAssigningToChild || parentAssignmentComplete || !parentAssignmentChildId">
+          <ion-spinner *ngIf="isAssigningToChild" name="crescent"></ion-spinner>
+          <ng-container *ngIf="!isAssigningToChild">
+            <span>{{ parentAssignmentComplete ? 'Assigned' : 'Assign' }}</span>
+            <span class="learning-details-action__reward" *ngIf="!parentAssignmentComplete">
+              <img src="assets/icons/superme-coin.webp" alt="" aria-hidden="true"> +{{ assignmentCoins }}
+            </span>
+          </ng-container>
+        </button>
+        <p class="learning-details-action__error" *ngIf="actionError" role="alert">{{ actionError }}</p>
+      </section>
+
+      <section class="learning-details-related" *ngIf="isArticleRead && relatedChallenges.length">
         <h2>Since you read this, try these</h2>
         <button *ngFor="let relatedChallenge of relatedChallenges; trackBy: trackRelatedChallenge"
           type="button" class="learning-details-related__card" (click)="openRelatedChallenge(relatedChallenge)"
@@ -129,47 +170,6 @@
             </span>
           </span>
         </button>
-      </section>
-
-      <section class="learning-details-action" *ngIf="isAuthenticated && !isParentAssignment && !showArticleQuestions">
-        <button type="button" class="learning-details-action__button" (click)="confirmMarkAsRead()"
-          [disabled]="isMarkAsReadDisabled" [class.learning-details-action__button--complete]="isArticleRead"
-          [attr.aria-label]="isArticleRead ? 'Article already read' : (!readTimerComplete ? articleReadAction + ', available in ' + readTimerDisplay : articleReadAction)">
-          <ion-spinner *ngIf="isMarking" name="crescent"></ion-spinner>
-          <ng-container *ngIf="!isMarking">
-            <img src="assets/figma/learning-details/thumb-up.svg" alt="" aria-hidden="true">
-            <span>{{ isArticleRead ? 'Already Read' : (articleCoins > 0 ? 'Read & Earn' : 'Read This') }}</span>
-            <span class="learning-details-action__reward" *ngIf="!isArticleRead && articleCoins > 0">
-              {{ articleCoins }}
-              <img src="assets/icons/superme-coin.webp" alt="" aria-hidden="true">
-            </span>
-          </ng-container>
-        </button>
-        <p class="learning-details-action__timer" *ngIf="!isArticleRead && !readTimerComplete" aria-live="polite">
-          <span class="learning-details-action__timer-icon" aria-hidden="true">◷</span>
-          Read for {{ readTimerDisplay }} to unlock your coins
-        </p>
-        <p class="learning-details-action__ready" *ngIf="!isArticleRead && readTimerComplete && justUnlocked">
-          You’re ready to mark this as read!
-        </p>
-        <p class="learning-details-action__error" *ngIf="actionError" role="alert">{{ actionError }}</p>
-        <div class="learning-details-action__reward-confirmation" *ngIf="rewardMessage" role="status" aria-live="polite">
-          <img *ngIf="showRewardAnimation" src="assets/icons/superme-coin.webp" alt="" aria-hidden="true">
-          <span>{{ rewardMessage }}</span>
-        </div>
-      </section>
-      <section class="learning-details-action learning-details-action--parent" *ngIf="isAuthenticated && isParentAssignment">
-        <button type="button" class="learning-details-action__button" [class.learning-details-action__button--complete]="parentAssignmentComplete" (click)="assignToChild()"
-          [disabled]="isAssigningToChild || parentAssignmentComplete || !parentAssignmentChildId">
-          <ion-spinner *ngIf="isAssigningToChild" name="crescent"></ion-spinner>
-          <ng-container *ngIf="!isAssigningToChild">
-            <span>{{ parentAssignmentComplete ? 'Assigned' : 'Assign' }}</span>
-            <span class="learning-details-action__reward" *ngIf="!parentAssignmentComplete">
-              <img src="assets/icons/superme-coin.webp" alt="" aria-hidden="true"> +{{ assignmentCoins }}
-            </span>
-          </ng-container>
-        </button>
-        <p class="learning-details-action__error" *ngIf="actionError" role="alert">{{ actionError }}</p>
       </section>
 
       <section *ngIf="showFeedbackPrompt && !feedbackSubmitted" class="learning-details-feedback"

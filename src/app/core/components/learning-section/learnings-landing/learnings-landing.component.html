@@ -26,7 +26,8 @@
     <app-topic-banner *ngSwitchCase="'masterclass'" topic="masterclass" [pet]="pet"></app-topic-banner>
   </ng-container>
 </header>
-<div class="lp-filters">
+<app-android-test-ad format="banner"></app-android-test-ad>
+  <div class="lp-filters">
   <div class="lp-filter"><span>Progress</span><button type="button" class="lp-pill" aria-label="Filter by progress" aria-haspopup="dialog" [attr.aria-expanded]="filterSheet === 'progress'" (click)="openFilter('progress')"><span>{{ progressLabel }}</span><img src="assets/learnings/caret.svg" alt="" /></button></div>
   <div class="lp-filter lp-filter--category"><span>Category</span><button type="button" class="lp-pill" aria-label="Filter by category" aria-haspopup="dialog" [attr.aria-expanded]="filterSheet === 'category'" (click)="openFilter('category')"><span>{{ category || 'All' }}</span><img src="assets/learnings/caret.svg" alt="" /></button></div>
 </div>

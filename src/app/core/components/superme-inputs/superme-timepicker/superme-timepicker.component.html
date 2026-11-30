@@ -21,9 +21,9 @@
               (pointercancel)="onWheelPointerEnd('hour', $event, hourWheel)"
               (lostpointercapture)="onWheelPointerEnd('hour', $event, hourWheel)">
               <div class="wheel-spacer" aria-hidden="true"></div>
-              <div class="wheel-item" *ngFor="let h of hoursList; let i = index" role="option"
+              <div class="wheel-item" *ngFor="let h of hourRows; let i = index" role="option"
                 [attr.data-wheel-index]="i"
-                [attr.aria-selected]="h === selectedHour" [class.selected]="h === selectedHour"
+                [attr.aria-selected]="i === wheelIndex.hour" [class.selected]="i === wheelIndex.hour"
                 (click)="selectWheelValue('hour', i, hourWheel, $event)">{{ h }}</div>
               <div class="wheel-spacer" aria-hidden="true"></div>
             </div>
@@ -45,9 +45,9 @@
               (pointercancel)="onWheelPointerEnd('minute', $event, minuteWheel)"
               (lostpointercapture)="onWheelPointerEnd('minute', $event, minuteWheel)">
               <div class="wheel-spacer" aria-hidden="true"></div>
-              <div class="wheel-item" *ngFor="let m of minutesList; let i = index" role="option"
+              <div class="wheel-item" *ngFor="let m of minuteRows; let i = index" role="option"
                 [attr.data-wheel-index]="i"
-                [attr.aria-selected]="m === selectedMinute" [class.selected]="m === selectedMinute"
+                [attr.aria-selected]="i === wheelIndex.minute" [class.selected]="i === wheelIndex.minute"
                 (click)="selectWheelValue('minute', i, minuteWheel, $event)">{{
                 m.toString().padStart(2, '0') }}</div>
               <div class="wheel-spacer" aria-hidden="true"></div>

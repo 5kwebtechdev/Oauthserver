@@ -78,6 +78,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
   notice = '';
   readonly referralTestUiEnabled = ENABLE_REFERRAL_TEST_POPUP;
   referralEvent: PetMessageApiResponse | null = null;
+  private referralBalance: Promise<number | null> | null = null;
   private rewardEventId: string | number | null = null;
   private destroyed = false;
   private entryKey = '';
@@ -182,7 +183,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
   async check(): Promise<void> {
     if (this.blocked) return;
     const key = this.context();
-    if (key !== this.entryKey) { this.active = null; this.referralEvent = null; this.rewardEventId = null; this.entryKey = key; this.finishedKey = ''; this.lastAttempt = 0; }
+    if (key !== this.entryKey) { this.active = null; this.referralEvent = null; this.referralBalance = null; this.rewardEventId = null; this.entryKey = key; this.finishedKey = ''; this.lastAttempt = 0; }
     // New referrals can arrive after today's normal entry queue has finished.
     const retryInterval = key === this.finishedKey ? 30_000 : 10_000;
     if (!key || this.destinationOpening || this.busy || this.active || Date.now() - this.lastAttempt < retryInterval) return;
@@ -224,10 +225,17 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
           this.referralEvent = response;
           this.notice = '';
           this.active = type;
-          // Reward credit already happened on the server; refresh, never add amount locally.
-          if (isParent && this.coins) {
-            this.subscriptions.add(this.coins.loadAccountCoinHistory().subscribe({ error: () => {} }));
-          } else {
+          // The credit is already in the wallet. The session and streak balances
+          // can be stale, so use the authenticated account's wallet for the animation.
+          this.referralBalance = this.coins
+            ? firstValueFrom(this.coins.loadAccountCoinHistory().pipe(timeout(5_000))).then(result => {
+                const total = result?.totalCoins;
+                if (typeof total !== 'number' && (typeof total !== 'string' || !total.trim())) return null;
+                const balance = Number(total);
+                return Number.isFinite(balance) && balance >= 0 ? balance : null;
+              }).catch(() => null)
+            : null;
+          if (!isParent || !this.coins) {
             this.subscriptions.add(this.userService.refreshStats().subscribe({ error: () => {} }));
           }
           return;
@@ -303,16 +311,15 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
     if (type === 'MOOD_PROMPT' && !moodSaved) return;
     const key = this.entryKey;
     const user = this.auth.getUserData();
-    const role = String(user?.relationship).toUpperCase();
     const referral = isReferralOverlay(type);
-    const coins = referral && (role === 'CHILD' || role === 'PARENT') ? Number(this.referralEvent?.amount)
-      : this.isReward && role === 'CHILD' ? Number(this.rewardDailyCoins) + Number(this.rewardMilestoneCoins ?? 0) : 0;
+    const coins = referral ? Number(this.referralEvent?.amount)
+      : this.isReward ? Number(this.rewardDailyCoins) + Number(this.rewardMilestoneCoins ?? 0) : 0;
     if (coins > 0) this.rewards?.unlockSound();
-    const playReward = async () => {
+    const playReward = async (referralTotal?: number) => {
       if (!(coins > 0) || !this.rewards || this.destroyed || this.context() !== key) return;
       const origin = new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
       await this.rewards.celebrate({
-        from: origin, coins, balance: Math.max(0, (Number(this.availableCoins ?? user?.coins) || 0) - coins),
+        from: origin, coins, balance: Math.max(0, (referralTotal ?? (Number(this.availableCoins ?? user?.coins) || 0)) - coins),
         screenCoin: document.querySelector<HTMLElement>('.coin-pill-icon, .parent-coin-pill img'),
         pill: referral ? 'auto' : 'screen', confetti: false,
       }).catch(() => undefined);
@@ -324,10 +331,14 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
       try {
         await firstValueFrom(this.api.dismissHomeOverlay(type, eventId).pipe(timeout(15_000)));
         if (this.destroyed || this.context() !== key) return;
+        const balance = coins > 0 && this.rewards ? await this.referralBalance : null;
+        if (this.destroyed || this.context() !== key) return;
         this.markSeen(type, eventId);
         this.active = null;
         this.referralEvent = null;
-        await playReward();
+        this.referralBalance = null;
+        // If the wallet total is unavailable, close the popup without a misleading count-up.
+        if (balance != null && balance >= coins) await playReward(balance);
       } catch {
         if (this.context() === key) this.notice = 'Couldn’t close this celebration. Please try again.';
       } finally {

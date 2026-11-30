@@ -75,7 +75,7 @@
           [attr.aria-pressed]="current.saved"
           aria-label="Save reel"
           (click)="toggleSave()">
-          <img src="assets/figma/reels/bookmark-full.svg" alt="">
+          <img [src]="current.saved ? 'assets/figma/reels/bookmark-filled.svg' : 'assets/figma/reels/bookmark-full.svg'" alt="">
         </button>
         <span>Save</span>
       </div>

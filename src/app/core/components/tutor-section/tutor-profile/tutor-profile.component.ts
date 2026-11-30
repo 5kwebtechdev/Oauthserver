@@ -1,5 +1,6 @@
 import { CommonModule, Location } from '@angular/common';
-import { Component, HostListener, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, Input, OnDestroy, OnInit, Optional } from '@angular/core';
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor } from '@capacitor/core';
@@ -84,7 +85,8 @@ export class TutorProfileComponent implements OnInit, OnDestroy {
     private router: Router,
     private shareLinks: ShareLinkService,
     private tutorService: TutorService,
-    private userService: UserService
+    private userService: UserService,
+    @Optional() private haptics?: InteractionHapticsService
   ) {}
 
   ngOnInit(): void {
@@ -481,6 +483,9 @@ export class TutorProfileComponent implements OnInit, OnDestroy {
         this.isContactUnlocked = true;
         this.updateCoinBalance(response);
         this.isUnlockingContact = false;
+        if (Number(response?.coinsSpent ?? response?.data?.coinsSpent ?? this.contactUnlockCost) > 0) {
+          this.haptics?.play('tap');
+        }
         this.toastService.success('Contact details unlocked successfully.');
         this.openContactSheet();
       },

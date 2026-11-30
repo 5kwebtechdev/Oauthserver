@@ -55,6 +55,9 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
     { label: 'Productivity', icon: 'assets/figma/reels/categories/productivity.webp' }
   ];
 
+  readonly quickCategories = ['All', 'Education', 'How-to'];
+  categoriesOpen = false;
+
   slides: ReelItem[] = [];
 
   selectedCategory = 'All';
@@ -86,11 +89,11 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
   }
 
   get filteredSlides(): ReelItem[] {
-    const query = this.searchTerm.trim().toLowerCase();
+    const query = this.normalizeSearch(this.searchTerm).split(/\s+/).filter(Boolean);
     return this.slides.filter(reel => {
-      const matchesCategory = this.selectedCategory === 'All' || reel.category === this.selectedCategory;
-      const matchesSearch = !query || [reel.title, reel.author, reel.category, reel.tags]
-        .some(value => value.toLowerCase().includes(query));
+      const matchesCategory = this.selectedCategory === 'All' || this.normalizeSearch(reel.category) === this.normalizeSearch(this.selectedCategory);
+      const searchableText = this.normalizeSearch([reel.title, reel.author, reel.category, reel.tags].join(' '));
+      const matchesSearch = query.every(term => searchableText.includes(term));
       return matchesCategory && matchesSearch;
     });
   }
@@ -113,10 +116,17 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
 
   selectCategory(category: string): void {
     this.selectedCategory = category;
+    this.categoriesOpen = false;
   }
 
   onSearch(event: Event): void {
     this.searchTerm = (event.target as HTMLInputElement).value;
+  }
+
+  submitSearch(event: Event, input: HTMLInputElement): void {
+    event.preventDefault();
+    this.searchTerm = input.value;
+    input.blur();
   }
 
   openReel(reel: ReelItem, event?: Event): void {
@@ -137,7 +147,7 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
   }
 
   onCardKeydown(event: KeyboardEvent, reel: ReelItem): void {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       this.openReel(reel, event);
     }
@@ -178,9 +188,9 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
   private toReelItem(reel: YoutubeReel): ReelItem {
     const source = reel as Record<string, unknown>;
     const videoId = String(reel.videoId || '').trim();
-    const category = this.firstText(source['categoryName'], source['category']) || '';
-    const author = this.firstText(source['author'], source['creatorName']) || 'SuperMe Creator';
-    const title = this.firstText(source['title'], source['caption'], source['description']) || 'YouTube Reel';
+    const category = this.firstText(source['categoryName'], this.nestedName(source['category']), source['category']) || '';
+    const author = this.firstText(source['author'], source['authorName'], source['creatorName'], this.nestedName(source['author']), this.nestedName(source['creator']), this.nestedName(source['user'])) || 'SuperMe Creator';
+    const title = this.firstText(source['title'], source['reelTitle'], source['caption'], source['description']) || 'YouTube Reel';
     const duration = this.firstText(source['duration'], source['timeDuration']) || '';
     const image = this.firstText(source['thumbnailUrl'], source['thumbnail'])
       || (videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : 'assets/figma/reels/reel-volcano.webp');
@@ -205,6 +215,14 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
       commentCount: Number(reel.commentCount) || 0,
       link: videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}` : undefined
     };
+  }
+
+  private normalizeSearch(value: string): string {
+    return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  private nestedName(value: unknown): unknown {
+    return value && typeof value === 'object' && 'name' in value ? value.name : undefined;
   }
 
   private firstText(...values: unknown[]): string | undefined {

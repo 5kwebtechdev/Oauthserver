@@ -22,8 +22,9 @@ export class FocusTimerService {
     if (this.opening || !activity?.id || String(activity.status).trim().toLowerCase() !== 'ongoing') return false;
     this.opening = true;
     const user = this.auth?.getUserData();
-    const child = String(user?.relationship).toUpperCase() === 'CHILD';
-    if (child) this.rewards?.unlockSound();
+    const relationship = String(user?.relationship).trim().toUpperCase();
+    const animateReward = relationship === 'SELF' || relationship === 'CHILD' || relationship === 'PARENT';
+    if (animateReward) this.rewards?.unlockSound();
     try {
       const { SupermeTimerComponent } = await import('./superme-timer.component');
       const schedule = focusSchedule(activity);
@@ -39,7 +40,7 @@ export class FocusTimerService {
       await modal.present();
       const { data } = await modal.onDidDismiss();
       const view = this.document?.defaultView;
-      if (data?.completed && child && view && this.document) {
+      if (data?.completed && animateReward && view && this.document) {
         const home = this.router?.url.split(/[?#]/)[0].endsWith('/home');
         void this.rewards?.celebrate({
           from: new DOMRect(view.innerWidth / 2, view.innerHeight / 2, 0, 0),

@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../interaction-haptics.service';
 import { DOCUMENT } from '@angular/common';
 import {
   ApplicationRef,
@@ -50,10 +51,6 @@ interface FloatingPill {
   ref: ComponentRef<CoinPillComponent>;
   box: HTMLElement;
   coin: Point;
-  ready: Promise<void>;
-  dropDuration: number;
-  closeTimer: number;
-  users: number;
 }
 
 /** Confetti colours: design tokens, read at run time so theme changes are followed. */
@@ -85,6 +82,7 @@ export class MicroRewardService {
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(EnvironmentInjector);
   private readonly sound = inject(RewardSoundService);
+  private readonly haptics = inject(InteractionHapticsService);
   private readonly config = inject(MICRO_REWARD_CONFIG);
 
   /** True while coins are flying. */
@@ -107,7 +105,6 @@ export class MicroRewardService {
   private host: HTMLElement | null = null;
   private layer: HTMLElement | null = null;
   private confetti: Confetti | null = null;
-  private floating: FloatingPill | null = null;
 
   // ---- Trigger --------------------------------------------------------------------------------------
 
@@ -128,8 +125,6 @@ export class MicroRewardService {
     const { timing, physics } = this.config;
     this.sound.unlock();
     this.sound.playDone();
-    this.vibrate(14);
-    this.playing.set(true);
 
     const amounts = splitReward(options.coins, this.config.visibleCoins);
     const layer = this.ensureLayer();
@@ -156,16 +151,18 @@ export class MicroRewardService {
       }
       return target;
     };
-    screenPill?.begin();
+    let openTimer: ReturnType<typeof setTimeout> | undefined;
 
     const land = (i: number) => {
       this.sound.playCoin(i, i === amounts.length - 1);
-      if (i % 3 === 0) this.vibrate(5);
       ensureTarget().receive(amounts[i], i === amounts.length - 1);
+      if (this.config.haptics) this.haptics.play('tap');
       options.onCoinLanded?.(i, amounts[i]);
     };
 
+    this.playing.set(true);
     try {
+      screenPill?.begin();
       if (reduced) {
         // Still version: no confetti, nothing flies; the total counts up with the coin sounds.
         ensureTarget();
@@ -200,7 +197,15 @@ export class MicroRewardService {
         const { pillGravity } = this.config.physics;
         const dropTime = Math.sqrt((2 * 90) / pillGravity) * 1000; // ≈ the pill's fall from above the top
         const openAt = timing.coinsDelay + collectStartTime(coins) - dropTime - 120;
-        void wait(Math.max(0, openAt)).then(ensureTarget);
+        openTimer = setTimeout(() => {
+          if (!target) {
+            try {
+              ensureTarget();
+            } catch {
+              // The coin flight will retry and report a failure through celebrate().
+            }
+          }
+        }, Math.max(0, openAt));
       }
 
       const from = this.centre(options.from);
@@ -221,9 +226,13 @@ export class MicroRewardService {
       });
     } finally {
       const open = floating as FloatingPill | null;
-      if (open) await new Promise<void>(resolve => this.closeFloatingPill(open, resolve));
-      this.playing.set(false);
-      options.onFinished?.();
+      clearTimeout(openTimer);
+      try {
+        if (open) await this.closeFloatingPill(open, layer);
+      } finally {
+        this.playing.set(false);
+        options.onFinished?.();
+      }
     }
   }
 
@@ -266,12 +275,6 @@ export class MicroRewardService {
   // ---- Floating pill ----------------------------------------------------------------------------------
 
   private openFloatingPill(balance: number): FloatingPill {
-    if (this.floating) {
-      // Another reward is still showing it: keep it and cancel its exit.
-      clearTimeout(this.floating.closeTimer);
-      this.floating.users++;
-      return this.floating;
-    }
     const { top, right } = this.config.floatingPill;
     const box = this.document.createElement('div');
     Object.assign(box.style, {
@@ -294,26 +297,25 @@ export class MicroRewardService {
     const coin = { x: coinRect.left + coinRect.width / 2 - layerRect.left, y: coinRect.top + coinRect.height / 2 - layerRect.top };
     const distance = box.getBoundingClientRect().bottom - layerRect.top + 8;
     const { pillGravity, pillRestitution } = this.config.physics;
-    const fallTime = Math.sqrt((2 * distance) / pillGravity) * 1000;
-    const ready = this.reducedMotion() ? Promise.resolve() : dropIn(box, distance, pillGravity, pillRestitution);
+    if (!this.reducedMotion()) {
+      void dropIn(box, distance, pillGravity, pillRestitution).catch(() => undefined);
+    }
 
-    this.floating = { ref, box, coin, ready, dropDuration: fallTime, closeTimer: 0, users: 1 };
-    return this.floating;
+    return { ref, box, coin };
   }
 
-  private closeFloatingPill(floating: FloatingPill, onFinished?: () => void): void {
-    floating.closeTimer = window.setTimeout(async () => {
-      if (--floating.users > 0) return onFinished?.();
-      if (!this.reducedMotion()) {
-        const distance = floating.box.getBoundingClientRect().bottom - this.layer!.getBoundingClientRect().top + 8;
+  private async closeFloatingPill(floating: FloatingPill, layer: HTMLElement): Promise<void> {
+    try {
+      await wait(this.config.timing.pillHold);
+      if (!this.reducedMotion() && layer.isConnected) {
+        const distance = floating.box.getBoundingClientRect().bottom - layer.getBoundingClientRect().top + 8;
         await riseOut(floating.box, distance, this.config.physics.pillLift);
       }
-      if (this.floating === floating) this.floating = null;
+    } finally {
+      floating.box.remove();
       this.appRef.detachView(floating.ref.hostView);
       floating.ref.destroy();
-      floating.box.remove();
-      onFinished?.();
-    }, this.config.timing.pillHold);
+    }
   }
 
   // ---- Helpers ----------------------------------------------------------------------------------------
@@ -357,15 +359,6 @@ export class MicroRewardService {
     return colors.length ? colors : ['#7341A7', '#AF97D8', '#F0AD4E', '#E3CBAA', '#81C784', '#4CAF50', '#CD3578', '#1472C8', '#B2CAF2'];
   }
 
-  /** Android browsers. In the native app, swap for @capacitor/haptics (works on iOS too). */
-  private vibrate(ms: number): void {
-    if (!this.config.haptics) return;
-    try {
-      this.document.defaultView?.navigator.vibrate?.(ms);
-    } catch {
-      /* not supported */
-    }
-  }
 }
 
 /** Splits a reward over at most `max` drawn coins, e.g. (3, 5) → [1,1,1], (25, 5) → [5,5,5,5,5], (12, 5) → [3,3,2,2,2]. */

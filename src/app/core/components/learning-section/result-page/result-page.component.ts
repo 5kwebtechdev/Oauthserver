@@ -1,3 +1,4 @@
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, OnInit, OnDestroy, Optional, ElementRef, AfterViewInit } from '@angular/core';
@@ -5,7 +6,7 @@ import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { Platform } from '@ionic/angular';
-import { Subscription } from 'rxjs';
+import { firstValueFrom, Subscription, timeout } from 'rxjs';
 import { LoadingService } from 'src/app/core/services/loading.service';
 import { SupermeNavigatorComponent } from '../../superme-navigator/superme-navigator.component';
 import { SupermeInputsModule } from '../../superme-inputs/superme-inputs.module';
@@ -14,6 +15,7 @@ import { ChallengeSubmissionResponse, Challenge } from 'src/app/core/models/lear
 import { BadgePopupService } from 'src/app/core/services/badge-popup.service';
 import { ScoreStatusComponent } from './score-status.component';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { UserService } from 'src/app/core/services/user.service';
 import { BadgeApi } from 'src/app/core/api/badge.api';
 import { BadgeCard, mapBadgeResponse } from '../../badge-section/badge-view-model';
 import { BadgeArtComponent } from '../../badge-section/badge-art.component';
@@ -53,6 +55,11 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
   submissionResult: ChallengeSubmissionResponse | null = null;
   badges: any[] = [];
   badgeCards: BadgeCard[] = [];
+
+  get showBadgeProgress(): boolean {
+    return !this.isQuizReattempt && this.badgeCards.length > 0;
+  }
+
   challenge: Challenge | null = null;
   timeTaken = 0;
 
@@ -66,7 +73,7 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
   totalTrophies = 0;
   celebrationText = '';
   overallFeedback = '';
-  firstCompletion = false;
+  isQuizReattempt = false;
   earnedNewBadge = false;
   newlyEarnedBadges: any[] = [];
   badgeCelebrationMessage = '';
@@ -87,7 +94,9 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     private badgeApi: BadgeApi,
     @Optional() private authService?: AuthService,
     private readonly microReward?: MicroRewardService,
-    private readonly element?: ElementRef<HTMLElement>
+    private readonly element?: ElementRef<HTMLElement>,
+    private readonly userService?: UserService,
+    private readonly haptics?: InteractionHapticsService
   ) {
     // Get data from router state
     const navigation = this.router.getCurrentNavigation();
@@ -115,18 +124,21 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     try { this.loadingService.reset(); } catch (e) { }
     if (this.submissionResult) {
       this.applySubmissionResult(this.submissionResult);
-      this.badgeCards = this.selectResultBadges(mapBadgeResponse({
-        badges: this.badges.map(badge => ({ ...badge, title: badge.title || badge.name }))
-      }).progress);
-      // The submission only includes challenge-related badges. The existing
-      // badge-progress endpoint supplies the second card and current totals.
-      this.badgeProgressSub = this.badgeApi.getBadgeProgress().subscribe({
-        next: response => {
-          const cards = mapBadgeResponse(response).progress;
-          if (cards.length) this.badgeCards = this.selectResultBadges(cards);
-        },
-        error: () => { /* Keep submission badge progress when this request fails. */ }
-      });
+      this.haptics?.play('success');
+      if (!this.isQuizReattempt) {
+        this.badgeCards = this.selectResultBadges(mapBadgeResponse({
+          badges: this.badges.map(badge => ({ ...badge, title: badge.title || badge.name }))
+        }).progress);
+        // The submission only includes challenge-related badges. The existing
+        // badge-progress endpoint supplies the second card and current totals.
+        this.badgeProgressSub = this.badgeApi.getBadgeProgress().subscribe({
+          next: response => {
+            const cards = mapBadgeResponse(response).progress;
+            if (cards.length) this.badgeCards = this.selectResultBadges(cards);
+          },
+          error: () => { /* Keep submission badge progress when this request fails. */ }
+        });
+      }
     } else {
       console.warn('No submission result found in router state');
     }
@@ -162,10 +174,16 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     this.playResultReward = false;
     const from = this.element?.nativeElement.querySelector<HTMLElement>('.reward-icon');
     if (!from) return;
-    this.rewardTimer = setTimeout(() => {
+    this.rewardTimer = setTimeout(async () => {
       if (!from.isConnected) return;
+      const stats = this.userService
+        ? await firstValueFrom(this.userService.refreshStats().pipe(timeout(3000))).catch(() => null)
+        : null;
+      if (!from.isConnected) return;
+      const total = stats?.coins ?? this.totalCoins;
+      if (!Number.isFinite(total) || total < this.coinsEarned) return;
       void this.microReward?.celebrate({
-        from, coins: this.coinsEarned, balance: Math.max(0, this.totalCoins - this.coinsEarned),
+        from, coins: this.coinsEarned, balance: total - this.coinsEarned,
         pill: 'floating', confetti: false,
       }).catch(() => undefined);
     }, 700);
@@ -259,7 +277,8 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     this.totalTrophies = numberValue('totalTrophies', 'total_trophies');
     this.celebrationText = String(raw['celebrationText'] ?? raw['celebration_text'] ?? '');
     this.overallFeedback = String(raw['overallFeedback'] ?? raw['overall_feedback'] ?? '');
-    this.firstCompletion = Boolean(raw['firstCompletion'] ?? raw['first_completion']);
+    const firstCompletion = raw['firstCompletion'] ?? raw['first_completion'];
+    this.isQuizReattempt = this.challenge?.category !== 'PUZZLE' && firstCompletion === false;
     this.challengeCompleted = Boolean(raw['challengeCompleted'] ?? raw['challenge_completed']);
     this.earnedNewBadge = Boolean(raw['earnedNewBadge'] ?? raw['earned_new_badge']);
     this.newlyEarnedBadges = Array.isArray(raw['newlyEarnedBadges'])

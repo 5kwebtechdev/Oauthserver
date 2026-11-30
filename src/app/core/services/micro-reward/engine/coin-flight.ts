@@ -1,3 +1,4 @@
+import { playRewardMotion } from './motion';
 import { Point, dampedSpring, dampedSpringSettle, GOLDEN_ANGLE, phyllotaxis, sample } from './physics';
 
 /**
@@ -64,16 +65,18 @@ export function collectStartTime(
 }
 
 /** Resolves when the last coin has merged into the pill. */
-export function eruptAndCollect(o: CoinCollectOptions): Promise<void> {
+export async function eruptAndCollect(o: CoinCollectOptions): Promise<void> {
   const start = collectStartTime(o);
-  return Promise.all(
+  const results = await Promise.all(
     swarm(o).map((place, i) =>
       wait(i * o.eruptInterval).then(() => {
         o.onErupt?.(i);
         return flyOne(o, i, place, (start + i * o.collectStagger - i * o.eruptInterval) / 1000);
-      }),
+      }).then(() => null, (reason: unknown) => ({ reason })),
     ),
-  ).then(() => undefined);
+  );
+  const failure = results.find(result => result !== null);
+  if (failure) throw failure.reason;
 }
 
 /** A loose swarm above the icon: Vogel's spiral, stretched sideways, kept on screen. */
@@ -109,57 +112,60 @@ async function flyOne(o: CoinCollectOptions, index: number, place: Swarm, hoverF
   });
   o.layer.appendChild(coin);
 
-  // 1–2. Erupt into its place on a damped spring, then drift until it is this coin's turn to go.
-  const { springOmega: w, springDamping: z } = o;
-  const { slot } = place;
-  const x0 = o.from.x - slot.x;
-  const y0 = o.from.y - slot.y;
-  const phase = index * GOLDEN_ANGLE;
-  const position = (t: number): Point => {
-    const driftIn = 1 - Math.exp(-t / 0.3);
-    return {
-      x: slot.x + dampedSpring(x0, 0, w, z, t) + DRIFT.x * driftIn * Math.sin(2 * Math.PI * DRIFT.fx * t + phase),
-      y:
-        slot.y +
-        dampedSpring(y0, -o.eruptSpeed, w, z, t) +
-        DRIFT.y * driftIn * Math.sin(2 * Math.PI * DRIFT.fy * t + 2 * phase),
+  try {
+    // 1–2. Erupt into its place on a damped spring, then drift until it is this coin's turn to go.
+    const { springOmega: w, springDamping: z } = o;
+    const { slot } = place;
+    const x0 = o.from.x - slot.x;
+    const y0 = o.from.y - slot.y;
+    const phase = index * GOLDEN_ANGLE;
+    const position = (t: number): Point => {
+      const driftIn = 1 - Math.exp(-t / 0.3);
+      return {
+        x: slot.x + dampedSpring(x0, 0, w, z, t) + DRIFT.x * driftIn * Math.sin(2 * Math.PI * DRIFT.fx * t + phase),
+        y:
+          slot.y +
+          dampedSpring(y0, -o.eruptSpeed, w, z, t) +
+          DRIFT.y * driftIn * Math.sin(2 * Math.PI * DRIFT.fy * t + 2 * phase),
+      };
     };
-  };
-  const motionBlur = (speed: number) => Math.min(MAX_MOTION_BLUR, speed * EXPOSURE);
+    const motionBlur = (speed: number) => Math.min(MAX_MOTION_BLUR, speed * EXPOSURE);
 
-  const hover = sample(hoverFor, (t) => {
-    const p = position(t);
-    const flip = 720 * (1 - Math.exp(-z * w * t)); // two turns, slowing to rest face up
-    const grow = Math.min(1, t / 0.08);
-    return {
-      transform: `translate(${p.x}px, ${p.y}px) scale(${0.5 + 0.5 * grow}) rotateY(${flip}deg)`,
-      filter: filter(0),
-    };
-  });
-  await coin.animate(hover, { duration: hoverFor * 1000, easing: 'linear', fill: 'forwards' }).finished;
+    const hover = sample(hoverFor, (t) => {
+      const p = position(t);
+      const flip = 720 * (1 - Math.exp(-z * w * t)); // two turns, slowing to rest face up
+      const grow = Math.min(1, t / 0.08);
+      return {
+        transform: `translate(${p.x}px, ${p.y}px) scale(${0.5 + 0.5 * grow}) rotateY(${flip}deg)`,
+        filter: filter(0),
+      };
+    });
+    await playRewardMotion(coin, hover, { duration: hoverFor * 1000, easing: 'linear', fill: 'forwards' });
 
-  // 3. Pulled to the pill: constant acceleration from rest, straight line. It grows to the pill coin's
-  // size and, only while fast, streaks lightly with its speed.
-  const from = position(hoverFor);
-  const to = o.to();
-  const distance = Math.hypot(to.x - from.x, to.y - from.y);
-  const travel = Math.sqrt((2 * distance) / o.pull);
-  const endScale = o.targetSize / COIN;
-  const pull = sample(travel, (t) => {
-    const s = (t / travel) ** 2; // d = ½·a·t², as a fraction of the way
-    const speed = o.pull * t; // v = a·t
-    const arriving = Math.max(0, (t - travel * 0.85) / (travel * 0.15)); // sharp again on impact
-    return {
-      transform: `translate(${from.x + (to.x - from.x) * s}px, ${from.y + (to.y - from.y) * s}px) scale(${1 + (endScale - 1) * s})`,
-      filter: filter(motionBlur(speed) * (1 - arriving)),
-    };
-  });
-  await coin.animate(pull, { duration: travel * 1000, easing: 'linear', fill: 'forwards' }).finished;
+    // 3. Pulled to the pill: constant acceleration from rest, straight line. It grows to the pill coin's
+    // size and, only while fast, streaks lightly with its speed.
+    const from = position(hoverFor);
+    const to = o.to();
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const travel = Math.sqrt((2 * distance) / o.pull);
+    const endScale = o.targetSize / COIN;
+    const pull = sample(travel, (t) => {
+      const s = (t / travel) ** 2; // d = ½·a·t², as a fraction of the way
+      const speed = o.pull * t; // v = a·t
+      const arriving = Math.max(0, (t - travel * 0.85) / (travel * 0.15)); // sharp again on impact
+      return {
+        transform: `translate(${from.x + (to.x - from.x) * s}px, ${from.y + (to.y - from.y) * s}px) scale(${1 + (endScale - 1) * s})`,
+        filter: filter(motionBlur(speed) * (1 - arriving)),
+      };
+    });
+    await playRewardMotion(coin, pull, { duration: travel * 1000, easing: 'linear', fill: 'forwards' });
 
-  // Merge: it sits exactly on the pill's coin and dissolves into it.
-  o.onLand(index);
-  await coin.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished;
-  coin.remove();
+    // Merge: it sits exactly on the pill's coin and dissolves into it.
+    o.onLand(index);
+    await playRewardMotion(coin, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease-out', fill: 'forwards' });
+  } finally {
+    coin.remove();
+  }
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

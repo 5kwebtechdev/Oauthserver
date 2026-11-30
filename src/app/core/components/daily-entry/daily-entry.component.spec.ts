@@ -99,6 +99,34 @@ describe('Daily entry flow', () => {
     expect(userService.refreshStats.calls.count()).toBe(2);
   });
 
+  for (const totalCoins of [165, null]) {
+    it(`uses the verified referral wallet total (${totalCoins})`, async () => {
+      const wallet = new Subject<{ totalCoins: number | null }>();
+      const rewards = { unlockSound: jasmine.createSpy(), celebrate: jasmine.createSpy().and.resolveTo() };
+      const entry = new DailyEntryComponent(auth, api, status, { url: '/shop' } as any,
+        { run: () => {} } as any, userService, undefined, undefined,
+        { loadAccountCoinHistory: () => wallet } as any, rewards as any);
+      api.getHomeOverlay.and.returnValue(of({
+        hasOverlay: true, overlayType: 'REFERRAL_RECEIVED', eventId: 'wallet-test', amount: 100
+      }));
+
+      await entry.check();
+      api.getHomeOverlay.and.returnValue(of({ hasOverlay: false, overlayType: 'NONE' }));
+      const dismissal = entry.dismiss();
+      expect(rewards.celebrate).not.toHaveBeenCalled();
+      wallet.next({ totalCoins });
+      await dismissal;
+
+      if (totalCoins === null) {
+        expect(rewards.celebrate).not.toHaveBeenCalled();
+      } else {
+        expect(rewards.celebrate).toHaveBeenCalledOnceWith(jasmine.objectContaining({ balance: 65, coins: 100 }));
+      }
+      expect(entry.active).toBeNull();
+      entry.ngOnDestroy();
+    });
+  }
+
   it('shows a second referral on the same day and preserves the first receipt across days', async () => {
     api.getHomeOverlay.and.returnValue(of({ hasOverlay: true, overlayType: 'REFERRAL_JOINED', eventId: 'one' }));
     await component.check();

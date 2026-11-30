@@ -1,5 +1,6 @@
-import { Component, EventEmitter, HostBinding, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostBinding, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 
 
 @Component({
@@ -112,6 +113,7 @@ import { CommonModule } from '@angular/common';
   `]
 })
 export class SupermeToggleComponent {
+  private readonly haptics = inject(InteractionHapticsService);
   @Input() checked = false;
   @Input() disabled = false;
   @Output() checkedChange = new EventEmitter<boolean>();
@@ -126,5 +128,6 @@ export class SupermeToggleComponent {
     // Let the owning form update the input through checkedChange. Mutating an
     // @Input locally can temporarily disagree with one-way bindings.
     this.checkedChange.emit(!this.checked);
+    this.haptics.play('tap');
   }
 }

@@ -1,5 +1,9 @@
+<sm-splash-page
+  *ngIf="!isAuthenticated && isNative && splashVisible"
+  (completed)="startJourney()"
+></sm-splash-page>
 <main
-  *ngIf="!isAuthenticated"
+  *ngIf="!isAuthenticated && !isNative"
   class="onboarding"
   (touchstart)="onTouchStart($event)"
   (touchend)="onTouchEnd($event)"

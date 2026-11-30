@@ -28,35 +28,50 @@
       </div>
     </header>
 
-    <label class="reel-search" aria-label="Search reels and creators">
-      <img class="reel-search-icon" src="assets/figma/reels/search.svg" alt="">
-      <input
-        type="search"
-        [value]="searchTerm"
-        (input)="onSearch($event)"
-        placeholder="Search reels, creators..."
-        autocomplete="off">
-      <img class="reel-search-mic" src="assets/figma/reels/search-mic.svg" alt="">
-    </label>
-
-    <nav class="category-scroller" aria-label="Reel categories">
-      <button
-        type="button"
-        class="category-chip category-chip--all"
-        [class.category-chip--active]="selectedCategory === 'All'"
-        (click)="selectCategory('All')">
-        All
+    <form class="reel-search" role="search" (submit)="submitSearch($event, searchInput)">
+      <button type="submit" class="reel-search-submit" aria-label="Search reels">
+        <img class="reel-search-icon" src="assets/figma/reels/search.svg" alt="">
       </button>
-      <button
-        *ngFor="let category of categories; trackBy: trackCategory"
-        type="button"
-        class="category-chip"
-        [class.category-chip--active]="selectedCategory === category.label"
-        (click)="selectCategory(category.label)">
-        <img [src]="category.icon" alt="">
-        <span>{{ category.label }}</span>
+      <input #searchInput type="search" [value]="searchTerm" (input)="onSearch($event)"
+        aria-label="Search reels and creators" placeholder="Search reels, creators..."
+        enterkeyhint="search" autocomplete="off">
+    </form>
+
+    <nav class="category-pills" aria-label="Reel categories">
+      <button *ngFor="let category of quickCategories" type="button" class="category-chip"
+        [class.category-chip--active]="selectedCategory === category"
+        [attr.aria-pressed]="selectedCategory === category"
+        (click)="selectCategory(category)">
+        {{ category }}
+      </button>
+      <button type="button" class="category-chip"
+        [class.category-chip--active]="!quickCategories.includes(selectedCategory)"
+        [attr.aria-label]="quickCategories.includes(selectedCategory) ? 'Categories' : 'Categories, selected ' + selectedCategory"
+        aria-haspopup="dialog" [attr.aria-expanded]="categoriesOpen" (click)="categoriesOpen = true">
+        Categories <span class="category-caret" aria-hidden="true"></span>
       </button>
     </nav>
+
+    <ion-modal class="reel-category-modal" [isOpen]="categoriesOpen"
+      [initialBreakpoint]="1" [breakpoints]="[0, 1]" aria-labelledby="reel-category-title"
+      (didDismiss)="categoriesOpen = false">
+      <ng-template>
+        <section class="reel-category-sheet">
+          <header>
+            <h2 id="reel-category-title">Choose a category</h2>
+            <button type="button" aria-label="Close categories" (click)="categoriesOpen = false">×</button>
+          </header>
+          <div class="reel-category-options">
+            <button type="button" [attr.aria-pressed]="selectedCategory === 'All'" (click)="selectCategory('All')">All</button>
+            <button *ngFor="let category of categories; trackBy: trackCategory" type="button"
+              [attr.aria-pressed]="selectedCategory === category.label" (click)="selectCategory(category.label)">
+              <img [src]="category.icon" alt="">
+              <span>{{ category.label }}</span>
+            </button>
+          </div>
+        </section>
+      </ng-template>
+    </ion-modal>
 
     <main class="reels-grid" *ngIf="filteredSlides.length; else emptyReels">
       <article
@@ -83,7 +98,7 @@
           [attr.aria-label]="reel.saved ? 'Remove from saved reels' : 'Save reel'"
           [attr.aria-pressed]="reel.saved"
           (click)="toggleSave(reel, $event)">
-          <img src="assets/figma/reels/bookmark-card.svg" alt="">
+          <img [src]="reel.saved ? 'assets/figma/reels/bookmark-filled.svg' : 'assets/figma/reels/bookmark-card.svg'" alt="">
         </button>
 
         <span class="card-play" aria-hidden="true">

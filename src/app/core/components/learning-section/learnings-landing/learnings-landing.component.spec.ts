@@ -10,6 +10,7 @@ describe('Learning landing revamp', () => {
   });
   function setup() {
     const learning = {
+      hasLocallyCompletedArticle: jasmine.createSpy().and.returnValue(false),
       fetchLearningPage: jasmine.createSpy().and.callFake((type: string, page: number, progress: string, category: string) => {
         const records = type === 'QUIZ' ? [card(1, 'quiz'), card(2, 'quiz', true)] :
           type === 'ARTICLE' ? [card(3, 'article', true)] : [{
@@ -48,6 +49,17 @@ describe('Learning landing revamp', () => {
     component.ngOnDestroy();
   });
 
+  it('hides an article from Pending immediately after a successful read, even with a stale feed row', () => {
+    const { component, learning } = setup();
+    component.tab = 'articles';
+    component.progress = 'pending';
+    component.active.entries = [{ item: card(3, 'article'), category: 'Reading' }];
+    expect(component.items.map(item => item.id)).toEqual([3]);
+    learning.hasLocallyCompletedArticle.and.returnValue(true);
+    expect(component.items).toEqual([]);
+    expect(learning.hasLocallyCompletedArticle).toHaveBeenCalledWith(3, '9');
+  });
+
   it('uses matching original category icons and preserves other API artwork', () => {
     const { component } = setup();
     expect(component.categoryImage({id:1, categoryName:'Education'})).toBe('assets/figma/reels/categories/education.webp');
@@ -58,7 +70,7 @@ describe('Learning landing revamp', () => {
   it('loads only one card page and uses lightweight requests for the other tab counts', () => {
     const { component, learning } = setup();
     component.ngOnInit();
-    expect(learning.fetchLearningPage).toHaveBeenCalledWith('QUIZ', 0, 'ALL', '', 14);
+    expect(learning.fetchLearningPage).toHaveBeenCalledWith('QUIZ', 0, 'PENDING', '', 14);
     expect(learning.fetchLearningPage).toHaveBeenCalledWith('ARTICLE', 0, 'ALL', '', 14, 1);
     expect(learning.fetchChallengesForLearningCategory).not.toHaveBeenCalled();
     expect(component.metrics('quizzes')).toEqual({ completed: 1, total: 2, percent: 50 });
@@ -80,8 +92,8 @@ describe('Learning landing revamp', () => {
     component.changePage(2);
     component.changePage(3);
     expect(component.page).toBe(2);
-    component.chooseProgress('pending');
-    expect(learning.fetchLearningPage).toHaveBeenCalledWith('QUIZ', 0, 'PENDING', '', 14);
+    component.chooseProgress('completed');
+    expect(learning.fetchLearningPage).toHaveBeenCalledWith('QUIZ', 0, 'COMPLETED', '', 14);
     expect(component.page).toBe(0);
     component.ngOnDestroy();
   });
@@ -89,6 +101,7 @@ describe('Learning landing revamp', () => {
   it('searches on submit and restores the page when search closes', () => {
     const { component } = setup();
     component.ngOnInit();
+    component.chooseProgress('all');
     component.toggleSearch();
     component.submitSearch(' quiz 2 ');
     expect(component.items.map(item => item.id)).toEqual([2]);
@@ -140,14 +153,16 @@ describe('Learning landing revamp', () => {
     component.progress = 'completed'; component.category = 'Education'; component.query = 'quiz';
     const change = spyOn(component.tabChange, 'emit'); component.selectTab('articles');
     expect(change).toHaveBeenCalledOnceWith('articles');
-    expect(component.progress).toBe('all'); expect(component.category).toBe(''); expect(component.query).toBe('');
+    expect(component.progress).toBe('pending'); expect(component.category).toBe(''); expect(component.query).toBe('');
     component.ngOnChanges({ tab: new SimpleChange('quizzes', 'articles', false) });
-    component.openItem.emit(component.items[0]);
+    expect(component.progressLabel).toBe('Pending');
     component.ngOnDestroy();
   });
 
   it('preserves course metadata and uses real extra coins', () => {
     const { component } = setup(); component.tab = 'masterclass'; component.ngOnInit();
+    expect(component.progressLabel).toBe('Pending');
+    component.chooseProgress('completed');
     const item = component.items[0];
     expect(component.lessons(item)).toBe(15); expect(component.duration(item)).toBe('30 min');
     expect(item.image).toBe('course.webp'); expect(item.coins).toBe(80);

@@ -124,7 +124,7 @@ export class TutorService {
      */
     fetchTutors(forceRefresh = false): Observable<Tutor[]> {
         this.tutorsLoading$.next(true);
-        return this.http.get<Tutor[]>(`${this.apiUrl}/tutors`, { headers: this.getHeaders(), params: this.eduhubLocation.filter })
+        return this.http.get<Tutor[]>(`${this.apiUrl}/tutors`, { headers: this.getHeaders(), params: this.eduhubLocation.tutorDirectoryFilter })
             .pipe(
                 tap(tutors => {
                     this.unfilteredTutors = [...tutors];
@@ -175,12 +175,10 @@ export class TutorService {
      */
     searchDirectory(entityType: string, filters: SelectedFilters | null = null): Observable<Tutor[]> {
         const request: TutorSearchRequest = {
-            // The search endpoint treats an empty category and empty filter map
-            // as an unfiltered directory request. This is also used by Clear All
-            // so a previously selected category is not accidentally retained.
-            categoryKey: filters?.categoryKey ?? '',
+            ...(filters?.categoryKey ? { categoryKey: filters.categoryKey } : {}),
             filters: filters?.filters ?? {},
-            ...this.eduhubLocation.filter,
+            ...this.eduhubLocation.nearbyFilter,
+            autoFallbackToState: false,
             scope: 'CITY',
             autoFallbackToOnline: false,
             page: 0,
@@ -217,12 +215,12 @@ export class TutorService {
         const queryType = normalizedType === 'INDIVIDUAL' ? 'TUTOR' : normalizedType;
         let params = new HttpParams().set('entityType', queryType);
         const selectedCity = String(city ?? '').trim();
-        if (selectedCity) params = params.set('city', selectedCity);
-        else if (includeSelectedLocation) for (const [key, value] of Object.entries(
-            normalizedType === 'ACADEMY' ? this.eduhubLocation.academyFilter : this.eduhubLocation.filter
-        )) {
-            if (value) params = params.set(key, value);
+        if (includeSelectedLocation) {
+            for (const [key, value] of Object.entries(this.eduhubLocation.tutorDirectoryFilter)) {
+                if (value) params = params.set(key, value);
+            }
         }
+        if (selectedCity) params = params.delete('state').set('location', selectedCity);
         return this.http.get<any>(`${this.apiUrl}/tutors`, {
             headers: this.getHeaders(),
             params
@@ -241,7 +239,7 @@ export class TutorService {
     /** Home-only fallback; manual locations and non-Tutor directories never use it. */
     getHomeTutorListings(scope: 'CITY' | 'ALL_INDIA' | 'WORLDWIDE' = 'CITY'): Observable<HomeTutorResult> {
         if (scope !== 'CITY') return this.searchOnlineTutors(scope, false);
-        return this.getTutorsByEntityType('INDIVIDUAL').pipe(switchMap(localTutors => {
+        return this.searchDirectory('INDIVIDUAL').pipe(switchMap(localTutors => {
             if (localTutors.length || !this.eduhubLocation.isAutomaticLocation || !this.eduhubLocation.resolvedCity) {
                 return of({ tutors: localTutors, noLocalListings: false, usedOnlineFallback: false });
             }
@@ -258,7 +256,9 @@ export class TutorService {
                 const requests = activeKeys.map(categoryKey => {
                     const request: TutorSearchRequest = {
                         categoryKey, filters: {}, page: 0, size: 20, sort: 'RECENT',
-                        ...(scope === 'CITY' ? { city: this.eduhubLocation.resolvedCity, state: this.eduhubLocation.state } : {}),
+                        ...(scope === 'CITY' ? this.eduhubLocation.nearbyFilter : {}),
+                        ...(scope === 'ALL_INDIA' && this.eduhubLocation.nearbyFilter.countryCode
+                            ? { countryCode: this.eduhubLocation.nearbyFilter.countryCode } : {}),
                         scope, autoFallbackToOnline
                     };
                     return this.http.post<{ content: Tutor[]; noLocalListings?: boolean }>(

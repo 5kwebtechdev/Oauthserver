@@ -79,6 +79,22 @@ describe('ReferFriendComponent mobile layout', () => {
     }
   });
 
+  it('loads the referral gift illustration and keeps it within the hero', async () => {
+    const image = page.querySelector<HTMLImageElement>('.rf-hero__gift img')!;
+    await image.decode();
+    expect(image.naturalWidth).toBeGreaterThan(0);
+
+    const hero = page.querySelector<HTMLElement>('.rf-hero')!;
+    for (const width of [320, 393, 768, 1440]) {
+      page.style.width = `${width}px`;
+      const imageBounds = image.getBoundingClientRect();
+      const heroBounds = hero.getBoundingClientRect();
+      expect(imageBounds.width).toBeGreaterThan(0);
+      expect(imageBounds.left).toBeGreaterThanOrEqual(heroBounds.left);
+      expect(imageBounds.right).toBeLessThanOrEqual(heroBounds.right);
+    }
+  });
+
   it('loads the exact local Figma icon assets', async () => {
     const icons: HTMLImageElement[] = Array.from(page.querySelectorAll(
       '.rf-code-card__copy img, .rf-code-card__share img, .rf-code-card__rays, .rf-step__icon img'

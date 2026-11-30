@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <!-- School Books: drawn to sit beside the app's 3D category icons (no icon exists in the app yet).
+       Colours are SuperMeApp tokens written as hex because an <img> asset cannot read CSS variables:
+       tutor400 #1472C8 · tutor500 #3158A8 · warning500main #F0AD4E · warning600 #D8840D · success300 #81C784 ·
+       success500main #4CAF50 · accent300 #CD3578 · accent500main #90214D · warning100 #F3F0EB · neutral100 #FFFFFF -->
+  <defs>
+    <linearGradient id="bBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1472C8"/><stop offset="1" stop-color="#3158A8"/></linearGradient>
+    <linearGradient id="bOrange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0AD4E"/><stop offset="1" stop-color="#D8840D"/></linearGradient>
+    <linearGradient id="bGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#81C784"/><stop offset="1" stop-color="#4CAF50"/></linearGradient>
+    <linearGradient id="pages" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F3F0EB"/></linearGradient>
+    <radialGradient id="apple" cx="0.38" cy="0.35" r="0.75"><stop offset="0" stop-color="#E86A9E"/><stop offset="0.55" stop-color="#CD3578"/><stop offset="1" stop-color="#90214D"/></radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#282527" stop-opacity="0.22"/><stop offset="1" stop-color="#282527" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="120" cy="204" rx="92" ry="14" fill="url(#shadow)"/>
+  <!-- bottom book (blue) -->
+  <path d="M34 160 Q34 150 44 150 L196 150 Q206 150 206 160 L206 186 Q206 196 196 196 L44 196 Q34 196 34 186 Z" fill="url(#bBlue)"/>
+  <path d="M46 156 H200 V184 H46 Z" fill="url(#pages)"/>
+  <path d="M46 162 H200 M46 168 H200 M46 174 H200 M46 180 H200" stroke="#D9D6D8" stroke-width="1.2"/>
+  <path d="M34 160 Q34 150 44 150 L56 150 L56 196 L44 196 Q34 196 34 186 Z" fill="#3158A8"/>
+  <rect x="66" y="166" width="48" height="6" rx="3" fill="#FFFFFF" opacity="0.0"/>
+  <!-- middle book (orange), slightly rotated -->
+  <g transform="rotate(-4 120 128)">
+    <path d="M46 112 Q46 102 56 102 L188 102 Q198 102 198 112 L198 140 Q198 150 188 150 L56 150 Q46 150 46 140 Z" fill="url(#bOrange)"/>
+    <path d="M58 108 H192 V138 H58 Z" fill="url(#pages)"/>
+    <path d="M58 115 H192 M58 122 H192 M58 129 H192" stroke="#D9D6D8" stroke-width="1.2"/>
+    <path d="M46 112 Q46 102 56 102 L66 102 L66 150 L56 150 Q46 150 46 140 Z" fill="#D8840D"/>
+  </g>
+  <!-- top book (green) -->
+  <g transform="rotate(3 118 86)">
+    <path d="M40 74 Q40 64 50 64 L182 64 Q192 64 192 74 L192 100 Q192 110 182 110 L50 110 Q40 110 40 100 Z" fill="url(#bGreen)"/>
+    <path d="M52 70 H186 V98 H52 Z" fill="url(#pages)"/>
+    <path d="M52 77 H186 M52 84 H186 M52 91 H186" stroke="#D9D6D8" stroke-width="1.2"/>
+    <path d="M40 74 Q40 64 50 64 L60 64 L60 110 L50 110 Q40 110 40 100 Z" fill="#4CAF50"/>
+    <path d="M150 64 V96 L158 90 L166 96 V64 Z" fill="#CD3578"/>
+  </g>
+  <!-- apple on top -->
+  <path d="M120 66 Q118 52 126 44" fill="none" stroke="#7D5011" stroke-width="5" stroke-linecap="round"/>
+  <path d="M126 50 Q142 38 154 48 Q140 58 126 50 Z" fill="#4CAF50"/>
+  <path d="M120 58 C100 46 80 58 84 80 C88 100 104 108 120 102 C136 108 152 100 156 80 C160 58 140 46 120 58 Z" fill="url(#apple)"/>
+  <ellipse cx="102" cy="70" rx="7" ry="11" fill="#FFFFFF" opacity="0.45" transform="rotate(-20 102 70)"/>
+</svg>

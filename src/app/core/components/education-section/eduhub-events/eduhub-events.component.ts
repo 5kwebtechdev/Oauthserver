@@ -59,6 +59,8 @@ export class EduHubEventsComponent implements OnInit, OnDestroy {
   get directorySearchTerms(): string[] { return this.items.map(item => this.getDisplayName(item)); }
   runDirectorySearch(value: string): void { this.updateSearch(value); }
   searchOpen = false;
+  locationNotice = '';
+
   get searchLocationLabel(): string { return this.cityService.filter.city || this.cityService.filter.state || this.cityService.academyFilter.country || 'All locations'; }
 
   searchQuery = '';
@@ -200,6 +202,7 @@ export class EduHubEventsComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.errorMessage = '';
     this.paginationError = '';
+    this.locationNotice = '';
     this.items = [];
     this.page = 0;
     this.totalPages = 0;
@@ -208,6 +211,8 @@ export class EduHubEventsComponent implements OnInit, OnDestroy {
     this.getListingPage(0).subscribe({
       next: response => {
         if (requestVersion !== this.requestVersion) return;
+        this.locationNotice = response?.searchScope === 'STATE' && response?.content?.length
+          ? response.message || 'Showing listings across the selected state.' : '';
         this.items = this.normaliseItems(response.content);
         this.page = this.safePage(response.page, 0);
         this.totalPages = this.safePage(response.totalPages, 0);
