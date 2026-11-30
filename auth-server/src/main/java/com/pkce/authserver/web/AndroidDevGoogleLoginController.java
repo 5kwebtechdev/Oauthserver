@@ -3,7 +3,6 @@ package com.pkce.authserver.web;
 import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.GoogleLoginService;
 import com.pkce.authserver.service.GoogleNonceReplayGuard;
-import com.pkce.authserver.service.TurnstileVerificationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -33,7 +32,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import java.security.Principal;
@@ -60,7 +58,6 @@ public class AndroidDevGoogleLoginController {
     private final RegisteredClientRepository clients;
     private final OAuth2AuthorizationService authorizations;
     private final GoogleNonceReplayGuard nonceReplayGuard;
-    private final TurnstileVerificationService turnstile;
 
     @Value("${app.security.android-dev-client.id:}")
     private String androidClientId;
@@ -81,8 +78,7 @@ public class AndroidDevGoogleLoginController {
      * PKCE-verified by the normal token endpoint.
      */
     @PostMapping("/google")
-    public ResponseEntity<Map<String, Object>> exchange(@Valid @RequestBody GoogleRequest request,
-                                                         HttpServletRequest httpRequest) {
+    public ResponseEntity<Map<String, Object>> exchange(@Valid @RequestBody GoogleRequest request) {
         if (!StringUtils.hasText(androidClientId) || !androidClientId.equals(request.clientId())) {
             return error(HttpStatus.BAD_REQUEST, "invalid_client", "Android DEV client is not available.");
         }
@@ -104,15 +100,6 @@ public class AndroidDevGoogleLoginController {
                 || !request.codeChallenge().matches("^[A-Za-z0-9_-]{43}$")) {
             return error(HttpStatus.BAD_REQUEST, "invalid_pkce", "A valid S256 code challenge is required.");
         }
-        if (!turnstile.isConfigured()) {
-            return error(HttpStatus.SERVICE_UNAVAILABLE, "bot_protection_unavailable",
-                    "Android sign-in is temporarily unavailable while the security check is configured.");
-        }
-        if (!turnstile.verify(request.turnstileToken(), httpRequest.getRemoteAddr())) {
-            return error(HttpStatus.UNAUTHORIZED, "captcha_failed",
-                    "Please complete the security check and try again.");
-        }
-
         GoogleLoginService.Result account;
         try {
             account = googleLoginService.verifyAndUpsertAndroidDev(
@@ -223,6 +210,5 @@ public class AndroidDevGoogleLoginController {
             @NotBlank @Pattern(regexp = "^[A-Za-z0-9_-]{43}$") String codeChallenge,
             @NotBlank String codeChallengeMethod,
             @NotBlank @Pattern(regexp = "^[A-Za-z0-9_-]{22,128}$") String googleNonce,
-            @NotBlank @Pattern(regexp = "^[A-Za-z0-9_-]{22,128}$") String oidcNonce,
-            @NotBlank String turnstileToken) { }
+            @NotBlank @Pattern(regexp = "^[A-Za-z0-9_-]{22,128}$") String oidcNonce) { }
 }

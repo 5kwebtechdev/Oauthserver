@@ -3,7 +3,6 @@ package com.pkce.authserver.web;
 import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.GoogleLoginService;
 import com.pkce.authserver.service.GoogleNonceReplayGuard;
-import com.pkce.authserver.service.TurnstileVerificationService;
 import com.pkce.authserver.superme.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,6 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +37,6 @@ class AndroidDevGoogleLoginControllerTest {
     private RegisteredClientRepository clients;
     private OAuth2AuthorizationService authorizations;
     private GoogleNonceReplayGuard nonceReplayGuard;
-    private TurnstileVerificationService turnstile;
     private AndroidDevGoogleLoginController controller;
     private RegisteredClient client;
     private User account;
@@ -51,11 +48,8 @@ class AndroidDevGoogleLoginControllerTest {
         clients = mock(RegisteredClientRepository.class);
         authorizations = mock(OAuth2AuthorizationService.class);
         nonceReplayGuard = mock(GoogleNonceReplayGuard.class);
-        turnstile = mock(TurnstileVerificationService.class);
-        when(turnstile.isConfigured()).thenReturn(true);
-        when(turnstile.verify("captcha-response", "127.0.0.1")).thenReturn(true);
         controller = new AndroidDevGoogleLoginController(googleLogin, userDetailsService, clients, authorizations,
-                nonceReplayGuard, turnstile);
+                nonceReplayGuard);
         ReflectionTestUtils.setField(controller, "androidClientId", CLIENT_ID);
         ReflectionTestUtils.setField(controller, "googleAudience", "google-server-client.apps.googleusercontent.com");
         ReflectionTestUtils.setField(controller, "googleAuthorizedParty", "google-android-client.apps.googleusercontent.com");
@@ -85,7 +79,7 @@ class AndroidDevGoogleLoginControllerTest {
 
     @Test
     void returnsOneMinuteCodeBoundToNativeClientRedirectPkceAndOidcNonce() {
-        var response = controller.exchange(request(), servletRequest());
+        var response = controller.exchange(request());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
@@ -115,7 +109,7 @@ class AndroidDevGoogleLoginControllerTest {
     void rejectsUnregisteredRedirectBeforeGoogleVerification() {
         var response = controller.exchange(new AndroidDevGoogleLoginController.GoogleRequest(
                 "google-id-token", CLIENT_ID, "superme://attacker/callback", CHALLENGE,
-                "S256", GOOGLE_NONCE, OIDC_NONCE, "captcha-response"), servletRequest());
+                "S256", GOOGLE_NONCE, OIDC_NONCE));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).containsEntry("error", "invalid_redirect_uri");
@@ -126,27 +120,11 @@ class AndroidDevGoogleLoginControllerTest {
     void rejectsReusedGoogleNonceWithoutIssuingAnotherCode() {
         when(nonceReplayGuard.claim(eq(GOOGLE_NONCE), anyString())).thenReturn(false);
 
-        var response = controller.exchange(request(), servletRequest());
+        var response = controller.exchange(request());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("error", "google_token_replayed");
         verify(authorizations, never()).save(any());
-    }
-
-    @Test
-    void requiresConfiguredTurnstileAndVerifiedCaptchaBeforeGoogleTokenProcessing() {
-        when(turnstile.isConfigured()).thenReturn(false);
-        var unavailable = controller.exchange(request(), servletRequest());
-        assertThat(unavailable.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(unavailable.getBody()).containsEntry("error", "bot_protection_unavailable");
-        verifyNoInteractions(googleLogin);
-
-        when(turnstile.isConfigured()).thenReturn(true);
-        when(turnstile.verify("captcha-response", "127.0.0.1")).thenReturn(false);
-        var rejected = controller.exchange(request(), servletRequest());
-        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(rejected.getBody()).containsEntry("error", "captcha_failed");
-        verifyNoInteractions(googleLogin);
     }
 
     @Test
@@ -155,7 +133,7 @@ class AndroidDevGoogleLoginControllerTest {
         when(googleLogin.verifyAndUpsertAndroidDev(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new GoogleLoginService.AccountNotRegisteredException(identity));
 
-        var response = controller.exchange(request(), servletRequest());
+        var response = controller.exchange(request());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("error", "registration_required")
@@ -166,13 +144,6 @@ class AndroidDevGoogleLoginControllerTest {
 
     private static AndroidDevGoogleLoginController.GoogleRequest request() {
         return new AndroidDevGoogleLoginController.GoogleRequest(
-                "google-id-token", CLIENT_ID, REDIRECT, CHALLENGE, "S256", GOOGLE_NONCE, OIDC_NONCE,
-                "captcha-response");
-    }
-
-    private static jakarta.servlet.http.HttpServletRequest servletRequest() {
-        var request = new org.springframework.mock.web.MockHttpServletRequest();
-        request.setRemoteAddr("127.0.0.1");
-        return request;
+                "google-id-token", CLIENT_ID, REDIRECT, CHALLENGE, "S256", GOOGLE_NONCE, OIDC_NONCE);
     }
 }

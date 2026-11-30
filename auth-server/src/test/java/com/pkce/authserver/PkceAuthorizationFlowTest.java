@@ -254,8 +254,7 @@ class PkceAuthorizationFlowTest {
                 "codeChallenge", challenge,
                 "codeChallengeMethod", "S256",
                 "googleNonce", googleNonce,
-                "oidcNonce", oidcNonce,
-                "turnstileToken", "mocked-captcha-token"));
+                "oidcNonce", oidcNonce));
         HttpResponse<String> handoff = send(HttpRequest.newBuilder(URI.create(baseUrl + "/v1/auth/android-dev/google"))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(exchangeBody)));
