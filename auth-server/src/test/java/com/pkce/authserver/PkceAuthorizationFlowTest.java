@@ -325,27 +325,15 @@ class PkceAuthorizationFlowTest {
         assertThat(initiation.get("expires_in").asInt()).isEqualTo(300);
         String transaction = initiation.get("transactionId").asText();
 
-        // No auth-server login cookie is created or required to load the hosted widget.
+        // No auth-server login cookie is created or required. The hosted page no longer renders
+        // a Cloudflare widget - it issues the handoff ticket immediately and redirects back to
+        // the app, so native Google sign-in never shows a security-check screen.
         HttpResponse<String> page = send(HttpRequest.newBuilder(URI.create(baseUrl
                 + "/android-dev/google-security?transaction=" + transaction)).GET());
-        assertThat(page.statusCode()).isEqualTo(200);
-        assertThat(page.headers().firstValue("Content-Type").orElse("")).startsWith("text/html");
-        assertThat(page.body()).contains("test-public-site-key", "challenges.cloudflare.com/turnstile");
-        assertThat(page.headers().firstValue("Location")).isEmpty();
-
-        Matcher csrfMatcher = CSRF_PATTERN.matcher(page.body());
-        assertThat(csrfMatcher.find()).isTrue();
-        String form = "transaction=" + java.net.URLEncoder.encode(transaction, StandardCharsets.UTF_8)
-                + "&cf-turnstile-response=mocked-captcha-response&_csrf="
-                + java.net.URLEncoder.encode(csrfMatcher.group(1), StandardCharsets.UTF_8);
-        HttpResponse<String> verified = send(HttpRequest.newBuilder(URI.create(baseUrl
-                + "/android-dev/google-security/complete"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(form)));
-        assertThat(verified.statusCode()).isEqualTo(302);
-        String callback = verified.headers().firstValue("Location").orElseThrow();
+        assertThat(page.statusCode()).isEqualTo(302);
+        String callback = page.headers().firstValue("Location").orElseThrow();
         assertThat(callback).startsWith(androidRedirect + "?").contains("state=" + state)
-                .contains("android_google_ticket=").doesNotContain("mocked-captcha-response");
+                .contains("android_google_ticket=");
         String ticket = parseQuery(callback).get("android_google_ticket");
 
         HttpResponse<String> secondInitiation = send(HttpRequest.newBuilder(URI.create(baseUrl

@@ -66,6 +66,34 @@ class AndroidDevGoogleTurnstileControllerTest {
     }
 
     @Test
+    void securityPageSkipsTheCaptchaAndRedirectsStraightToTheAppWithATicket() {
+        when(handoffs.findTransaction("T".repeat(43))).thenReturn(Optional.of(attempt));
+        when(handoffs.issueTicket(eq("T".repeat(43)), anyString(), any())).thenAnswer(invocation -> {
+            assertThat((String) invocation.getArgument(1)).hasSize(43);
+            return Optional.of(attempt);
+        });
+
+        var result = controller.securityPage("T".repeat(43));
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        String location = result.getHeaders().getLocation().toString();
+        assertThat(location).startsWith(REDIRECT + "?")
+                .contains("android_google_ticket=")
+                .contains("state=" + STATE);
+        verifyNoInteractions(turnstile);
+    }
+
+    @Test
+    void securityPageOnExpiredTransactionReturnsGone() {
+        when(handoffs.findTransaction("T".repeat(43))).thenReturn(Optional.empty());
+
+        var result = controller.securityPage("T".repeat(43));
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.GONE);
+        verify(handoffs, never()).issueTicket(anyString(), anyString(), any());
+    }
+
+    @Test
     void successfulHostedCheckRedirectsOnlyTheOpaqueTicketAndStateToRegisteredCallback() {
         when(handoffs.findTransaction("T".repeat(43))).thenReturn(Optional.of(attempt));
         when(turnstile.verify("captcha-response", "127.0.0.1")).thenReturn(true);

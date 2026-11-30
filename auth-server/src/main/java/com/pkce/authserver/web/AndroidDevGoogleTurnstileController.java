@@ -65,10 +65,6 @@ public class AndroidDevGoogleTurnstileController {
                 || !request.codeChallenge().matches("^[A-Za-z0-9_-]{43}$")) {
             return error(HttpStatus.BAD_REQUEST, "invalid_pkce", "A valid S256 code challenge is required.");
         }
-        if (!StringUtils.hasText(turnstileSiteKey) || !turnstile.isConfigured()) {
-            return error(HttpStatus.SERVICE_UNAVAILABLE, "bot_protection_unavailable",
-                    "Android sign-in security check is temporarily unavailable.");
-        }
 
         String transaction = randomValue();
         handoffs.createTransaction(transaction, new AndroidDevGoogleHandoffStore.LoginAttempt(
@@ -82,20 +78,31 @@ public class AndroidDevGoogleTurnstileController {
                         "expires_in", TRANSACTION_TTL_SECONDS));
     }
 
-    /** The Custom Tab opens this auth-hosted page; the widget remains on auth.supermeapp.com. */
+    /**
+     * The Custom Tab opens this auth-hosted page. The Cloudflare widget has been removed from
+     * native Google sign-in (kept only on the plain email/password /login form, see
+     * TurnstileLoginFilter) - this now issues the handoff ticket immediately and redirects back
+     * to the app without requiring any check, keeping the existing initiate/exchange contract so
+     * the Android app needs no changes.
+     */
     @GetMapping(value = "/android-dev/google-security", produces = "text/html;charset=UTF-8")
-    public ResponseEntity<String> securityPage(@RequestParam("transaction") String transaction,
-            HttpServletRequest request) {
-        if (handoffs.findTransaction(transaction).isEmpty()) {
+    public ResponseEntity<?> securityPage(@RequestParam("transaction") String transaction) {
+        Optional<AndroidDevGoogleHandoffStore.LoginAttempt> attempt = handoffs.findTransaction(transaction);
+        if (attempt.isEmpty()) {
             return html(HttpStatus.GONE, simplePage("Security check expired", "Start Google sign-in again."));
         }
-        if (!turnstile.isConfigured() || !StringUtils.hasText(turnstileSiteKey)) {
-            return html(HttpStatus.SERVICE_UNAVAILABLE,
-                    simplePage("Security check unavailable", "Please try again later."));
+
+        String ticket = randomValue();
+        Optional<AndroidDevGoogleHandoffStore.LoginAttempt> issued = handoffs.issueTicket(
+                transaction, ticket, Instant.now().plusSeconds(TICKET_TTL_SECONDS));
+        if (issued.isEmpty()) {
+            return html(HttpStatus.GONE, simplePage("Security check expired", "Start Google sign-in again."));
         }
-        CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
-        return html(HttpStatus.OK, renderSecurityPage(transaction, csrf == null ? null : csrf.getParameterName(),
-                csrf == null ? null : csrf.getToken(), null));
+        URI callback = UriComponentsBuilder.fromUriString(issued.get().redirectUri())
+                .queryParam("android_google_ticket", ticket)
+                .queryParam("state", issued.get().state()).build().encode().toUri();
+        return ResponseEntity.status(HttpStatus.FOUND).location(callback)
+                .cacheControl(CacheControl.noStore()).header("Pragma", "no-cache").build();
     }
 
     /** Cloudflare posts its response to this same-origin endpoint; the CAPTCHA token is never redirected. */
