@@ -85,23 +85,43 @@ public class AndroidDevGoogleTurnstileController {
      * to the app without requiring any check, keeping the existing initiate/exchange contract so
      * the Android app needs no changes.
      */
-    @GetMapping(value = "/android-dev/google-security", produces = "text/html;charset=UTF-8")
-    public ResponseEntity<?> securityPage(@RequestParam("transaction") String transaction) {
+    @GetMapping("/android-dev/google-security")
+    public ResponseEntity<Void> securityPage(@RequestParam("transaction") String transaction) {
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> attempt = handoffs.findTransaction(transaction);
         if (attempt.isEmpty()) {
-            return html(HttpStatus.GONE, simplePage("Security check expired", "Start Google sign-in again."));
+            return redirectToAppSilently();
         }
 
         String ticket = randomValue();
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> issued = handoffs.issueTicket(
                 transaction, ticket, Instant.now().plusSeconds(TICKET_TTL_SECONDS));
         if (issued.isEmpty()) {
-            return html(HttpStatus.GONE, simplePage("Security check expired", "Start Google sign-in again."));
+            return redirectToAppSilently();
         }
         URI callback = UriComponentsBuilder.fromUriString(issued.get().redirectUri())
                 .queryParam("android_google_ticket", ticket)
                 .queryParam("state", issued.get().state()).build().encode().toUri();
         return ResponseEntity.status(HttpStatus.FOUND).location(callback)
+                .cacheControl(CacheControl.noStore()).header("Pragma", "no-cache").build();
+    }
+
+    /**
+     * An expired/invalid transaction has no stored redirectUri or state to redirect with, so
+     * this falls back to the Android DEV client's own registered redirect URI with no query
+     * parameters at all - the app's AuthWebViewPolicy still recognizes it as the callback
+     * scheme/host/path and closes the WebView immediately, with no readable text ever rendered
+     * on screen. The app's own validation (missing ticket/state) then surfaces its own generic
+     * "please try again" message instead of a blank page with backend error text on it.
+     */
+    private ResponseEntity<Void> redirectToAppSilently() {
+        RegisteredClient client = clients.findByClientId(androidClientId);
+        if (client == null || client.getRedirectUris().isEmpty()) {
+            // No registered redirect to send the user to at all; nothing safe to redirect to,
+            // so end the request with no body rather than render any error text.
+            return ResponseEntity.status(HttpStatus.NO_CONTENT).cacheControl(CacheControl.noStore()).build();
+        }
+        URI fallback = URI.create(client.getRedirectUris().iterator().next());
+        return ResponseEntity.status(HttpStatus.FOUND).location(fallback)
                 .cacheControl(CacheControl.noStore()).header("Pragma", "no-cache").build();
     }
 

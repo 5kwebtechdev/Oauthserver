@@ -349,15 +349,22 @@ class PkceAuthorizationFlowTest {
                         Map.of("transactionId", cancelledTransaction)))));
         assertThat(cancelled.statusCode()).isEqualTo(200);
         assertThat(objectMapper.readTree(cancelled.body()).get("cancelled").asBoolean()).isTrue();
+        // An expired/cancelled/already-consumed transaction redirects straight back to the
+        // app's own registered redirect URI with no query parameters and no visible error
+        // text, rather than rendering any page the user could read.
         HttpResponse<String> cancelledPage = send(HttpRequest.newBuilder(URI.create(baseUrl
                 + "/android-dev/google-security?transaction=" + cancelledTransaction)).GET());
-        assertThat(cancelledPage.statusCode()).isEqualTo(410);
+        assertThat(cancelledPage.statusCode()).isEqualTo(302);
+        assertThat(cancelledPage.body()).isEmpty();
+        assertThat(cancelledPage.headers().firstValue("Location")).contains(androidRedirect);
 
         // The transaction has been converted to a ticket and cannot be replayed or
         // turned into another ticket after the successful CAPTCHA verification.
         HttpResponse<String> replay = send(HttpRequest.newBuilder(URI.create(baseUrl
                 + "/android-dev/google-security?transaction=" + transaction)).GET());
-        assertThat(replay.statusCode()).isEqualTo(410);
+        assertThat(replay.statusCode()).isEqualTo(302);
+        assertThat(replay.body()).isEmpty();
+        assertThat(replay.headers().firstValue("Location")).contains(androidRedirect);
 
         String exchangeBody = objectMapper.writeValueAsString(Map.of(
                 "clientId", androidClientId,

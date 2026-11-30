@@ -84,12 +84,14 @@ class AndroidDevGoogleTurnstileControllerTest {
     }
 
     @Test
-    void securityPageOnExpiredTransactionReturnsGone() {
+    void securityPageOnExpiredTransactionRedirectsSilentlyWithNoVisibleErrorText() {
         when(handoffs.findTransaction("T".repeat(43))).thenReturn(Optional.empty());
 
         var result = controller.securityPage("T".repeat(43));
 
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.GONE);
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getBody()).isNull();
+        assertThat(result.getHeaders().getLocation().toString()).isEqualTo(REDIRECT);
         verify(handoffs, never()).issueTicket(anyString(), anyString(), any());
     }
 
