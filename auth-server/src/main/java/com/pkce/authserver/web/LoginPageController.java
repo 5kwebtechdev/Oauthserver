@@ -220,7 +220,8 @@ public class LoginPageController {
         // than a broken widget with an empty sitekey.
         String turnstileWidget = turnstileSiteKey.isBlank()
                 ? ""
-                : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey + "\"></div>";
+                : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
+                    + "\" data-callback=\"onTurnstileVerified\"></div>";
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -232,6 +233,12 @@ public class LoginPageController {
                 ? "<a id=\"google-native-action\" href=\"superme://oauth/dev/google\" "
                     + "aria-label=\"Continue with Google\" style=\"position:absolute;inset:0;z-index:1;display:block;\"></a>"
                 : "<div id=\"google-signin-button\"></div>";
+        // Google sign-in stays on the page but can't be clicked or focused until the
+        // Turnstile check on this same page completes - manually solved or auto-passed,
+        // the widget's own callback is the only thing that unlocks it (see
+        // onTurnstileVerified below). Skipped only when no site key is configured, since
+        // nothing would ever fire the callback in that case.
+        String googleLockAttr = turnstileSiteKey.isBlank() ? "" : " inert";
 
         response.setContentType("text/html;charset=UTF-8");
         try (PrintWriter writer = response.getWriter()) {
@@ -640,6 +647,10 @@ public class LoginPageController {
                           .google-signin-control.is-ready {
                             visibility: visible;
                           }
+                          .google-signin-control[inert] {
+                            opacity: 0.55;
+                            cursor: not-allowed;
+                          }
                           .google-signin-control:hover {
                             background: #f8f3f5;
                           }
@@ -907,7 +918,7 @@ public class LoginPageController {
                             <a href="%s" style="display:none;" tabindex="-1" aria-hidden="true">Continue with email</a>
                           </form>
                           <div class="divider">OR</div>
-                          <div class="google-signin-control%s">
+                          <div class="google-signin-control%s"%s>
                             <div class="google-signin-face" aria-hidden="true">
                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="22" height="22" aria-hidden="true">
                                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -981,6 +992,13 @@ public class LoginPageController {
                               .catch(function (err) {
                                 showSignInError(err.message || 'Google sign-in failed. Please try again.');
                               });
+                          }
+
+                          function onTurnstileVerified() {
+                            var control = document.querySelector('.google-signin-control');
+                            if (control) {
+                              control.removeAttribute('inert');
+                            }
                           }
 
                           function renderGoogleButton() {
@@ -1057,6 +1075,7 @@ public class LoginPageController {
                     pageForgotUrl,
                     pageEmailUrl,
                     googleControlReadyClass,
+                    googleLockAttr,
                     googleButtonTarget,
                     pageSignupUrl,
                     pageBaseUrl,
