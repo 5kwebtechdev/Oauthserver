@@ -4,6 +4,7 @@ import com.pkce.authserver.logging.AuthFlowStepLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
@@ -19,6 +20,7 @@ import java.io.PrintWriter;
  * served by the FE, but Google sign-in is same-origin on this page by design, which lets
  * it resume the exact original /oauth2/authorize request instead of starting a new one.
  */
+@Slf4j
 @Controller
 public class LoginPageController {
 
@@ -205,6 +207,17 @@ public class LoginPageController {
                     ? adminDevBusinessApiUrl : adminBusinessApiUrl;
             renderAdminLoginPage(request, response, businessApiUrl);
             return;
+        }
+        if (isAndroidDev) {
+            // Confirms/denies the "after signup, straight to the login page" report: this fires
+            // every time the Android DEV client's hosted login form is about to be rendered,
+            // which includes both a genuine first sign-in AND the native app's post-registration
+            // auto-login (PkceAuthService.loginAfterRegistration's nativeDev branch skips the
+            // cookie-based shortcut and starts a brand new, unauthenticated authorize flow that
+            // lands here with no session). No credentials/tokens are in this request to log.
+            log.info("[apklogin][requestId={}] rendering hosted login form for Android DEV client "
+                    + "(loginPath='{}') - this is what the native app's WebView will show the user.",
+                    request.getRequestId(), loginPath);
         }
         String pageBaseUrl = isApkDev && !apkDevBaseUrl.isBlank() ? apkDevBaseUrl
                 : additional && !additionalBaseUrl.isBlank() ? additionalBaseUrl : frontendBaseUrl;
