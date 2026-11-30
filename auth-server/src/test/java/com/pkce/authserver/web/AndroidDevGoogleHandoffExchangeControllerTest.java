@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -86,7 +87,7 @@ class AndroidDevGoogleHandoffExchangeControllerTest {
     @Test
     void redeemsTicketAndIssuesPkceBoundCodeWithOriginalOidcNonce() {
         var result = controller.exchange(new AndroidDevGoogleHandoffExchangeController.ExchangeRequest(
-                CLIENT_ID, "google-id-token", TICKET));
+                CLIENT_ID, "google-id-token", TICKET), servletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getHeaders().getCacheControl()).contains("no-store");
@@ -106,9 +107,15 @@ class AndroidDevGoogleHandoffExchangeControllerTest {
     void rejectsExpiredOrReplayedTicketWithoutVerifyingGoogleToken() {
         when(handoffs.consumeTicket(TICKET)).thenReturn(Optional.empty());
         var result = controller.exchange(new AndroidDevGoogleHandoffExchangeController.ExchangeRequest(
-                CLIENT_ID, "google-id-token", TICKET));
+                CLIENT_ID, "google-id-token", TICKET), servletRequest());
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(result.getBody()).containsEntry("error", "invalid_handoff");
         verifyNoInteractions(googleLogin, authorizations);
+    }
+
+    private static MockHttpServletRequest servletRequest() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("127.0.0.1");
+        return request;
     }
 }

@@ -56,7 +56,7 @@ class AndroidDevGoogleTurnstileControllerTest {
     @Test
     void initiationReturnsHostedUrlAndKeepsAttemptParametersOutOfItsQuery() {
         var result = controller.initiate(new AndroidDevGoogleTurnstileController.InitiateRequest(
-                CLIENT_ID, REDIRECT, CHALLENGE, "S256", NONCE, OIDC_NONCE, STATE));
+                CLIENT_ID, REDIRECT, CHALLENGE, "S256", NONCE, OIDC_NONCE, STATE), servletRequest());
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getBody()).containsEntry("expires_in", 300L);
         String url = (String) result.getBody().get("securityCheckUrl");
@@ -73,7 +73,7 @@ class AndroidDevGoogleTurnstileControllerTest {
             return Optional.of(attempt);
         });
 
-        var result = controller.securityPage("T".repeat(43));
+        var result = controller.securityPage("T".repeat(43), servletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         String location = result.getHeaders().getLocation().toString();
@@ -87,7 +87,7 @@ class AndroidDevGoogleTurnstileControllerTest {
     void securityPageOnExpiredTransactionRedirectsSilentlyWithNoVisibleErrorText() {
         when(handoffs.findTransaction("T".repeat(43))).thenReturn(Optional.empty());
 
-        var result = controller.securityPage("T".repeat(43));
+        var result = controller.securityPage("T".repeat(43), servletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getBody()).isNull();
@@ -129,5 +129,11 @@ class AndroidDevGoogleTurnstileControllerTest {
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(result.getBody()).contains("Complete it again");
         verify(handoffs, never()).issueTicket(anyString(), anyString(), any());
+    }
+
+    private static MockHttpServletRequest servletRequest() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("127.0.0.1");
+        return request;
     }
 }

@@ -54,17 +54,33 @@ public class AndroidDevGoogleTurnstileController {
 
     /** Starts the browser-hosted check. Initiation data stays in the HTTPS request body. */
     @PostMapping("/v1/auth/android-dev/google/turnstile")
-    public ResponseEntity<Map<String, Object>> initiate(@Valid @RequestBody InitiateRequest request) {
+    public ResponseEntity<Map<String, Object>> initiate(@Valid @RequestBody InitiateRequest request,
+            HttpServletRequest httpRequest) {
+        String rid = httpRequest.getRequestId();
+        log.info("[google-signin][initiate][requestId={}] received: clientId='{}' redirectUri='{}' "
+                + "codeChallengeMethod='{}' remoteAddr='{}'",
+                rid, request.clientId(), request.redirectUri(), request.codeChallengeMethod(),
+                httpRequest.getRemoteAddr());
         if (!StringUtils.hasText(androidClientId) || !androidClientId.equals(request.clientId())) {
+            log.warn("[google-signin][initiate][requestId={}] rejected: invalid_client - request clientId='{}', "
+                    + "configured androidClientId='{}' (blank means not configured at all)",
+                    rid, request.clientId(), androidClientId);
             return error(HttpStatus.BAD_REQUEST, "invalid_client", "Android DEV client is not available.");
         }
         RegisteredClient client = clients.findByClientId(androidClientId);
         if (client == null || !client.getRedirectUris().contains(request.redirectUri())) {
+            log.warn("[google-signin][initiate][requestId={}] rejected: invalid_redirect_uri - requested '{}', "
+                    + "registered redirect URIs for '{}': {}",
+                    rid, request.redirectUri(), androidClientId,
+                    client == null ? "client not found" : client.getRedirectUris());
             return error(HttpStatus.BAD_REQUEST, "invalid_redirect_uri",
                     "The redirect URI is not registered for this Android client.");
         }
         if (!"S256".equals(request.codeChallengeMethod())
                 || !request.codeChallenge().matches("^[A-Za-z0-9_-]{43}$")) {
+            log.warn("[google-signin][initiate][requestId={}] rejected: invalid_pkce - codeChallengeMethod='{}', "
+                    + "codeChallenge length={}",
+                    rid, request.codeChallengeMethod(), request.codeChallenge() == null ? -1 : request.codeChallenge().length());
             return error(HttpStatus.BAD_REQUEST, "invalid_pkce", "A valid S256 code challenge is required.");
         }
 
@@ -75,6 +91,8 @@ public class AndroidDevGoogleTurnstileController {
         String securityCheckUrl = UriComponentsBuilder.fromUriString(issuer)
                 .path("/android-dev/google-security")
                 .queryParam("transaction", transaction).build().encode().toUriString();
+        log.info("[google-signin][initiate][requestId={}] accepted: transaction={} expires_in={}s redirectUri='{}'",
+                rid, shortId(transaction), TRANSACTION_TTL_SECONDS, request.redirectUri());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Pragma", "no-cache")
                 .body(Map.of("transactionId", transaction, "securityCheckUrl", securityCheckUrl,
                         "expires_in", TRANSACTION_TTL_SECONDS));
@@ -88,25 +106,34 @@ public class AndroidDevGoogleTurnstileController {
      * the Android app needs no changes.
      */
     @GetMapping("/android-dev/google-security")
-    public ResponseEntity<Void> securityPage(@RequestParam("transaction") String transaction) {
+    public ResponseEntity<Void> securityPage(@RequestParam("transaction") String transaction,
+            HttpServletRequest httpRequest) {
+        String rid = httpRequest.getRequestId();
+        log.info("[google-signin][security-page][requestId={}] opened: transaction={} remoteAddr='{}' "
+                + "userAgent='{}'", rid, shortId(transaction), httpRequest.getRemoteAddr(),
+                httpRequest.getHeader("User-Agent"));
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> attempt = handoffs.findTransaction(transaction);
         if (attempt.isEmpty()) {
-            log.info("Android Google security check: transaction {} not found or already expired/consumed - "
-                    + "redirecting back to the app silently, no error text shown.", shortId(transaction));
-            return redirectToAppSilently("transaction_not_found");
+            log.info("[google-signin][security-page][requestId={}] transaction={} not found - either never "
+                    + "existed, already expired past its {}s window, or was already turned into a ticket/"
+                    + "cancelled earlier. Redirecting back to the app silently, no error text shown.",
+                    rid, shortId(transaction), TRANSACTION_TTL_SECONDS);
+            return redirectToAppSilently("transaction_not_found", rid);
         }
 
         String ticket = randomValue();
         Optional<AndroidDevGoogleHandoffStore.LoginAttempt> issued = handoffs.issueTicket(
                 transaction, ticket, Instant.now().plusSeconds(TICKET_TTL_SECONDS));
         if (issued.isEmpty()) {
-            log.info("Android Google security check: transaction {} could not be converted to a ticket "
-                    + "(lost a race or expired between lookup and issuance) - redirecting back to the app "
-                    + "silently, no error text shown.", shortId(transaction));
-            return redirectToAppSilently("ticket_issue_failed");
+            log.info("[google-signin][security-page][requestId={}] transaction={} found but issueTicket() "
+                    + "returned empty - lost a race against a concurrent request for the same transaction, "
+                    + "or it expired in the instant between findTransaction and issueTicket. Redirecting back "
+                    + "to the app silently, no error text shown.", rid, shortId(transaction));
+            return redirectToAppSilently("ticket_issue_failed", rid);
         }
-        log.info("Android Google security check: transaction {} issued ticket, redirecting back to the app.",
-                shortId(transaction));
+        log.info("[google-signin][security-page][requestId={}] transaction={} issued ticket={} (valid {}s), "
+                + "redirecting to registered redirectUri='{}'",
+                rid, shortId(transaction), shortId(ticket), TICKET_TTL_SECONDS, issued.get().redirectUri());
         URI callback = UriComponentsBuilder.fromUriString(issued.get().redirectUri())
                 .queryParam("android_google_ticket", ticket)
                 .queryParam("state", issued.get().state()).build().encode().toUri();
@@ -122,17 +149,20 @@ public class AndroidDevGoogleTurnstileController {
      * on screen. The app's own validation (missing ticket/state) then surfaces its own generic
      * "please try again" message instead of a blank page with backend error text on it.
      */
-    private ResponseEntity<Void> redirectToAppSilently(String reason) {
+    private ResponseEntity<Void> redirectToAppSilently(String reason, String requestId) {
         RegisteredClient client = clients.findByClientId(androidClientId);
         if (client == null || client.getRedirectUris().isEmpty()) {
             // No registered redirect to send the user to at all; nothing safe to redirect to,
             // so end the request with no body rather than render any error text.
-            log.error("Android Google security check ({}): no registered redirect URI for client '{}' - "
-                    + "cannot redirect back to the app at all. Check the Android DEV client registration.",
-                    reason, androidClientId);
+            log.error("[google-signin][security-page][requestId={}] reason={}: no registered redirect URI for "
+                    + "client '{}' ({}) - cannot redirect back to the app at all. Check the Android DEV client "
+                    + "registration (app.security.android-dev-client.redirect-uris).",
+                    requestId, reason, androidClientId, client == null ? "client not found" : "no redirect URIs");
             return ResponseEntity.status(HttpStatus.NO_CONTENT).cacheControl(CacheControl.noStore()).build();
         }
         URI fallback = URI.create(client.getRedirectUris().iterator().next());
+        log.info("[google-signin][security-page][requestId={}] reason={}: falling back to registered "
+                + "redirectUri='{}' with no query parameters", requestId, reason, fallback);
         return ResponseEntity.status(HttpStatus.FOUND).location(fallback)
                 .cacheControl(CacheControl.noStore()).header("Pragma", "no-cache").build();
     }
@@ -167,8 +197,11 @@ public class AndroidDevGoogleTurnstileController {
     }
 
     @PostMapping("/v1/auth/android-dev/google/turnstile/cancel")
-    public ResponseEntity<Map<String, Object>> cancel(@Valid @RequestBody CancelRequest request) {
+    public ResponseEntity<Map<String, Object>> cancel(@Valid @RequestBody CancelRequest request,
+            HttpServletRequest httpRequest) {
         boolean cancelled = handoffs.cancelTransaction(request.transactionId());
+        log.info("[google-signin][cancel][requestId={}] transaction={} cancelled={}",
+                httpRequest.getRequestId(), shortId(request.transactionId()), cancelled);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(Map.of("cancelled", cancelled));
     }

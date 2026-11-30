@@ -4,6 +4,7 @@ import com.pkce.authserver.service.AndroidDevGoogleHandoffStore;
 import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.GoogleLoginService;
 import com.pkce.authserver.service.GoogleNonceReplayGuard;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -70,16 +71,31 @@ public class AndroidDevGoogleHandoffExchangeController {
     private String issuer;
 
     @PostMapping("/v1/auth/android-dev/google/exchange")
-    public ResponseEntity<Map<String, Object>> exchange(@Valid @RequestBody ExchangeRequest request) {
+    public ResponseEntity<Map<String, Object>> exchange(@Valid @RequestBody ExchangeRequest request,
+            HttpServletRequest httpRequest) {
+        String rid = httpRequest.getRequestId();
+        log.info("[google-signin][exchange][requestId={}] received: clientId='{}' handoffTicket={} "
+                + "remoteAddr='{}' idTokenLength={}",
+                rid, request.clientId(), shortId(request.handoffTicket()), httpRequest.getRemoteAddr(),
+                request.googleIdToken() == null ? 0 : request.googleIdToken().length());
         if (!StringUtils.hasText(androidClientId) || !androidClientId.equals(request.clientId())) {
+            log.warn("[google-signin][exchange][requestId={}] rejected: invalid_client - request clientId='{}', "
+                    + "configured androidClientId='{}'", rid, request.clientId(), androidClientId);
             return error(HttpStatus.BAD_REQUEST, "invalid_client", "Android DEV client is not available.");
         }
         if (!StringUtils.hasText(googleAudience) || !StringUtils.hasText(googleAuthorizedParty)) {
+            log.error("[google-signin][exchange][requestId={}] rejected: google_client_not_ready - "
+                    + "app.google.android-dev-audience or app.google.android-dev-authorized-party is blank "
+                    + "on this server. audienceSet={} authorizedPartySet={}",
+                    rid, StringUtils.hasText(googleAudience), StringUtils.hasText(googleAuthorizedParty));
             return error(HttpStatus.SERVICE_UNAVAILABLE, "google_client_not_ready",
                     "Native Google sign-in is not configured for this Android client.");
         }
         RegisteredClient client = clients.findByClientId(androidClientId);
         if (!isReadyPublicClient(client)) {
+            log.error("[google-signin][exchange][requestId={}] rejected: client_not_ready - registered client "
+                    + "'{}' is missing or not configured as an authorization-code+refresh-token public client "
+                    + "with PKCE required. client={}", rid, androidClientId, client == null ? "not found" : client.getClientId());
             return error(HttpStatus.SERVICE_UNAVAILABLE, "client_not_ready",
                     "Android DEV OAuth client is not configured.");
         }
@@ -88,8 +104,9 @@ public class AndroidDevGoogleHandoffExchangeController {
         // restart the short security flow, never make a potentially replayed ticket reusable.
         var attempt = handoffs.consumeTicket(request.handoffTicket());
         if (attempt.isEmpty() || !androidClientId.equals(attempt.get().clientId())) {
-            log.info("Android Google exchange: handoff ticket missing, expired, already used, or for a "
-                    + "different client - returning invalid_handoff.");
+            log.info("[google-signin][exchange][requestId={}] rejected: invalid_handoff - ticket {} was "
+                    + "missing, already consumed, expired, or registered for a different client. "
+                    + "ticketFound={}", rid, shortId(request.handoffTicket()), attempt.isPresent());
             return error(HttpStatus.UNAUTHORIZED, "invalid_handoff", "The security check expired or was already used. Start again.");
         }
 
@@ -99,16 +116,18 @@ public class AndroidDevGoogleHandoffExchangeController {
                     attempt.get().googleNonce(), googleAudience,
                     com.pkce.authserver.service.GoogleIdentityVerifier.parseAuthorizedParties(googleAuthorizedParty));
         } catch (GoogleLoginService.AccountNotRegisteredException e) {
-            log.info("Android Google exchange: Google identity verified but has no SuperMe account yet - "
-                    + "returning registration_required.");
             GoogleLoginService.GoogleIdentity identity = e.getIdentity();
+            log.info("[google-signin][exchange][requestId={}] rejected: registration_required - Google "
+                    + "identity verified (email='{}') but no matching SuperMe account exists yet.",
+                    rid, value(identity.email()));
             return error(HttpStatus.CONFLICT, "registration_required", "Complete your SuperMe profile before signing in.",
                     Map.of("registrationRequired", true, "email", value(identity.email()),
                             "name", value(identity.name()), "pictureUrl", value(identity.pictureUrl()),
                             "requiredFields", new String[]{"gender", "dateOfBirth", "relationship"}));
         } catch (BadCredentialsException e) {
-            log.info("Android Google exchange: Google ID token failed verification (signature/issuer/audience/"
-                    + "expiry/nonce) - returning invalid_google_credential.");
+            log.info("[google-signin][exchange][requestId={}] rejected: invalid_google_credential - Google ID "
+                    + "token failed verification (signature/issuer/audience/expiry/nonce mismatch). cause='{}'",
+                    rid, e.getMessage());
             return error(HttpStatus.UNAUTHORIZED, "invalid_google_credential",
                     "Google sign-in could not be verified. Please start again.");
         }
@@ -117,15 +136,15 @@ public class AndroidDevGoogleHandoffExchangeController {
         try {
             user = userDetailsService.loadVerifiedUser(account.user);
         } catch (UsernameNotFoundException e) {
-            log.warn("Android Google exchange: verified account '{}' cannot sign in (disabled/deleted) - "
-                    + "returning unusable_account.", account.user.getEmail());
+            log.warn("[google-signin][exchange][requestId={}] rejected: unusable_account - verified account "
+                    + "'{}' cannot sign in (disabled/deleted).", rid, account.user.getEmail());
             return error(HttpStatus.UNAUTHORIZED, "unusable_account", "This account cannot sign in. Contact support.");
         }
 
         String authorizationId = UUID.randomUUID().toString();
         if (!nonceReplayGuard.claim(attempt.get().googleNonce(), authorizationId)) {
-            log.warn("Android Google exchange: Google nonce already claimed for account '{}' - "
-                    + "returning google_token_replayed.", account.user.getEmail());
+            log.warn("[google-signin][exchange][requestId={}] rejected: google_token_replayed - Google nonce "
+                    + "already claimed for account '{}'.", rid, account.user.getEmail());
             return error(HttpStatus.CONFLICT, "google_token_replayed", "This Google sign-in attempt was already used. Start again.");
         }
         String codeValue = randomCode();
@@ -155,6 +174,9 @@ public class AndroidDevGoogleHandoffExchangeController {
                 .build();
         authorizations.save(authorization);
 
+        log.info("[google-signin][exchange][requestId={}] success: account='{}' authorizationId={} "
+                + "code_expires_in={}s - app will now call /oauth2/token to finish sign-in.",
+                rid, account.user.getEmail(), authorizationId, CODE_LIFETIME_SECONDS);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Pragma", "no-cache")
                 .body(Map.of("code", codeValue, "expires_in", CODE_LIFETIME_SECONDS));
     }
@@ -172,6 +194,11 @@ public class AndroidDevGoogleHandoffExchangeController {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
     private static String value(String value) { return value == null ? "" : value; }
+
+    /** Logs can't contain the real ticket - this is only enough to correlate log lines. */
+    private static String shortId(String ticket) {
+        return ticket == null || ticket.length() < 8 ? "***" : ticket.substring(0, 8) + "...";
+    }
     private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String code, String description) {
         return error(status, code, description, Map.of());
     }
