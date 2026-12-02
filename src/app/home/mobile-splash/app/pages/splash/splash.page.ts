@@ -20,7 +20,7 @@ import { initSplash } from './splash.runtime';
 /**
  * First-run splash: six slides, each answering one question in the order people ask them
  * (What is it? · My day? · Why come back? · Help nearby? · School things? · What do parents get?).
- * The slides advance on their own; the first loop offers only Back, the last screen Back + Continue.
+ * The slides advance automatically or via Next. The last screen offers Continue.
  * `?from=eduhub|shop|…` (any slide's data-key) puts that slide first, for visitors arriving from those pages.
  *
  * Slide 1 reuses the website hero animation (home-hero.runtime.ts and its stylesheet). The other stories live in

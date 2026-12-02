@@ -258,6 +258,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
   @ViewChild('swiperEl', { static: false }) swiperRef!: ElementRef;
   @ViewChild('content', { static: false }) ionContent?: IonContent;
   @ViewChild('referralInput', { static: false }) referralInput?: ElementRef<HTMLInputElement>;
+  private signupSuccessShown = false;
   public isPasswordKeyboardOpen = false;
   public passwordKeyboardHeight = 0;
   public referralKeyboardHeight = 0;
@@ -2498,7 +2499,6 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       this.visualViewportBaseline,
       window.visualViewport?.height || window.innerHeight
     );
-    this.scrollReferralControlsIntoView();
   }
 
   onReferralFieldBlur(): void {
@@ -2632,7 +2632,6 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
   private focusReferralField(): void {
     setTimeout(() => {
       this.referralInput?.nativeElement.focus();
-      this.scrollReferralControlsIntoView();
     }, 0);
   }
 
@@ -3144,9 +3143,9 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       window.visualViewport?.height || window.innerHeight
     );
 
-    // First position the field immediately, then repeat after the native
-    // keyboard animation reports its final height.
-    setTimeout(() => this.scrollPasswordFieldIntoView(target), 60);
+    if (Capacitor.getPlatform() !== 'android' || this.isPasswordKeyboardOpen) {
+      setTimeout(() => this.scrollPasswordFieldIntoView(target), 60);
+    }
   }
 
   onPasswordScreenTap(event: MouseEvent): void {
@@ -3174,8 +3173,9 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
           this.setPasswordKeyboardState(keyboardHeight);
           setTimeout(() => this.scrollPasswordFieldIntoView(), 90);
         } else if (this.step === 2 && this.focusedReferralField) {
-          this.referralKeyboardHeight = Math.max(0, Math.round(keyboardHeight));
-          setTimeout(() => this.scrollReferralControlsIntoView(), 90);
+          // Android resizes the WebView and iOS resizes the body via Capacitor.
+          this.referralKeyboardHeight = 0;
+          setTimeout(() => this.scrollReferralFieldIntoView(), 90);
         }
       });
     }).then(listener => {
@@ -3185,6 +3185,9 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     void Keyboard.addListener('keyboardDidHide', () => {
       this.ngZone.run(() => {
         this.setPasswordKeyboardState(0);
+        if (this.step === 0.3 && Capacitor.getPlatform() === 'android') {
+          void this.ionContent?.scrollToTop(0);
+        }
         this.referralKeyboardHeight = 0;
       });
     }).then(listener => {
@@ -3216,9 +3219,12 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
           setTimeout(() => this.scrollPasswordFieldIntoView(), 60);
         }
       } else {
-        this.referralKeyboardHeight = keyboardHeight;
+        // Reserve only the part of the keyboard that overlaps the layout viewport.
+        this.referralKeyboardHeight = keyboardHeight
+          ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop))
+          : 0;
         if (keyboardHeight) {
-          setTimeout(() => this.scrollReferralControlsIntoView(), 60);
+          setTimeout(() => this.scrollReferralFieldIntoView(), 60);
         }
       }
 
@@ -3235,68 +3241,60 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
   }
 
   private setPasswordKeyboardState(height: number): void {
-    this.passwordKeyboardHeight = Math.max(0, Math.round(height));
-    this.isPasswordKeyboardOpen = this.passwordKeyboardHeight > 0;
-    if (!this.isPasswordKeyboardOpen) {
-      this.focusedPasswordField = null;
-    }
+    this.isPasswordKeyboardOpen = height > 0;
+    // Android's adjustResize already reserves space for the keyboard.
+    this.passwordKeyboardHeight = Capacitor.getPlatform() === 'android'
+      ? 0
+      : Math.max(0, Math.round(height));
   }
 
   private scrollPasswordFieldIntoView(target: HTMLElement | null = this.focusedPasswordField): void {
-    if (this.step !== 0.3 || !target || !this.ionContent) return;
+    if (this.step !== 0.3 || !this.isPasswordKeyboardOpen || !target || !this.ionContent) return;
 
     void this.ionContent.getScrollElement().then(scrollElement => {
-      if (!target.isConnected) return;
+      if (this.step !== 0.3 || !this.isPasswordKeyboardOpen || document.activeElement !== target) return;
+
       const targetRect = target.getBoundingClientRect();
       const scrollRect = scrollElement.getBoundingClientRect();
-      const isConfirmation = target.id === 'signup-confirm-password';
-      const preferredTop = isConfirmation
-        ? Math.max(72, scrollElement.clientHeight * 0.18)
-        : Math.max(96, scrollElement.clientHeight * 0.28);
-      const nextScrollTop = Math.max(
-        0,
-        scrollElement.scrollTop + targetRect.top - scrollRect.top - preferredTop
-      );
-      void this.ionContent?.scrollToPoint(0, nextScrollTop, 220);
-    }).catch(() => {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+      const viewport = window.visualViewport;
+      const visibleTop = Math.max(scrollRect.top, viewport?.offsetTop ?? 0) + 12;
+      const visibleBottom = Math.min(
+        scrollRect.bottom,
+        (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)
+      ) - 12;
+      const offset = Math.max(0, targetRect.bottom - visibleBottom)
+        || Math.min(0, targetRect.top - visibleTop);
+
+      if (Math.abs(offset) > 1) {
+        scrollElement.scrollTop += offset;
+      }
+    }).catch(() => undefined);
   }
 
-  private scrollReferralControlsIntoView(): void {
+  private scrollReferralFieldIntoView(): void {
     const input = this.referralInput?.nativeElement;
     if (this.step !== 2 || !this.showReferral || !input || !this.ionContent) return;
 
     void this.ionContent.getScrollElement().then(scrollElement => {
-      if (!input.isConnected) return;
+      if (this.step !== 2 || !input.isConnected || document.activeElement !== input) return;
 
       const inputRect = input.getBoundingClientRect();
       const scrollRect = scrollElement.getBoundingClientRect();
-      const actionButton = input
-        .closest('.profile-step--figma')
-        ?.querySelector<HTMLElement>('.details-next-button');
-      const actionRect = actionButton?.getBoundingClientRect();
-      const contentBottom = Math.max(inputRect.bottom, actionRect?.bottom || inputRect.bottom);
-      const visibleBottom = scrollRect.bottom - 18;
-      const visibleTop = scrollRect.top + 64;
-      let offset = 0;
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const visibleTop = Math.max(scrollRect.top, viewportTop) + 12;
+      const visibleBottom = Math.min(
+        scrollRect.bottom,
+        viewportTop + (viewport?.height ?? window.innerHeight)
+      ) - 12;
+      if (visibleBottom - visibleTop < inputRect.height) return;
 
-      if (contentBottom > visibleBottom) {
-        offset = contentBottom - visibleBottom;
-      } else if (inputRect.top < visibleTop) {
-        offset = inputRect.top - visibleTop;
-      }
-
+      const offset = Math.max(0, inputRect.bottom - visibleBottom)
+        || Math.min(0, inputRect.top - visibleTop);
       if (Math.abs(offset) > 1) {
-        void this.ionContent?.scrollToPoint(
-          0,
-          Math.max(0, scrollElement.scrollTop + offset),
-          220
-        );
+        scrollElement.scrollTop += offset;
       }
-    }).catch(() => {
-      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+    }).catch(() => undefined);
   }
 
   private dismissPasswordKeyboard(): void {
@@ -3942,6 +3940,9 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
           onboardingStep: resolvedStep
         };
         this.onboardingState.saveRegistrationDraft(responseDraft, resolvedStep, 'EMAIL');
+        if (this.onboardingState.isOnboardingComplete(responseDraft)) {
+          this.showSignupSuccess();
+        }
 
         if (provider === 'google' && this.pkceAuth.enabled) {
           sessionStorage.setItem('oauth_signup_session_pending', 'true');
@@ -4527,6 +4528,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
         this.authService.updateUserData(responseDraft);
 
         if (this.onboardingState.isOnboardingComplete(responseDraft)) {
+          this.showSignupSuccess();
           this.onboardingState.clearRegistrationDraft();
           this.onboardingState.markExistingUser();
         } else if (responseStep) {
@@ -5263,7 +5265,15 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     return !response?.token;
   }
 
+  private showSignupSuccess(): void {
+    if (!Capacitor.isNativePlatform() || this.signupSuccessShown) return;
+
+    this.signupSuccessShown = true;
+    this.core.triggerToasrt('Your account was created successfully.', 'success');
+  }
+
   private finishCompletedRegistration(response: any, payload: any, password: string): void {
+    this.showSignupSuccess();
     const completeNavigation = () => {
       this.registrationInProgress = false;
       this.loadingService.forceHide();

@@ -1,3 +1,4 @@
+import { quizReturnUrl } from '../quiz-return-url';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
@@ -255,7 +256,7 @@ export class QuestionsComponent implements OnInit, OnDestroy {
 
         if (!challengeId) {
             console.error('No challenge ID available');
-            this.router.navigate(['/authed/content']);
+            this.router.navigateByUrl(quizReturnUrl(this.returnUrl, this.isParentQuiz));
             return;
         }
 
@@ -272,7 +273,7 @@ export class QuestionsComponent implements OnInit, OnDestroy {
         this.learningService.fetchChallengeById(challengeId, this.profileUserId).subscribe({
             next: (challenge) => {
                 if (!challenge) {
-                    this.router.navigate(['/authed/content']);
+                    this.router.navigateByUrl(quizReturnUrl(this.returnUrl, this.isParentQuiz));
                     return;
                 }
                 this.challenge = challenge;
@@ -284,7 +285,7 @@ export class QuestionsComponent implements OnInit, OnDestroy {
                     this.challenge = stateChallenge;
                     this.initializeQuiz();
                 } else {
-                    this.router.navigate(['/authed/content']);
+                    this.router.navigateByUrl(quizReturnUrl(this.returnUrl, this.isParentQuiz));
                 }
             }
         });
@@ -881,7 +882,7 @@ export class QuestionsComponent implements OnInit, OnDestroy {
         // The challenge now opens directly from its listing, so leaving should
         // return there instead of reopening the retired detail/start screen.
         this.showLeaveChallengePopup = false;
-        this.router.navigateByUrl(this.returnUrl, { replaceUrl: true, state: { quizExit: true } });
+        this.router.navigateByUrl(quizReturnUrl(this.returnUrl, this.isParentQuiz), { replaceUrl: true, state: { quizExit: true } });
     }
 
     restartQuiz() {

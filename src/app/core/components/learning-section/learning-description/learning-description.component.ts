@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { AuthService } from '../../../services/auth.service';
+import { quizReturnUrl } from '../quiz-return-url';
+import { Component, OnInit, Optional } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { HttpClientModule } from '@angular/common/http';
@@ -90,7 +92,7 @@ import { Challenge } from 'src/app/core/models/learning.models';
 
     <div class="content-description-screen" *ngIf="!isLoading && !challenge" style="text-align: center; padding: 48px 16px;">
       <p>Challenge not found</p>
-      <button class="start-journey" style="margin-top: 16px;" (click)="router.navigate(['/authed/content'])">Back to Learning</button>
+      <button class="start-journey" style="margin-top: 16px;" (click)="onBack()">Back to Learning</button>
     </div>
   `,
   styles: [
@@ -148,7 +150,8 @@ export class LearningDescriptionComponent implements OnInit {
   constructor(
     public router: Router,
     private route: ActivatedRoute,
-    private learningService: LearningService
+    private learningService: LearningService,
+    @Optional() private authService?: AuthService
   ) { }
 
   ngOnInit() {
@@ -161,7 +164,7 @@ export class LearningDescriptionComponent implements OnInit {
     const selectedChildId = Number(this.route.snapshot.queryParamMap.get('childId') ?? navigationState?.['selectedChildId']);
     this.parentAssignmentChildId = Number.isFinite(selectedChildId) && selectedChildId > 0 ? selectedChildId : null;
     this.isParentAssignment = this.route.snapshot.queryParamMap.get('parentAssign') === '1'
-      || (typeof source === 'string'
+      || (navigationState?.['ownProfile'] !== true && typeof source === 'string'
         && (source.includes('view=parent') || source.includes('/parent-learning')));
     const coins = Number(this.route.snapshot.queryParamMap.get('assignmentCoins') ?? navigationState?.['assignmentCoins']);
     if (Number.isFinite(coins) && coins > 0) this.assignmentCoins = Math.round(coins);
@@ -173,6 +176,10 @@ export class LearningDescriptionComponent implements OnInit {
       this.returnUrl = source;
     } else if (this.isParentAssignment) {
       this.returnUrl = '/parent-account';
+    }
+
+    if (!this.isParentAssignment) {
+      this.returnUrl = quizReturnUrl(this.returnUrl, this.authService?.isParentUser() === true);
     }
 
     const challengeId = this.route.snapshot.paramMap.get('id');

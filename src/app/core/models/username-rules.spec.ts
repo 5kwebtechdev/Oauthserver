@@ -22,4 +22,19 @@ describe('username rules shared by onboarding and Edit Profile', () => {
     expect(usernameRuleError('f_u_c_k')).toBe('usernameProfanity');
     expect(usernameRuleError('john_23', 'John Smith')).toBe('usernameLooksLikeRealName');
   });
+
+  it('accepts emojis and counts multi-code-point emojis as one character', () => {
+    for (const emoji of ['😈', '👩🏽‍💻', '🇮🇳', '1️⃣', '❤️']) {
+      expect(usernameRuleError(`abcdefghi${emoji}`)).toBeNull();
+      expect(usernameRuleError(`abcdefghij${emoji}`)).toBe('usernameMaxLength');
+    }
+  });
+
+  it('preserves identifier checks when emojis are present', () => {
+    expect(usernameRuleError('ad😈min')).toBe('usernameReserved');
+    expect(usernameRuleError('fu😈ck')).toBe('usernameProfanity');
+    expect(usernameRuleError('john😈', 'John Smith')).toBe('usernameLooksLikeRealName');
+    expect(usernameRuleError('devil\u200D')).toBe('usernameInvalidCharacters');
+    expect(usernameRuleError('😈123')).toBe('usernameMissingLetter');
+  });
 });

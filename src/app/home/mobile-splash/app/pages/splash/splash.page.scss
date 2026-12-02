@@ -97,26 +97,22 @@ display: block; position: absolute; inset: 0;
 
 /* ---------------- one button ---------------- */
 .sp-foot { position: absolute; z-index: 6; left: 20px; right: 20px; bottom: var(--sp-foot-y); display: flex; gap: 12px; }
-/* back / forward: flat round arrows; forward only on screens before the furthest one reached; Back gets its label on the last screen */
-.sp-back, .sp-fwd {
+.sp-back {
   flex: none; height: var(--sp-foot-h); min-width: var(--sp-foot-h); padding: 0; box-sizing: border-box; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px;
   border: 1.5px solid var(--sm-v1-accentnew300); background: var(--sm-v1-neutral100); color: var(--sm-v1-accentnew600main);
   font: inherit; font-size: var(--sm-font-size-body); font-weight: 800;
 }
-.sp-back svg, .sp-fwd svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sp-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sp-back span { display: none; }
-.sp-back.is-off { visibility: hidden; }
-.sp-fwd { display: none; margin-left: auto; }
-.can-fwd .sp-fwd { display: inline-flex; }
-.is-last .sp-btn { display: flex; flex: 1; }
+.sp-back.is-off { display: none; }
 .is-last .sp-back { padding: 0 20px 0 16px; }
 .is-last .sp-back span { display: inline; }
-.sp-back:active, .sp-fwd:active { transform: scale(0.96); }
-.sp-back:focus-visible, .sp-fwd:focus-visible { outline: 3px solid var(--sm-v1-accentnew300); outline-offset: 3px; }
+.sp-back:active { transform: scale(0.96); }
+.sp-back:focus-visible { outline: 3px solid var(--sm-v1-accentnew300); outline-offset: 3px; }
 .sp-btn {
   position: relative; overflow: hidden; width: 100%; height: var(--sp-foot-h); padding: 8px 16px; box-sizing: border-box; cursor: pointer;
-  display: none; align-items: center; justify-content: center; /* shown on the last screen only */
+  display: flex; flex: 1; align-items: center; justify-content: center;
   border: 1px solid var(--sm-v1-accentnew600main); border-radius: 20px;
   background: linear-gradient(-82.8deg, #20143F 0.18%, var(--sm-v1-accentnew2) 99.82%); /* #20143F: not in design tokens (Figma gradient end) */
   box-shadow: inset -2px -2px 2px 0 var(--sm-v1-neutral100);

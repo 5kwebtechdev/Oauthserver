@@ -1,3 +1,4 @@
+import { quizReturnUrl } from '../quiz-return-url';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
@@ -213,12 +214,7 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
   private returnToUpdatedLearningList(): void {
     this.clearStoredResult();
     const challengeId = Number(this.challenge?.challengeId ?? (this.challenge as any)?.id);
-    // The generic content route opens the child feed even for a signed-in
-    // parent. A parent's completed quiz belongs to their own quiz listing.
-    const returnUrl = this.authService?.isParentUser() &&
-      (this.returnUrl === '/authed/content' || this.returnUrl.startsWith('/authed/content?'))
-      ? '/authed/parent-learning?category=quizzes'
-      : this.returnUrl;
+    const returnUrl = quizReturnUrl(this.returnUrl, this.authService?.isParentUser() === true);
     this.router.navigateByUrl(returnUrl, {
       replaceUrl: true,
       state: Number.isFinite(challengeId) && challengeId > 0

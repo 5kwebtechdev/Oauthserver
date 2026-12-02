@@ -1,10 +1,12 @@
-import { Component, OnInit, OnDestroy, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { AcademyService, AcademyFeedCourse, AcademyFeedLesson, academyPendingCount } from '../../services/academy.service';
 import { AuthService } from '../../services/auth.service';
 import { LearningService } from '../../services/learning.service';
+import { LearningCardData } from '../../models/learning.models';
+import { articleRoute } from '../../models/article-route';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
 // Kept for backward compatibility — academy-course.component imports this
@@ -28,6 +30,8 @@ export interface CourseCard {
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
 export class AcademySectionComponent implements OnInit, OnDestroy {
+  @Input() showArticlePreview = false;
+  articles: LearningCardData[] = [];
   loading = true;
   state: 1 | 2 | 3 = 1;
   headerTitle = 'Your Skills Quest';
@@ -87,14 +91,26 @@ export class AcademySectionComponent implements OnInit, OnDestroy {
   private refreshPendingCounts(requestId: number, age?: number): void {
     this.articleCount = null;
     this.pendingCourseCount = null;
-    this.learningService.fetchArticleCategories(false, null, age).subscribe({
-      next: categories => {
-        if (requestId !== this.feedRequestId) return;
-        this.articleCount = categories.reduce((total, category) => total + Number(category.pendingCount ?? category.count ?? 0), 0);
-      },
-      // An unavailable count is not a confirmed zero or a completed library.
-      error: () => {}
-    });
+    if (this.showArticlePreview) {
+      this.articles = [];
+      this.learningService.fetchLearningPage('ARTICLE', 0, 'PENDING', '', age ?? null, 6).subscribe({
+        next: page => {
+          if (requestId !== this.feedRequestId) return;
+          this.articles = page.items;
+          this.articleCount = page.totalPending;
+        },
+        error: () => {}
+      });
+    } else {
+      this.learningService.fetchArticleCategories(false, null, age).subscribe({
+        next: categories => {
+          if (requestId !== this.feedRequestId) return;
+          this.articleCount = categories.reduce((total, category) => total + Number(category.pendingCount ?? category.count ?? 0), 0);
+        },
+        // An unavailable count is not a confirmed zero or a completed library.
+        error: () => {}
+      });
+    }
     this.academyService.getCategories(age).subscribe({
       next: categories => {
         if (requestId !== this.feedRequestId) return;
@@ -125,6 +141,10 @@ export class AcademySectionComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  openArticle(article: LearningCardData): void {
+    this.router.navigate(articleRoute(article), { state: { source: this.router.url } });
   }
 
   openArticles(): void {

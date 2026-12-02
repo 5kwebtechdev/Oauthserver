@@ -106,6 +106,13 @@
 // iOS WebKit can paint an absolutely positioned sprite outside the clipped,
 // transformed pet box (notably at tablet sizes), exposing other sprite cells.
 // Paint the same image on the box itself so its crop is always its own bounds.
+.mood-header--ios-native .mood-pet {
+  // Explicit compositing clip keeps every other reaction outside the paint area.
+  // Preserve image offsets: percentage background positions use different math.
+  -webkit-clip-path: inset(0);
+  clip-path: inset(0);
+  isolation: isolate;
+}
 .mood-header--ios-native .mood-pet--birthday {
   background: var(--birthday-pet-sprite) var(--sprite-left) var(--sprite-top) /
     var(--sprite-width) var(--sprite-height) no-repeat;

@@ -13,6 +13,10 @@
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config">
 
+        <!-- Google demo application ID: all builds intentionally use test ads. -->
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+
         <activity android:name=".AuthWebViewActivity" android:exported="false" android:theme="@style/AppTheme.NoActionBar" android:windowSoftInputMode="adjustResize" />
 
         <service android:name="io.capawesome.capacitorjs.plugins.firebase.messaging.MessagingService" tools:node="remove" />

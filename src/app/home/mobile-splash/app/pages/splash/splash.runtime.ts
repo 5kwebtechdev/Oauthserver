@@ -1,9 +1,7 @@
 // Splash runtime: an auto-playing carousel. Each slide is a short film made with GSAP (the timeline engine the
 // marketing reels use), in the pop-UPI grammar: the phone tilts up from the floor into a coloured light, the app plays
 // inside it (screens push, scroll, notifications drop), rewards splash out of its top with light streaks, then it tilts
-// away and the next film starts on its own. Navigation: Back (previous screen) everywhere but the first screen; a forward
-// arrow only on screens before the furthest one already reached (nobody skips a screen they haven't seen).
-// The last screen shows Back + Continue (finishes).
+// away and the next film starts on its own. Next can advance while the film is playing. The last screen shows Continue.
 // Framework-free (initSplash(host, opts) → dispose) so the static review copy runs this same file.
 import { gsap } from 'gsap';
 import { smScope } from '../../shared/sm-scope';
@@ -328,7 +326,7 @@ export function initSplash(host: HTMLElement, opts: SplashOptions): () => void {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const page = host.querySelector<HTMLElement>('.sp-page')!, box = host.querySelector<HTMLElement>('.sp-slides')!;
   const btn = host.querySelector<HTMLButtonElement>('[data-next]')!;
-  const back = host.querySelector<HTMLButtonElement>('[data-back]')!, fwd = host.querySelector<HTMLButtonElement>('[data-fwd]')!;
+  const back = host.querySelector<HTMLButtonElement>('[data-back]')!;
   const live = host.querySelector<HTMLElement>('[data-live]')!, map = host.querySelector<HTMLElement>('.sp-map')!;
   const bars = Array.from(host.querySelectorAll<HTMLElement>('.sp-bars i'));
 
@@ -350,24 +348,28 @@ export function initSplash(host: HTMLElement, opts: SplashOptions): () => void {
   fit();
   new scope.ResizeObserver(fit).observe(page);
 
-  let active = -1, furthest = 0, film: TL | null = null, bar: gsap.core.Tween | null = null, heroWatch: MutationObserver | null = null;
+  let active = -1, film: TL | null = null, bar: gsap.core.Tween | null = null, heroWatch: MutationObserver | null = null;
   const stop = () => { film?.kill(); bar?.kill(); heroWatch?.disconnect(); film = bar = null; heroWatch = null; };
 
-  function show(i: number): void {
+  function show(i: number, immediate = false): void {
     if (!slides[i] || i === active) return;
     const prev = slides[active], slide = slides[i], key = slide.dataset['key'] ?? '', last = i === slides.length - 1;
     stop();
     if (prev) prev.querySelectorAll('.sp-coin, .sp-streaks i, .ap-pop, .ap-frame-bar').forEach((e) => e.remove());
     active = i;
-    // overwrite: quick Back taps must not leave an older fade running on the same slide
-    if (prev) gsap.to(prev, { autoAlpha: 0, duration: 0.3, ease: 'power2.in', overwrite: true });
-    gsap.fromTo(slide, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: 'power2.out', delay: prev ? 0.15 : 0, overwrite: true });
+    if (immediate) {
+      gsap.killTweensOf(slides);
+      gsap.set(slides, { autoAlpha: 0 });
+      gsap.set(slide, { autoAlpha: 1 });
+    } else {
+      if (prev) gsap.to(prev, { autoAlpha: 0, duration: 0.3, ease: 'power2.in', overwrite: true });
+      gsap.fromTo(slide, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: 'power2.out', delay: prev ? 0.15 : 0, overwrite: true });
+    }
     gsap.to(map, { autoAlpha: key === 'eduhub' ? 1 : 0, duration: 0.5 });
     slides.forEach((s, j) => { s.setAttribute('aria-hidden', String(j !== i)); s.inert = j !== i; });
     bars.forEach((b, j) => gsap.set(b, { scaleX: j < i ? 1 : 0 }));
-    furthest = Math.max(furthest, i);
     page.classList.toggle('is-last', last);
-    page.classList.toggle('can-fwd', i < furthest); // forward only back to screens already seen
+    btn.textContent = last ? 'Continue' : 'Next';
     back.classList.toggle('is-off', i === 0);
     back.tabIndex = i === 0 ? -1 : 0;
     live.textContent = `${i + 1} of ${slides.length}: ${slide.getAttribute('aria-label')}`;
@@ -395,10 +397,11 @@ export function initSplash(host: HTMLElement, opts: SplashOptions): () => void {
     bar = gsap.fromTo(bars[i], { scaleX: 0 }, { scaleX: 1, duration: film.duration() / film.timeScale(), ease: 'none', onComplete: next });
   }
 
-  // Continue only exists on the last slide; Back replays the previous film; forward only up to the furthest screen seen
-  scope.on(btn, 'click', () => { if (active >= slides.length - 1) opts.onDone(); });
+  scope.on(btn, 'click', () => {
+    if (active === slides.length - 1) opts.onDone();
+    else show(active + 1, true);
+  });
   scope.on(back, 'click', () => show(active - 1));
-  scope.on(fwd, 'click', () => { if (active < furthest) show(active + 1); });
   gsap.set(slides, { autoAlpha: 0 });
   show(0);
   return () => { stop(); gsap.killTweensOf(slides); scope.dispose(); };

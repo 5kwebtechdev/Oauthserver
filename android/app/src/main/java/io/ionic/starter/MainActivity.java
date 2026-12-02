@@ -117,12 +117,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InstallReferrerPlugin.class);
         registerPlugin(NativeCredentialsPlugin.class);
         registerPlugin(PlayStoreUpdatePlugin.class);
-        try {
-            registerPlugin(Class.forName("io.ionic.starter.plugins.TestAdsPlugin")
-                .asSubclass(com.getcapacitor.Plugin.class));
-        } catch (ClassNotFoundException ignored) {
-            // Google demo ads are only packaged in debug builds.
-        }
+        registerPlugin(io.ionic.starter.plugins.TestAdsPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new io.ionic.starter.media.OptimizedMediaWebViewClient(getBridge()));
         getBridge().getWebView().setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);

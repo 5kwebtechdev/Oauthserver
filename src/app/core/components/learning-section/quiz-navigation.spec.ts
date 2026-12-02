@@ -109,6 +109,20 @@ describe('Completed quiz navigation history', () => {
     );
   });
 
+  it('returns a parent to their quiz list when they confirm leaving the quiz', () => {
+    const navigateByUrl = jasmine.createSpy('navigateByUrl');
+    const parentAuth = { getUserRelationship: () => 'PARENT' } as any;
+    const quiz = new QuestionsComponent({ navigateByUrl } as any, null!, null!, null!, null!, null!, parentAuth);
+    Object.assign(quiz, { returnUrl: '/content?tab=articles' });
+
+    quiz.quitQuiz();
+
+    expect(navigateByUrl).toHaveBeenCalledOnceWith(
+      '/authed/parent-learning?category=quizzes',
+      { replaceUrl: true, state: { quizExit: true } }
+    );
+  });
+
   it('asks before Android Back leaves an unfinished quiz and only quits after confirmation', () => {
     let onHardwareBack: (() => void) | undefined;
     const unsubscribe = jasmine.createSpy('unsubscribe');

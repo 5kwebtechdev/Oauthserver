@@ -447,12 +447,6 @@ img {
   padding-bottom: 24px;
 }
 
-@include bp.below(md) {
-  :host {
-    // The fixed footer's center button extends above the bar.
-    padding-bottom: calc(24px + var(--footer-visual-height, 80px) + env(safe-area-inset-bottom, 0px));
-  }
-}
 .lp-search { border: 0; padding: 0; cursor: pointer; }
 .lp-filter { min-width: 0; }
 .lp-pill { position: relative; padding: 0; min-width: 80px; }

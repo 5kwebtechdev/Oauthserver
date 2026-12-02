@@ -1,31 +1,53 @@
-<section class="academy" aria-labelledby="skills-quest-title">
+<section class="academy" [class.academy--home]="showArticlePreview" aria-labelledby="skills-quest-title">
   <header class="academy__header">
     <div class="academy__heading">
       <div class="academy__title-row">
         <img src="assets/figma/child-home/skills-header.webp" alt="" aria-hidden="true">
         <h3 id="skills-quest-title">Your Skills Quest</h3>
       </div>
-      <p>Real lessons <span></span> Life ready <span></span> Future strong</p>
+      <p>{{ showArticlePreview ? 'Real Lessons' : 'Real lessons' }} <span></span> {{ showArticlePreview ? 'Life Ready' : 'Life ready' }} <span></span> {{ showArticlePreview ? 'Future Strong' : 'Future strong' }}</p>
     </div>
   </header>
 
-  <button type="button" class="academy__feature academy__feature--articles" (click)="openArticles()">
-    <img class="academy__feature-icon" src="assets/figma/child-home/article-latest.webp" alt="" aria-hidden="true">
-    <span class="academy__feature-copy">
-      <strong>Articles</strong>
-      <small>Expand your knowledge</small>
-      <em *ngIf="articleCount !== null">{{ articleCount }} {{ articleCount === 1 ? 'article' : 'articles' }} pending</em>
-    </span>
-    <img class="academy__feature-arrow" src="assets/figma/child-home/skills-arrow.svg" alt="" aria-hidden="true">
-  </button>
+  <ng-template #articleHeader>
+    <button type="button" class="academy__feature academy__feature--articles" (click)="openArticles()">
+      <img class="academy__feature-icon" src="assets/figma/child-home/article-latest.webp" alt="" aria-hidden="true">
+      <span class="academy__feature-copy">
+        <strong>{{ showArticlePreview ? 'Expand Your Knowledge' : 'Articles' }}</strong>
+        <small *ngIf="!showArticlePreview">Expand your knowledge</small>
+        <em *ngIf="articleCount !== null">{{ articleCount }} {{ articleCount === 1 ? 'article' : 'articles' }}{{ showArticlePreview ? '' : ' pending' }}</em>
+      </span>
+      <img class="academy__feature-arrow" src="assets/figma/child-home/skills-arrow.svg" alt="" aria-hidden="true">
+    </button>
+  </ng-template>
+
+  <div class="academy__masterclass" *ngIf="showArticlePreview; else articleHeader">
+    <ng-container *ngTemplateOutlet="articleHeader"></ng-container>
+    <div class="academy__progress-cards" *ngIf="articles.length">
+      <button type="button" class="academy__article-card" *ngFor="let article of articles"
+        (click)="openArticle(article)">
+        <span class="academy__article-thumbnail">
+          <img *ngIf="article.image" [src]="article.image" alt="" loading="lazy" (error)="onImageError($event)">
+        </span>
+        <strong>{{ article.title }}</strong>
+        <span class="academy__article-meta">
+          <span><img src="assets/icons/superme-coin.webp" alt="Coins"> {{ article.coins }}</span>
+          <span *ngIf="article.timeDuration">
+            <img src="assets/figma/parent-home/parent-learning-clock.svg" alt="">
+            {{ article.timeDuration }}
+          </span>
+        </span>
+      </button>
+    </div>
+  </div>
 
   <div class="academy__masterclass">
     <button type="button" class="academy__feature academy__feature--masterclass" (click)="onViewAll()">
       <img class="academy__feature-icon" src="assets/figma/child-home/masterclass-latest.webp" alt="" aria-hidden="true">
       <span class="academy__feature-copy">
-        <strong>MasterClass</strong>
-        <small>Learn from the best</small>
-        <em *ngIf="masterClassCount !== null">{{ masterClassCount }} {{ masterClassCount === 1 ? 'course' : 'courses' }} pending</em>
+        <strong>{{ showArticlePreview ? 'Learn from the best' : 'MasterClass' }}</strong>
+        <small *ngIf="!showArticlePreview">Learn from the best</small>
+        <em *ngIf="masterClassCount !== null">{{ masterClassCount }} {{ masterClassCount === 1 ? 'course' : 'courses' }}{{ showArticlePreview ? '' : ' pending' }}</em>
       </span>
       <img class="academy__feature-arrow" src="assets/figma/child-home/skills-arrow.svg" alt="" aria-hidden="true">
     </button>

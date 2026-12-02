@@ -72,6 +72,7 @@ export class LearningService {
                     id: item.id, slug: item.slug, title: item.title, description: item.description,
                     subType: item.category ?? undefined, image: item.thumbnailUrl, coins: item.coins,
                     difficulty: item.difficulty, buttonText: '',
+                    timeDuration: item.durationMinutes && item.durationMinutes > 0 ? `${item.durationMinutes} min` : undefined,
                     type: type === 'QUIZ' ? 'quiz' : type === 'ARTICLE' ? 'article' : 'masterclass',
                     rawData: item
                 }))

@@ -1,3 +1,13 @@
+@use '../../../../../theme/breakpoints' as bp;
+
+@include bp.below(md) {
+  .child-learning-content {
+    --footer-visual-height: 80px;
+    // Leave room for the navigation bar and its raised center button.
+    --padding-bottom: calc(var(--footer-visual-height) + 24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .content-page {
 	padding-left: 0;
 	padding-right: 0;
