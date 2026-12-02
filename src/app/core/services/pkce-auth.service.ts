@@ -167,8 +167,12 @@ export class PkceAuthService {
   }
   async loginAfterRegistration(credentials: { email?: string; phone?: string; password: string; turnstileToken?: string }): Promise<void> {
     await this.init();
-    if (this.nativeDev) return this.login();
-    if (this.error) throw new Error(this.error);
+    // Native used to skip straight to this.login() here, which opens the interactive
+    // authorize screen with no session cookie set - nothing for it to silently continue
+    // from, so it just rendered a fresh login form (the "kicked back to login" bug right
+    // after signup finishes, e.g. after the pet-selection step). Establishing the session
+    // first, same as the non-native path, lets the authorize flow complete silently instead.
+    if (!this.nativeDev && this.error) throw new Error(this.error);
     await firstValueFrom(this.injector.get(HttpClient).post(
       environment.oauth.issuer + '/v1/auth/session-login',
       { email: credentials.email, phone: credentials.phone, password: credentials.password },
