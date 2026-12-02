@@ -12,7 +12,7 @@
   }
 }
 button { font: inherit; -webkit-tap-highlight-color: transparent; }
-.counselor-hero { position: relative; min-height: calc(240px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); overflow: hidden; background: #c8cbff url('/assets/figma/counselors/hero-background.webp') center bottom / 100% 100% no-repeat; }
+.counselor-hero { position: relative; min-height: calc(240px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); overflow: hidden; background: #c8cbff url('../../../../../assets/figma/counselors/hero-background.webp') center bottom / 100% 100% no-repeat; }
 .counselor-toolbar { position: relative; z-index: 3; display: flex; width: 100%; max-width: 520px; min-height: 66px; align-items: center; justify-content: space-between; margin: auto; padding: 8px 16px; box-sizing: border-box; }
 .counselor-toolbar__title { display: flex; min-width: 0; align-items: center; gap: 4px; h1 { max-width: calc(100vw - 144px); margin: 0; overflow: hidden; color: var(--text); font-family: var(--font-heading, Fredoka, sans-serif); font-size: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } }
 .counselor-toolbar__heading { display: flex; min-width: 0; flex-direction: column; color: var(--text); }

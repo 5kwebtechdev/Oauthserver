@@ -39,7 +39,7 @@ button {
   min-height: calc(260px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   overflow: hidden;
-  background: #c7c5ff url('/assets/figma/second-hand-books/hero-background.webp') center / cover no-repeat;
+  background: #c7c5ff url('../../../../../assets/figma/second-hand-books/hero-background.webp') center / cover no-repeat;
 }
 
 .directory-toolbar {
@@ -642,8 +642,8 @@ button {
   width: 16px;
   height: 16px;
   background: var(--directory-blue-600);
-  mask: url('/assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
-  -webkit-mask: url('/assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
+  mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
+  -webkit-mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
 }
 
 .quick-action--favourite.is-selected .quick-action__heart {
@@ -651,8 +651,8 @@ button {
   // favorite.svg is an outline heart (a hollow ring), so a liked state
   // using the same mask only ever shows a red stroke. Swap to a solid
   // heart silhouette so "liked" reads as a fully filled heart.
-  mask: url('/assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
-  -webkit-mask: url('/assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
+  mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
+  -webkit-mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
 }
 
 .quick-action--share {

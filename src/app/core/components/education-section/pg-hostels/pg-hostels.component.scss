@@ -3,7 +3,7 @@
 main { width:min(100%,760px); margin:auto; color:#282527; font-family:Nunito,sans-serif; }
 button { cursor:pointer; font-family:inherit; }
 button:focus-visible { outline:3px solid #1432a8; outline-offset:2px; }
-.hero { min-height:226px; overflow:hidden; position:relative; padding:calc(12px + env(safe-area-inset-top)) 16px 0; background:#d9e6fb url('/assets/figma/pg-hostels/listing-frame44117.png') center/cover no-repeat; }
+.hero { min-height:226px; overflow:hidden; position:relative; padding:calc(12px + env(safe-area-inset-top)) 16px 0; background:#d9e6fb url('../../../../../assets/figma/pg-hostels/listing-frame44117.png') center/cover no-repeat; }
 .hero-top { position:relative; z-index:1; display:flex; align-items:center; gap:4px; }
 .back { display:grid; place-items:center; width:48px; height:48px; flex:none; padding:0; border:0; background:transparent; }
 .back img { width:48px; height:48px; }
@@ -14,7 +14,7 @@ button:focus-visible { outline:3px solid #1432a8; outline-offset:2px; }
 .search-icon img { width:24px; height:24px; }
 .hero-art { position:relative; height:137px; }
 .hero-art > img { position:absolute; right:-5px; top:-9px; width:175px; height:153px; object-fit:cover; object-position:center; }
-.speech { position:absolute; z-index:1; top:20px; left:8px; display:flex; align-items:center; width:245px; height:61px; padding:8px 12px 14px; box-sizing:border-box; background:url('/assets/figma/pg-hostels/listing-union.svg') center/100% 100% no-repeat; font-size:15px; line-height:1.5; font-weight:700; }
+.speech { position:absolute; z-index:1; top:20px; left:8px; display:flex; align-items:center; width:245px; height:61px; padding:8px 12px 14px; box-sizing:border-box; background:url('../../../../../assets/figma/pg-hostels/listing-union.svg') center/100% 100% no-repeat; font-size:15px; line-height:1.5; font-weight:700; }
 .speech p { margin:0; }
 .speech span { color:#3158a8; }
 .refer-banner { display:flex; align-items:center; gap:4px; width:calc(100% - 32px); min-height:64px; box-sizing:border-box; margin:16px auto 24px; padding:12px 8px 12px 0; border-radius:16px; background:#d9e5f9; box-shadow:0 0 2px .5px rgba(49,88,168,.5); }

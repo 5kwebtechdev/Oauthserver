@@ -89,8 +89,8 @@ export class ReferralTestPopupComponent {
   }
   get rewardImageUrl(): string {
     return this.amount === 100
-      ? 'assets/figma/referral-popup/reward.png'
-      : 'assets/figma/referral-popup/reward-500.png';
+      ? 'assets/figma/referral-popup/reward.webp'
+      : 'assets/figma/referral-popup/reward-500.webp';
   }
   get avatarUrl(): string {
     const person = this.event.relatedUser;

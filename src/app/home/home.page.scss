@@ -271,14 +271,20 @@
   pointer-events: none;
 }
 
-.super-underline {
+.super-underline,
+.foundations-underline,
+.roles-underline,
+.rewards-underline {
   position: absolute;
   left: 50%;
+  transform: translate(-50%, 0.47cqh);
+  pointer-events: none;
+}
+
+.super-underline {
   bottom: 0.986cqh;
   width: 36.132cqw;
   height: auto;
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .super-illustration {
@@ -383,14 +389,10 @@
 }
 
 .foundations-underline {
-  position: absolute;
-  left: 50%;
   bottom: 0;
   width: 35.906cqw;
   height: 1.421cqh;
-  transform: translateX(-50%);
   object-fit: fill;
-  pointer-events: none;
 }
 
 .foundations-illustration {
@@ -482,13 +484,9 @@
 }
 
 .roles-underline {
-  position: absolute;
-  left: 50%;
   top: 9.765cqh;
   width: 34.86cqw;
   height: 0.842cqh;
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .roles-heading .roles-description {
@@ -596,13 +594,9 @@
 }
 
 .rewards-underline {
-  position: absolute;
-  left: 50%;
   bottom: 0;
   width: 34.86cqw;
   height: 0.842cqh;
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .rewards-heading .rewards-description {

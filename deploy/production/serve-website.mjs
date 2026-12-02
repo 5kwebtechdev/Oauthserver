@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import serve from 'serve-handler';
+
+const staticImagePath = /^(?:app\/)?assets\/.*\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -219,7 +221,19 @@ export function websiteServer(root, patterns, { articleFetch = fetch, articleApi
         : '/index.html';
     }
     // No blanket SPA rewrite: missing files and unknown paths return real 404s.
-    serve(request, response, { public: root, cleanUrls: false, directoryListing: false, renderSingle: false })
+    serve(request, response, {
+      public: root,
+      cleanUrls: false,
+      directoryListing: false,
+      renderSingle: false,
+    }, {
+      createReadStream(file, options) {
+        if (staticImagePath.test(relative(root, file).split(sep).join('/'))) {
+          response.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+        return createReadStream(file, options);
+      }
+    })
       .catch(() => { if (!response.headersSent) response.writeHead(500); response.end(); });
   });
 }

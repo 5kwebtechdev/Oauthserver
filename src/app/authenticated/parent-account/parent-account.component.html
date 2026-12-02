@@ -4,7 +4,11 @@
     class="role-switch-confirmation role-switch-confirmation--parent" role="dialog" aria-modal="true"
     [attr.aria-label]="familyAckCreated ? 'Family created' : 'You’re in parent mode'" (click)="$event.stopPropagation()" (keydown.escape)="dismissFamilyAck()">
     <div class="role-switch-confirmation__art">
-      <img src="assets/figma/role-switch/parent-success.png" alt="">
+      <img src="assets/figma/role-switch/parent-success-384.webp"
+        srcset="assets/figma/role-switch/parent-success-192.webp 192w,
+          assets/figma/role-switch/parent-success-384.webp 384w,
+          assets/figma/role-switch/parent-success-672.webp 672w"
+        sizes="177px" decoding="async" alt="">
     </div>
     <button autofocus type="button" class="role-switch-confirmation__close" aria-label="Close" (click)="dismissFamilyAck()">
       <img src="assets/figma/role-switch/close.svg" alt="">

@@ -3,7 +3,7 @@
 main { width:min(100%,760px); margin:auto; color:#282527; font-family:Nunito,sans-serif; }
 button { cursor:pointer; font-family:inherit; }
 button:focus-visible,a:focus-visible { outline:3px solid #1432a8; outline-offset:2px; }
-.hero { min-height:170px; box-sizing:border-box; padding:calc(12px + env(safe-area-inset-top)) 16px 16px; background:#d9e6fb url('/assets/figma/pg-hostels/listing-frame44117.png') center/cover no-repeat; }
+.hero { min-height:170px; box-sizing:border-box; padding:calc(12px + env(safe-area-inset-top)) 16px 16px; background:#d9e6fb url('../../../../../assets/figma/pg-hostels/listing-frame44117.png') center/cover no-repeat; }
 .hero-actions { display:flex; align-items:center; justify-content:space-between; }
 .back { width:48px; height:48px; padding:0; border:0; background:transparent; }
 .back img { width:48px; height:48px; }

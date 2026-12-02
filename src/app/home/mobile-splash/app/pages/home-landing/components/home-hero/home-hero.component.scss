@@ -264,8 +264,8 @@ sm-static-navbar { display: block; position: relative; z-index: 2; }
 .v1-logo-art::after {
   content: ''; position: absolute; z-index: 6; inset: 0;
   background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--sm-v1-neutral100) 70%, transparent) 50%, transparent 65%);
-  -webkit-mask: url(/assets/mobile-splash/home-landing/logo-app.png) center / 100% no-repeat;
-  mask: url(/assets/mobile-splash/home-landing/logo-app.png) center / 100% no-repeat;
+  -webkit-mask: url("../../../../../../../../assets/mobile-splash/home-landing/logo-app.png") center / 100% no-repeat;
+  mask: url("../../../../../../../../assets/mobile-splash/home-landing/logo-app.png") center / 100% no-repeat;
   transform: translateX(-100%); opacity: 0;
 }
 .v1-logo-art.is-shine::after { animation: v1-shine 1.2s var(--hv-ease-in-out) forwards; }

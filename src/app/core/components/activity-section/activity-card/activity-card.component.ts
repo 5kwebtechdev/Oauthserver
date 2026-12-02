@@ -3204,7 +3204,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
       const capitalizedRoutine = routine.charAt(0).toUpperCase() + routine.slice(1);
       const fileName = `Icon-Routine-${capitalizedRoutine}.webp`;
 
-      return `/assets/Icons-Neutral/${fileName}`;
+      return `assets/Icons-Neutral/${fileName}`;
     } catch (e) {
       console.error('Error getting routine icon:', e);
       return null;

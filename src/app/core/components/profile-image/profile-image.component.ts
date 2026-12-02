@@ -15,6 +15,7 @@ export class ProfileImageComponent implements OnChanges {
   @Input() src: string | null | undefined;
   @Input() name: string | null | undefined;
   @Input() alt = '';
+  @Input() loading: 'eager' | 'lazy' = 'eager';
   @Input() fallbackCategory = '';
 
   get frame() { return eduHubProfileFrame(this.fallbackCategory); }

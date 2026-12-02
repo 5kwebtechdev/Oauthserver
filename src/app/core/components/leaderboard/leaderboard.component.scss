@@ -36,9 +36,9 @@
 .podium-entry--you .podium-avatar { outline: 3px solid #48257c; outline-offset: 2px; }
 .podium-avatar .podium-crown { position: absolute; z-index: 2; top: -31px; left: 50%; width: 42px; height: 31px; border-radius: 0; transform: translateX(-50%); object-fit: fill; }
 .podium-plinth { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; aspect-ratio: 382 / 290; padding: 0 5px; justify-content: flex-end; padding-bottom: 10px; text-align: center; background-repeat: no-repeat; background-size: contain; }
-.podium-entry--first .podium-plinth { aspect-ratio: 382 / 362; padding-bottom: 24px; background-image: url('/assets/figma/leaderboard/podium-gold.png'); }
-.podium-entry--second .podium-plinth { background-image: url('/assets/figma/leaderboard/podium-silver.png'); }
-.podium-entry--third .podium-plinth { aspect-ratio: 382 / 272; background-image: url('/assets/figma/leaderboard/podium-bronze.png'); }
+.podium-entry--first .podium-plinth { aspect-ratio: 382 / 362; padding-bottom: 24px; background-image: url('../../../../assets/figma/leaderboard/podium-gold.png'); }
+.podium-entry--second .podium-plinth { background-image: url('../../../../assets/figma/leaderboard/podium-silver.png'); }
+.podium-entry--third .podium-plinth { aspect-ratio: 382 / 272; background-image: url('../../../../assets/figma/leaderboard/podium-bronze.png'); }
 .podium-medal { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 18px; }
 .podium-coins { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-weight: 700; white-space: nowrap; }

@@ -812,7 +812,7 @@ ion-checkbox::part(container) {
       &::after {
         flex: 0 0 16px;
         height: 16px;
-        background: url('/assets/figma/role-switch/faq-chevron.svg') center / contain no-repeat;
+        background: url('../../../../../assets/figma/role-switch/faq-chevron.svg') center / contain no-repeat;
         transform: rotate(-90deg);
         content: '';
       }

@@ -1,4 +1,5 @@
 <img *ngIf="showImage; else imageFallback" [src]="src!" [alt]="alt || name || ''"
+  [attr.loading]="loading" decoding="async"
   (error)="onImageError()">
 
 <ng-template #imageFallback>

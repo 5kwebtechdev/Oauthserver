@@ -29,7 +29,7 @@ import { TrophyService, Trophy, GroupedTrophies } from '../../services/trophy.se
 
         <!-- Error State -->
         <div class="error-state" *ngIf="errorMessage && !isLoading">
-          <img class="error-art" src="assets/app-assets/error-icon.webp" alt="Error" />
+          <img class="error-art" src="assets/Images-Transparent/Image-Input-Oops.webp" alt="Error" />
           <h2 class="error-title">Oops!</h2>
           <p class="error-sub">{{ errorMessage }}</p>
           <button class="action-btn error-btn" (click)="loadTrophies()">Try Again</button>

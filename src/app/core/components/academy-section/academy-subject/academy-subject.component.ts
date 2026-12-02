@@ -185,15 +185,15 @@ export class AcademySubjectComponent implements OnInit, OnDestroy {
     }
 
     if (/^\/?assets\//i.test(trimmedUrl)) {
-      return trimmedUrl.startsWith('/') ? trimmedUrl : `/${trimmedUrl}`;
+      return trimmedUrl.replace(/^\//, '');
     }
 
     if (/^Academy-Course-Thubmnail/i.test(trimmedUrl)) {
-      return `/assets/Images-Transparent/${trimmedUrl}`;
+      return `assets/Images-Transparent/${trimmedUrl}`;
     }
 
     if (/^Images-/i.test(trimmedUrl)) {
-      return `/assets/${trimmedUrl}`;
+      return `assets/${trimmedUrl}`;
     }
 
     return `/${trimmedUrl.replace(/^\/+/, '')}`;

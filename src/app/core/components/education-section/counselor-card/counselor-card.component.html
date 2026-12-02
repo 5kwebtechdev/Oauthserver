@@ -3,7 +3,7 @@
     [attr.aria-label]="(guest ? 'Log in to view ' : 'View profile for ') + getName(counselor)"
     (click)="viewProfile.emit(counselor)">
     <span class="education-listing__photo" [class.education-listing__photo--counselor]="!education && counselor.entityType !== 'ACADEMY'">
-      <app-profile-image [fallbackCategory]="counselor.entityType === 'ACADEMY' ? 'academy' : (education ? 'tutor' : 'counselor')"
+      <app-profile-image loading="lazy" [fallbackCategory]="counselor.entityType === 'ACADEMY' ? 'academy' : (education ? 'tutor' : 'counselor')"
         [src]="getProfileImage(counselor)" [name]="getName(counselor)" [alt]="getName(counselor) + ' profile image'">
       </app-profile-image>
     </span>
@@ -11,7 +11,7 @@
       <span class="education-listing__name">
         <strong [title]="getName(counselor)">{{ getName(counselor) }}</strong>
         <span *ngIf="isVerified(counselor)" class="education-listing__verified">
-          <img src="assets/figma/eduhub-cards/verified.png" alt="Verified">
+          <img src="assets/figma/eduhub-cards/verified.webp" alt="Verified">
         </span>
       </span>
       <span *ngIf="!guest" class="education-listing__fields">

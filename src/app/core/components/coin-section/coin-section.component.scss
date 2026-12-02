@@ -11,7 +11,7 @@
     overflow: hidden;
     border-radius: 0 0 24px 24px;
     color: #282527;
-    background: #ffeb9a url('/assets/figma/coins-header/background.png') center center / cover no-repeat;
+    background: #ffeb9a url('../../../../assets/figma/coins-header/background.png') center center / cover no-repeat;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -130,7 +130,7 @@
     width: min(70%, 245px);
     min-height: 76px;
     padding: 8px 31px 8px 12px;
-    background: url('/assets/figma/coins-header/speech.svg') center / 100% 100% no-repeat;
+    background: url('../../../../assets/figma/coins-header/speech.svg') center / 100% 100% no-repeat;
     font: 600 13px/1.5 var(--font-sans, 'Nunito', sans-serif);
 }
 .vault-character {

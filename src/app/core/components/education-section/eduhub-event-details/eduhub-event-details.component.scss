@@ -64,7 +64,7 @@ a {
   min-height: calc(267px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   overflow: hidden;
-  background: #c8cbff url('/assets/figma/eduhub-events/hero-background.webp') center bottom / 100% 100% no-repeat;
+  background: #c8cbff url('../../../../../assets/figma/eduhub-events/hero-background.webp') center bottom / 100% 100% no-repeat;
 }
 
 .event-detail-toolbar {
@@ -121,8 +121,8 @@ a {
   width: 19px;
   height: 19px;
   background: var(--detail-blue);
-  mask: url('/assets/figma/parent-eduhub-inner/share.svg') center / contain no-repeat;
-  -webkit-mask: url('/assets/figma/parent-eduhub-inner/share.svg') center / contain no-repeat;
+  mask: url('../../../../../assets/figma/parent-eduhub-inner/share.svg') center / contain no-repeat;
+  -webkit-mask: url('../../../../../assets/figma/parent-eduhub-inner/share.svg') center / contain no-repeat;
 }
 
 .detail-toolbar__heart {
@@ -130,16 +130,16 @@ a {
   width: 19px;
   height: 19px;
   background: var(--detail-blue);
-  mask: url('/assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
-  -webkit-mask: url('/assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
+  mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
+  -webkit-mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite.svg') center / contain no-repeat;
 }
 
 .detail-toolbar__button.is-selected .detail-toolbar__heart {
   background: #e53935;
   // favorite.svg is an outline heart (a hollow ring); swap to a solid
   // silhouette so "liked" reads as a fully filled heart, not just a red ring.
-  mask: url('/assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
-  -webkit-mask: url('/assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
+  mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
+  -webkit-mask: url('../../../../../assets/figma/parent-eduhub-inner/favorite-filled.svg') center / contain no-repeat;
 }
 
 .event-detail-intro {

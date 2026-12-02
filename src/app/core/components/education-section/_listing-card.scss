@@ -38,7 +38,16 @@
   }
   &__verified {
     position: relative; flex: 0 0 18px; height: 16px; overflow: hidden;
-    img { position: absolute; width: 150%; max-width: none; height: 171.43%; left: -25%; top: -28.57%; }
+    img {
+      position: absolute;
+      width: 150%;
+      max-width: none;
+      height: auto;
+      aspect-ratio: 1;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
   }
   &__fields { display: flex; flex-direction: column; gap: 4px; min-height: 72px; }
   &__field {
