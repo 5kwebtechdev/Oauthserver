@@ -1,5 +1,7 @@
 package com.pkce.authserver.web;
 
+import com.pkce.authserver.security.AccountEmailPolicy;
+
 import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.EmailService;
 import com.pkce.authserver.service.GoogleIdentityVerifier;
@@ -83,6 +85,11 @@ public class RegisterController {
 
         boolean alreadyRegistered = registrationService.accountExists(request.email());
         if (!alreadyRegistered) {
+            try {
+                AccountEmailPolicy.requireAllowed(request.email());
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            }
             emailService.sendOtpEmail(request.email(), otpService.issue(OTP_PURPOSE, request.email()));
         }
 
