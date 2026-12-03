@@ -82,7 +82,7 @@ class CompatBruteForceProtectionTest {
     @Test
     void registrationOtp_stopsAcceptingGuessesAfterTheCap() throws Exception {
         doNothing().when(emailService).sendHtmlMail(anyString(), anyString(), anyString());
-        String email = "bf-register-" + System.nanoTime() + "@yopmail.com";
+        String email = "bf-register-" + System.nanoTime() + "@example.com";
 
         post("/v1/api/auth/send-otp", "{\"email\":\"" + email + "\"}");
         String realOtp = captureOtp("Your OTP Verification Code - SuperMe");

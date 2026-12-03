@@ -1,5 +1,7 @@
 package com.pkce.authserver.service;
 
+import com.pkce.authserver.security.AccountEmailPolicy;
+
 import com.pkce.authserver.config.SupermeProperties;
 import com.pkce.authserver.entity.ReferralPopupEvent;
 import com.pkce.authserver.entity.ReferralReward;
@@ -185,6 +187,14 @@ public class UserRegistrationService {
             // step(s) instead of re-running full registration, which would duplicate
             // avatars/coins/family rows on every retry.
             return new Result(patchOnboardingProgress(existingUser, request), false);
+        }
+
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            try {
+                AccountEmailPolicy.requireAllowed(request.getEmail());
+            } catch (IllegalArgumentException e) {
+                throw new RegistrationException(e.getMessage());
+            }
         }
 
         // Username is optional but must be unique when provided.
