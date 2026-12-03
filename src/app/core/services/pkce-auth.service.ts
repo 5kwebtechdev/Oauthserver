@@ -365,7 +365,11 @@ export class PkceAuthService {
       if (audiences.length !== 1 || audiences[0] !== GOOGLE_AUTH_WEB_CLIENT_ID) {
         throw new NativeGoogleSignInError('Google sign-in configuration could not be verified (G-AUD). Please contact support.');
       }
-      if (!isTrustedAndroidGooglePresenter(claims.azp, environment.production)) {
+      // Preflight only (see above) - skipped in non-production builds so a CI debug keystore's
+      // SHA-1 (unregistered with the dev Android OAuth client, so Google stamps a different azp
+      // on the token) doesn't block testing. The server still independently verifies the token
+      // on exchange; this never relaxes anything in a production build.
+      if (environment.production && !isTrustedAndroidGooglePresenter(claims.azp, environment.production)) {
         throw new NativeGoogleSignInError('Google sign-in configuration could not be verified (G-ANDROID). Please contact support.');
       }
       if (claims.nonce !== googleNonce) {
