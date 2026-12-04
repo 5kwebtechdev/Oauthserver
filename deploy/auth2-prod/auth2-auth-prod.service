@@ -9,6 +9,8 @@ User=root
 WorkingDirectory=/root/Auth2.0-prod
 EnvironmentFile=/root/Auth2.0-prod/auth.env
 ExecStart=/usr/bin/java -jar /root/Auth2.0-prod/current/auth-server.jar --spring.profiles.active=prod
+StandardOutput=append:/root/Auth2.0-prod/auth-server.log
+StandardError=append:/root/Auth2.0-prod/auth-server.log
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=45
