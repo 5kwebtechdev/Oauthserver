@@ -101,8 +101,18 @@ public class RegisterController {
     public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request,
                                                         HttpServletRequest httpRequest,
                                                         HttpServletResponse httpResponse) {
+        String requestId = java.util.UUID.randomUUID().toString().substring(0, 8);
+        String identifier = StringUtils.hasText(request.getEmail()) ? request.getEmail() : request.getPhone();
+        String proof = StringUtils.hasText(request.getGoogleIdToken()) ? "googleIdToken"
+                : StringUtils.hasText(request.getOtp()) ? "otp" : "none";
+        log.info("[register][requestId={}] received: identifier='{}' relationship={} hasName={} "
+                        + "hasUsername={} proof={} remoteAddr={}",
+                requestId, identifier, request.getRelationship(), StringUtils.hasText(request.getName()),
+                StringUtils.hasText(request.getUsername()), proof, httpRequest.getRemoteAddr());
+
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
+            log.info("[register][requestId={}] rejected: phone_already_registered", requestId);
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "phone_already_registered",
                     "message", "This phone number is already linked to another account."));
@@ -110,18 +120,23 @@ public class RegisterController {
         try {
             verifyIdentifierOwnership(request);
         } catch (BadCredentialsException e) {
+            log.info("[register][requestId={}] rejected: verification_failed - {}", requestId, e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "verification_failed", "message", e.getMessage()));
         }
+
+        backfillNameIfMissing(request, requestId);
 
         UserRegistrationService.Result result;
         try {
             result = registrationService.register(request);
         } catch (UserRegistrationService.RegistrationException e) {
+            log.info("[register][requestId={}] rejected: registration_failed - {}", requestId, e.getMessage());
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "registration_failed", "message", e.getMessage()));
         } catch (IllegalStateException e) {
             // Writes are switched off on this deployment.
+            log.warn("[register][requestId={}] rejected: registration_disabled - {}", requestId, e.getMessage());
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "registration_disabled", "message", e.getMessage()));
         }
@@ -137,7 +152,46 @@ public class RegisterController {
                 userDetails, httpRequest, httpResponse));
         body.put("newUser", result.newlyCreated());
 
+        log.info("[register][requestId={}] success: userId={} identifier='{}' newUser={} proof={}",
+                requestId, result.user().getId(), identifier, result.newlyCreated(), proof);
+
         return ResponseEntity.status(result.newlyCreated() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
+    }
+
+    /**
+     * The web Google sign-up flow sometimes requests only the "email" scope, so its ID token
+     * carries no "name" claim - and the FE form for that path doesn't collect one either, so the
+     * request arrives with no name at all even though the identity is genuinely proven. Rather
+     * than hard-reject an otherwise-valid, Google-proven registration over a missing display
+     * name, fall back first to the token's own "name" claim (native/mobile Google sign-up, which
+     * does request "profile", already has one and is unaffected), then to the username already
+     * being submitted. A request that already has a name is never touched.
+     */
+    private void backfillNameIfMissing(RegisterRequest request, String requestId) {
+        if (StringUtils.hasText(request.getName())) {
+            return;
+        }
+        if (StringUtils.hasText(request.getGoogleIdToken())) {
+            try {
+                String googleName = googleIdentityVerifier.verify(request.getGoogleIdToken())
+                        .getClaimAsString("name");
+                if (StringUtils.hasText(googleName)) {
+                    request.setName(googleName);
+                    log.info("[register][requestId={}] name backfilled from Google token claim", requestId);
+                    return;
+                }
+            } catch (Exception e) {
+                // Identity was already verified above; a second failure here just means there's
+                // no usable name claim on the token, so fall through to the username fallback.
+                log.debug("[register][requestId={}] could not re-read Google token for name backfill: {}",
+                        requestId, e.getMessage());
+            }
+        }
+        if (StringUtils.hasText(request.getUsername())) {
+            request.setName(request.getUsername());
+            log.info("[register][requestId={}] name backfilled from username (no name provided, "
+                    + "no usable Google name claim)", requestId);
+        }
     }
 
     /**

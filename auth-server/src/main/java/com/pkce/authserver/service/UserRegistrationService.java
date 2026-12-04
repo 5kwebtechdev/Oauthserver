@@ -184,7 +184,10 @@ public class UserRegistrationService {
             // Onboarding is still in progress for this email/phone: patch just the newly-completed
             // step(s) instead of re-running full registration, which would duplicate
             // avatars/coins/family rows on every retry.
-            return new Result(patchOnboardingProgress(existingUser, request), false);
+            User patched = patchOnboardingProgress(existingUser, request);
+            log.info("Resumed onboarding for existing SuperMeApp user {} ({}), step now {}",
+                    patched.getId(), patched.getName(), patched.getOnboardingStep());
+            return new Result(patched, false);
         }
 
         // Username is optional but must be unique when provided.
@@ -304,7 +307,10 @@ public class UserRegistrationService {
             });
         }
 
-        log.info("Registered new SuperMeApp user {} ({})", savedUser.getId(), savedUser.getName());
+        log.info("Registered new SuperMeApp user {} ({}) email={} phone={} relationship={} "
+                        + "viaReferral={} onboardingStep={}",
+                savedUser.getId(), savedUser.getName(), savedUser.getEmail(), savedUser.getPhone(),
+                relationship, referrer != null, savedUser.getOnboardingStep());
         return new Result(savedUser, true);
     }
 
