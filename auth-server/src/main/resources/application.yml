@@ -242,3 +242,8 @@ app:
 logging:
   level:
     org.springframework.security: INFO
+    # Surfaces every existing log.debug(...) call across the app's own code - request/response
+    # logging itself runs at INFO regardless (see GlobalRequestLoggingFilter), this just makes
+    # sure nothing in com.pkce.authserver is silently dropped below that. Third-party/framework
+    # loggers are left at their defaults to avoid Hibernate/Tomcat DEBUG noise.
+    com.pkce.authserver: DEBUG
