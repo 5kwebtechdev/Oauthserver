@@ -110,19 +110,22 @@ public class RegisterController {
                 requestId, identifier, request.getRelationship(), StringUtils.hasText(request.getName()),
                 StringUtils.hasText(request.getUsername()), proof, httpRequest.getRemoteAddr());
         // Full payload, field by field, for RCA - never the raw request as a single log.info(request)
-        // (Lombok's @Data toString() would print the plaintext password and full tokens). password is
-        // reported only as present/absent; otp and googleIdToken are truncated, same convention as
-        // UserInfoAccessTokenResponseCustomizer uses for access/refresh tokens.
+        // (Lombok's @Data toString() would print the plaintext password and full tokens). password
+        // and otp are real secrets (a 4-6 digit otp is fully guessable/identifiable even "truncated",
+        // unlike a long token) so both are reported only as present/absent; googleIdToken is merely
+        // truncated, same convention as UserInfoAccessTokenResponseCustomizer uses for access/refresh
+        // tokens, since seeing its first few characters is often enough to tell which client/flow
+        // issued it without exposing the whole token.
         log.info("[register][requestId={}] payload: name='{}' username='{}' gender='{}' relationship='{}' "
                         + "dateOfBirth={} email='{}' countryCode='{}' phone='{}' petName='{}' avatarName='{}' "
                         + "avatarImageName='{}' familyCode='{}' familyName='{}' referralCode='{}' asChild={} "
-                        + "unlockPotential={} hasPassword={} otp={} googleIdToken={}",
+                        + "unlockPotential={} hasPassword={} hasOtp={} googleIdToken={}",
                 requestId, request.getName(), request.getUsername(), request.getGender(),
                 request.getRelationship(), request.getDateOfBirth(), request.getEmail(), request.getCountryCode(),
                 request.getPhone(), request.getPetName(), request.getAvatarName(), request.getAvatarImageName(),
                 request.getFamilyCode(), request.getFamilyName(), request.getReferralCode(), request.getAsChild(),
                 request.getUnlockPotential(), StringUtils.hasText(request.getPassword()),
-                truncate(request.getOtp()), truncate(request.getGoogleIdToken()));
+                StringUtils.hasText(request.getOtp()), truncate(request.getGoogleIdToken()));
 
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
