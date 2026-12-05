@@ -4,6 +4,7 @@ import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.security.AdminLoginContextFilter;
 import com.pkce.authserver.service.GoogleLoginService;
 import com.pkce.authserver.service.GoogleSignupHandoffService;
+import com.pkce.authserver.service.RegistrationEventLogService;
 import com.pkce.authserver.service.SessionLoginHelper;
 import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.dto.RegisterRequest;
@@ -46,6 +47,7 @@ public class GoogleLoginController {
     private final SessionLoginHelper sessionLoginHelper;
     private final UserRegistrationService userRegistrationService;
     private final GoogleSignupHandoffService googleSignupHandoffService;
+    private final RegistrationEventLogService registrationEventLogService;
 
     @PostMapping("/google-login")
     public ResponseEntity<Map<String, Object>> googleLogin(@Valid @RequestBody GoogleLoginRequest request,
@@ -60,6 +62,8 @@ public class GoogleLoginController {
                     || AdminLoginContextFilter.currentAdminClient() == AdminLoginContextFilter.AdminClient.ANDROID_APP) {
                 // Google does not disclose DOB, gender or family role. Ask the FE to collect those
                 // real values before creating a SuperMe account; never invent profile data.
+                registrationEventLogService.record(identity.email(), "GOOGLE_TOKEN_VERIFIED", true,
+                        "registration_required: profile incomplete", null);
                 Map<String, Object> body = new HashMap<>();
                 body.put("error", "registration_required");
                 body.put("message", "Complete your profile to finish Google sign-in");
@@ -77,10 +81,14 @@ public class GoogleLoginController {
                 UserRegistrationService.Result registration = userRegistrationService.register(
                         registrationRequest(request, identity));
                 result = new GoogleLoginService.Result(registration.user(), registration.newlyCreated(), identity.providerId());
+                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", true,
+                        registration.newlyCreated() ? "newUser" : "existingUser", null);
             } catch (UserRegistrationService.RegistrationException e1) {
+                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), null);
                 return ResponseEntity.badRequest().body(Map.of(
                         "error", "registration_failed", "message", e1.getMessage()));
             } catch (IllegalStateException e1) {
+                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), null);
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
                         "error", "registration_disabled", "message", e1.getMessage()));
             }
@@ -120,6 +128,9 @@ public class GoogleLoginController {
                     httpRequest.getRequestId(), e);
             throw e;
         }
+
+        registrationEventLogService.record(result.user.getEmail(), "GOOGLE_LOGIN", true,
+                result.newlyCreated ? "newUser" : "existingUser", null);
 
         // Not Map.of: it throws NPE on a null value, and 45 of the live accounts have no email.
         Map<String, Object> body = new HashMap<>();

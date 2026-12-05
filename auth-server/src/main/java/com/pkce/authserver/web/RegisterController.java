@@ -4,6 +4,7 @@ import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.EmailService;
 import com.pkce.authserver.service.GoogleIdentityVerifier;
 import com.pkce.authserver.service.OtpService;
+import com.pkce.authserver.service.RegistrationEventLogService;
 import com.pkce.authserver.service.SecurityEventService;
 import com.pkce.authserver.service.SecurityEventType;
 import com.pkce.authserver.service.SessionLoginHelper;
@@ -60,6 +61,7 @@ public class RegisterController {
     private final EmailService emailService;
     private final TurnstileVerificationService turnstileVerificationService;
     private final SecurityEventService securityEventService;
+    private final RegistrationEventLogService registrationEventLogService;
 
     /**
      * Emails a one-time code to an address that does not have an account yet - SuperMeBE's
@@ -85,6 +87,8 @@ public class RegisterController {
         if (!alreadyRegistered) {
             emailService.sendOtpEmail(request.email(), otpService.issue(OTP_PURPOSE, request.email()));
         }
+        registrationEventLogService.record(request.email(), "OTP_REQUESTED", !alreadyRegistered,
+                alreadyRegistered ? "already registered" : null, null);
 
         return ResponseEntity.ok(Map.of(
                 "alreadyRegistered", alreadyRegistered,
@@ -101,8 +105,12 @@ public class RegisterController {
     public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request,
                                                         HttpServletRequest httpRequest,
                                                         HttpServletResponse httpResponse) {
+        String identifier = StringUtils.hasText(request.getEmail()) ? request.getEmail() : request.getPhone();
+        boolean viaGoogle = StringUtils.hasText(request.getGoogleIdToken());
+
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
+            registrationEventLogService.record(identifier, "REGISTER", false, "phone_already_registered", null);
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "phone_already_registered",
                     "message", "This phone number is already linked to another account."));
@@ -110,18 +118,24 @@ public class RegisterController {
         try {
             verifyIdentifierOwnership(request);
         } catch (BadCredentialsException e) {
+            registrationEventLogService.record(identifier, viaGoogle ? "GOOGLE_TOKEN_VERIFIED" : "OTP_VERIFIED",
+                    false, e.getMessage(), null);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "verification_failed", "message", e.getMessage()));
         }
+        registrationEventLogService.record(identifier, viaGoogle ? "GOOGLE_TOKEN_VERIFIED" : "OTP_VERIFIED",
+                true, null, null);
 
         UserRegistrationService.Result result;
         try {
             result = registrationService.register(request);
         } catch (UserRegistrationService.RegistrationException e) {
+            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), null);
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "registration_failed", "message", e.getMessage()));
         } catch (IllegalStateException e) {
             // Writes are switched off on this deployment.
+            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), null);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "registration_disabled", "message", e.getMessage()));
         }
@@ -136,6 +150,9 @@ public class RegisterController {
         body.put("redirectTo", sessionLoginHelper.establishSessionAndResolveRedirect(
                 userDetails, httpRequest, httpResponse));
         body.put("newUser", result.newlyCreated());
+
+        registrationEventLogService.record(identifier, "REGISTER", true,
+                result.newlyCreated() ? "newUser" : "existingUser", null);
 
         return ResponseEntity.status(result.newlyCreated() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
     }
