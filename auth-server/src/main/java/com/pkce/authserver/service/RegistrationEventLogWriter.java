@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * The actual write behind {@link RegistrationEventLogService#record}, split into its own bean so
@@ -22,6 +23,13 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 class RegistrationEventLogWriter {
 
+    // This JVM's default zone is UTC while SuperMeBE's own rows use LocalDateTime.now() in its
+    // JVM's IST default - explicit here so both services' rows land in the same wall-clock
+    // timezone and sort correctly together (confirmed live: without this, a Google step from
+    // 20:56 IST stored as 15:26 and sorted behind backend_otp rows from 20:54 IST in a
+    // "ORDER BY created_at DESC" query, even though the Google step happened two minutes later).
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+
     private final RegistrationEventLogRepository repository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -33,7 +41,7 @@ class RegistrationEventLogWriter {
                 .success(success)
                 .message(message)
                 .payload(payload)
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(IST))
                 .build());
     }
 }

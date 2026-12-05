@@ -14,6 +14,8 @@ import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.dto.RegisterRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +64,7 @@ public class RegisterController {
     private final TurnstileVerificationService turnstileVerificationService;
     private final SecurityEventService securityEventService;
     private final RegistrationEventLogService registrationEventLogService;
+    private final ObjectMapper objectMapper;
 
     /**
      * Emails a one-time code to an address that does not have an account yet - SuperMeBE's
@@ -107,10 +110,11 @@ public class RegisterController {
                                                         HttpServletResponse httpResponse) {
         String identifier = StringUtils.hasText(request.getEmail()) ? request.getEmail() : request.getPhone();
         boolean viaGoogle = StringUtils.hasText(request.getGoogleIdToken());
+        String payload = registerPayloadFor(request);
 
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
-            registrationEventLogService.record(identifier, "REGISTER", false, "phone_already_registered", null);
+            registrationEventLogService.record(identifier, "REGISTER", false, "phone_already_registered", payload);
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "phone_already_registered",
                     "message", "This phone number is already linked to another account."));
@@ -130,12 +134,12 @@ public class RegisterController {
         try {
             result = registrationService.register(request);
         } catch (UserRegistrationService.RegistrationException e) {
-            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), null);
+            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), payload);
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "registration_failed", "message", e.getMessage()));
         } catch (IllegalStateException e) {
             // Writes are switched off on this deployment.
-            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), null);
+            registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), payload);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "registration_disabled", "message", e.getMessage()));
         }
@@ -152,7 +156,7 @@ public class RegisterController {
         body.put("newUser", result.newlyCreated());
 
         registrationEventLogService.record(identifier, "REGISTER", true,
-                result.newlyCreated() ? "newUser" : "existingUser", null);
+                result.newlyCreated() ? "newUser" : "existingUser", payload);
 
         return ResponseEntity.status(result.newlyCreated() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
     }
@@ -187,5 +191,36 @@ public class RegisterController {
 
         throw new BadCredentialsException(
                 "Registration needs proof of the email: send either 'otp' or 'googleIdToken'");
+    }
+
+    // Every field of the request except real secrets (password reported as present/absent only,
+    // otp/googleIdToken omitted entirely - they're proof-of-ownership tokens, not profile data,
+    // and this app's own [register][requestId=...] payload log never prints them either). Built
+    // via Jackson/a Map rather than manual string concatenation so a value containing a quote or
+    // backslash (e.g. a family name) can't break the JSON.
+    private String registerPayloadFor(RegisterRequest request) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("name", request.getName());
+        fields.put("username", request.getUsername());
+        fields.put("gender", request.getGender());
+        fields.put("relationship", request.getRelationship());
+        fields.put("dateOfBirth", request.getDateOfBirth());
+        fields.put("hasPassword", StringUtils.hasText(request.getPassword()));
+        fields.put("petName", request.getPetName());
+        fields.put("avatarName", request.getAvatarName());
+        fields.put("avatarImageName", request.getAvatarImageName());
+        fields.put("familyCode", request.getFamilyCode());
+        fields.put("familyName", request.getFamilyName());
+        fields.put("referralCode", request.getReferralCode());
+        fields.put("asChild", request.getAsChild());
+        fields.put("unlockPotential", request.getUnlockPotential());
+        fields.put("email", request.getEmail());
+        fields.put("countryCode", request.getCountryCode());
+        fields.put("phone", request.getPhone());
+        try {
+            return objectMapper.writeValueAsString(fields);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 }

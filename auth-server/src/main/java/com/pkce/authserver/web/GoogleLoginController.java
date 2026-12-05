@@ -8,6 +8,8 @@ import com.pkce.authserver.service.RegistrationEventLogService;
 import com.pkce.authserver.service.SessionLoginHelper;
 import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.dto.RegisterRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -48,11 +51,13 @@ public class GoogleLoginController {
     private final UserRegistrationService userRegistrationService;
     private final GoogleSignupHandoffService googleSignupHandoffService;
     private final RegistrationEventLogService registrationEventLogService;
+    private final ObjectMapper objectMapper;
 
     @PostMapping("/google-login")
     public ResponseEntity<Map<String, Object>> googleLogin(@Valid @RequestBody GoogleLoginRequest request,
                                                              HttpServletRequest httpRequest,
                                                              HttpServletResponse httpResponse) {
+        String payload = googleLoginPayloadFor(request);
         GoogleLoginService.Result result;
         try {
             result = googleLoginService.verifyAndUpsert(request.idToken());
@@ -63,7 +68,7 @@ public class GoogleLoginController {
                 // Google does not disclose DOB, gender or family role. Ask the FE to collect those
                 // real values before creating a SuperMe account; never invent profile data.
                 registrationEventLogService.record(identity.email(), "GOOGLE_TOKEN_VERIFIED", true,
-                        "registration_required: profile incomplete", null);
+                        "registration_required: profile incomplete", payload);
                 Map<String, Object> body = new HashMap<>();
                 body.put("error", "registration_required");
                 body.put("message", "Complete your profile to finish Google sign-in");
@@ -82,13 +87,13 @@ public class GoogleLoginController {
                         registrationRequest(request, identity));
                 result = new GoogleLoginService.Result(registration.user(), registration.newlyCreated(), identity.providerId());
                 registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", true,
-                        registration.newlyCreated() ? "newUser" : "existingUser", null);
+                        registration.newlyCreated() ? "newUser" : "existingUser", payload);
             } catch (UserRegistrationService.RegistrationException e1) {
-                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), null);
+                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), payload);
                 return ResponseEntity.badRequest().body(Map.of(
                         "error", "registration_failed", "message", e1.getMessage()));
             } catch (IllegalStateException e1) {
-                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), null);
+                registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), payload);
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
                         "error", "registration_disabled", "message", e1.getMessage()));
             }
@@ -130,7 +135,7 @@ public class GoogleLoginController {
         }
 
         registrationEventLogService.record(result.user.getEmail(), "GOOGLE_LOGIN", true,
-                result.newlyCreated ? "newUser" : "existingUser", null);
+                result.newlyCreated ? "newUser" : "existingUser", payload);
 
         // Not Map.of: it throws NPE on a null value, and 45 of the live accounts have no email.
         Map<String, Object> body = new HashMap<>();
@@ -156,6 +161,30 @@ public class GoogleLoginController {
         return ResponseEntity.status(HttpStatus.GONE).body(Map.of(
                 "error", "google_signup_handoff_expired",
                 "message", "This Google signup link has expired. Please try Google sign-in again."));
+    }
+
+    // Every field except idToken itself (the proof, not profile data - same convention as
+    // RegisterController's own payload log never printing otp/googleIdToken). Built via
+    // Jackson/a Map so a value containing a quote or backslash can't break the JSON.
+    private String googleLoginPayloadFor(GoogleLoginRequest request) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("name", request.name());
+        fields.put("gender", request.gender());
+        fields.put("dateOfBirth", request.dateOfBirth());
+        fields.put("relationship", request.relationship());
+        fields.put("familyName", request.familyName());
+        fields.put("familyCode", request.familyCode());
+        fields.put("petName", request.petName());
+        fields.put("username", request.username());
+        fields.put("avatarImageName", request.avatarImageName());
+        fields.put("referralCode", request.referralCode());
+        fields.put("asChild", request.asChild());
+        fields.put("unlockPotential", request.unlockPotential());
+        try {
+            return objectMapper.writeValueAsString(fields);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     private boolean hasRegistrationProfile(GoogleLoginRequest request) {
