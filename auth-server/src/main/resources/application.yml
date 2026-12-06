@@ -88,6 +88,16 @@ spring:
             enable: true
             required: true
 
+management:
+  health:
+    mail:
+      # Adding spring-boot-starter-actuator (for the Admin Dashboard Service) auto-configures a
+      # mail health contributor that introspects the JavaMailSender bean - confirmed live that
+      # this breaks OtpEmailAsyncTest's context, which @MockBeans JavaMailSender
+      # ("Beans must not be empty" from MailHealthContributorAutoConfiguration against the mock).
+      # Not something we actually want monitored anyway.
+      enabled: false
+
 app:
   security:
     token:

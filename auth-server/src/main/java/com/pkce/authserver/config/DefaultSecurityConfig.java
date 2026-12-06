@@ -128,6 +128,10 @@ public class DefaultSecurityConfig {
                         // server. Each one does its own verification - an OTP for register, a
                         // password for login.
                         .requestMatchers("/v1/**").permitAll()
+                        // Admin Dashboard Service polling (health/metrics/env/loggers) - same
+                        // box, port 8090, no effect on real traffic. See application-prod.yml's
+                        // management.endpoints.web.exposure.include and spring.boot.admin.client.
+                        .requestMatchers("/actuator/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .cors((cors) -> cors.configurationSource(corsConfigurationSource()))

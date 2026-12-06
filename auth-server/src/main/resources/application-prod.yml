@@ -9,6 +9,27 @@ spring:
     user: ${DB_PRIMARY_USERNAME}
     password: ${DB_PRIMARY_PASSWORD}
 
+# Live HikariCP pool/JVM/health visibility via the Admin Dashboard Service (same box, port
+# 8090). No effect on real traffic - a one-way outbound registration/heartbeat call. Mirrors the
+# main backend's own registration; see that app's application-test.properties for the pattern.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,env,loggers
+  metrics:
+    enable:
+      hikaricp: true
+
+spring:
+  boot:
+    admin:
+      client:
+        url: http://187.127.142.16:8090/admin-dashboard
+        instance:
+          name: auth-server-dev
+          service-base-url: http://187.127.142.16:9000
+
 app:
   security:
     token:
