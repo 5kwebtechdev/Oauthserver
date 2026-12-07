@@ -76,13 +76,14 @@ jobs:
                   assert 'BOOT-INF/classes/application-prod.yml' in jar.namelist()
                   assert not any(p.endswith('.pem') or p.endswith('/.env') for p in jar.namelist())
           PY
+          # auth-server.jar is shipped separately for the Docker deploy step below,
+          # not through this systemd bundle (which now only manages resource-server).
           mkdir bundle
-          cp "$BACKEND_DIR/auth-server/target/auth-server.jar" bundle/
           cp "$BACKEND_DIR/resource-server/target/resource-server.jar" bundle/
           cp "$BACKEND_DIR"/deploy/auth2/* bundle/
           tar -czf auth2-deploy.tar.gz -C bundle .
 
-      - name: Deploy over SSH
+      - name: Deploy resource-server over SSH
         shell: bash
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
@@ -115,5 +116,107 @@ jobs:
           fi
           REMOTE
 
+      # auth-server runs as a Docker container (auth-dev, --network host) rather
+      # than a systemd-run jar - see deploy/auth2/deploy.sh's header comment for
+      # why this one isn't managed by that script anymore. --network host is
+      # required, not just convenient: AUTH_DB_URL and the management port both
+      # resolve to 127.0.0.1 inside auth.env, which a bridge network + published
+      # port can never reach from the host - confirmed live during the manual
+      # cutover. docker --env-file also doesn't strip quotes the way systemd's
+      # EnvironmentFile does, so auth.env's quoted JDBC URLs break Flyway unless
+      # sanitized into auth.docker.env first (also confirmed live).
+      - name: Deploy auth-server (Docker)
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/auth2_key
+          chmod 600 ~/.ssh/auth2_key
+          trap 'rm -f ~/.ssh/auth2_key' EXIT
+          ssh-keyscan -H "$SERVER_HOST" > ~/.ssh/auth2_known_hosts
+          ssh_opts=(-i ~/.ssh/auth2_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/auth2_known_hosts -o ConnectTimeout=15)
+
+          build_dir=/root/auth-dev-docker-build
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir/target"
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/target/"
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/Dockerfile" "$SERVER_USER@$SERVER_HOST:$build_dir/Dockerfile"
+
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" bash -s <<'REMOTE'
+          set -euo pipefail
+          deploy_dir=/root/Auth2.0
+          build_dir=/root/auth-dev-docker-build
+
+          [ -f "$deploy_dir/auth.env" ] || { echo "Missing $deploy_dir/auth.env"; exit 1; }
+          [ -r /root/privateKey.pem ] || { echo 'Missing /root/privateKey.pem'; exit 1; }
+          [ -r /root/publicKey.pem ] || { echo 'Missing /root/publicKey.pem'; exit 1; }
+
+          # Google signup registration runs on Auth2.0; enforce the intended
+          # account-write setting before starting the container.
+          if grep -q '^SUPERME_WRITES_ENABLED=' "$deploy_dir/auth.env"; then
+            sed -i 's/^SUPERME_WRITES_ENABLED=.*/SUPERME_WRITES_ENABLED=true/' "$deploy_dir/auth.env"
+          else
+            printf '\nSUPERME_WRITES_ENABLED=true\n' >> "$deploy_dir/auth.env"
+          fi
+
+          # docker --env-file does not strip surrounding quotes; auth.env quotes
+          # its JDBC URLs for systemd's EnvironmentFile, which does strip them.
+          sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)="(.*)"$/\1=\2/' "$deploy_dir/auth.env" > "$deploy_dir/auth.docker.env"
+          chmod 600 "$deploy_dir/auth.docker.env"
+
+          sudo docker build -t auth-dev:new "$build_dir"
+
+          if sudo docker inspect auth-dev:latest >/dev/null 2>&1; then
+            sudo docker tag auth-dev:latest auth-dev:backup
+          fi
+
+          sudo docker stop auth-dev >/dev/null 2>&1 || true
+          sudo docker rm auth-dev >/dev/null 2>&1 || true
+          sudo docker tag auth-dev:new auth-dev:latest
+
+          sudo docker run -d --name auth-dev \
+            --restart unless-stopped \
+            --network host \
+            --env-file "$deploy_dir/auth.docker.env" \
+            -v /root/privateKey.pem:/root/privateKey.pem:ro \
+            -v /root/publicKey.pem:/root/publicKey.pem:ro \
+            auth-dev:latest
+
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://127.0.0.1:9000/.well-known/openid-configuration >/dev/null && \
+               curl -fsS --max-time 3 http://127.0.0.1:9000/oauth2/jwks >/dev/null; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$healthy" = true ]; then
+            echo "=== auth-dev deployment successful ==="
+          else
+            echo "=== auth-dev failed to become healthy ==="
+            sudo docker logs auth-dev --tail 150 || true
+            if sudo docker inspect auth-dev:backup >/dev/null 2>&1; then
+              echo "Rolling back to previous image..."
+              sudo docker stop auth-dev >/dev/null 2>&1 || true
+              sudo docker rm auth-dev >/dev/null 2>&1 || true
+              sudo docker tag auth-dev:backup auth-dev:latest
+              sudo docker run -d --name auth-dev \
+                --restart unless-stopped \
+                --network host \
+                --env-file "$deploy_dir/auth.docker.env" \
+                -v /root/privateKey.pem:/root/privateKey.pem:ro \
+                -v /root/publicKey.pem:/root/publicKey.pem:ro \
+                auth-dev:latest
+              echo "Rollback completed"
+            fi
+            exit 1
+          fi
+          REMOTE
+
       - name: Deployment complete
-        run: echo 'Auth2.0 auth-server and resource-server deployed to /root/Auth2.0.'
+        run: echo 'Auth2.0 auth-server (Docker) and resource-server (systemd) deployed.'
