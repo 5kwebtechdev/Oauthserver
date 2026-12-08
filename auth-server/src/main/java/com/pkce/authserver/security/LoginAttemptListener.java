@@ -1,5 +1,6 @@
 package com.pkce.authserver.security;
 
+import com.pkce.authserver.logging.AuthFlowStepLogger;
 import com.pkce.authserver.service.LoginAttemptService;
 import com.pkce.authserver.service.SupermeUserLookup;
 import lombok.RequiredArgsConstructor;
@@ -30,12 +31,15 @@ public class LoginAttemptListener {
 
     private final SupermeUserLookup userLookup;
     private final LoginAttemptService loginAttemptService;
+    private final AuthFlowStepLogger stepLogger;
 
     @EventListener
     @Transactional
     public void onFailure(AuthenticationFailureBadCredentialsEvent event) {
         String identifier = event.getAuthentication().getName();
         String ip = remoteAddress(event.getAuthentication());
+        stepLogger.step("PASSWORD MATCH (form login)", "WEB/ADMIN", null, identifier, "FAILURE",
+                "bad credentials; ip=" + ip);
         userLookup.findByIdentifier(identifier)
                 .ifPresent(user -> loginAttemptService.recordFailure(Long.valueOf(user.getId()), identifier, ip));
     }
@@ -46,7 +50,10 @@ public class LoginAttemptListener {
         if (!(event.getAuthentication() instanceof UsernamePasswordAuthenticationToken)) {
             return;
         }
-        userLookup.findByIdentifier(event.getAuthentication().getName())
+        String identifier = event.getAuthentication().getName();
+        stepLogger.step("PASSWORD MATCH (form login)", "WEB/ADMIN", null, identifier, "SUCCESS",
+                "proceeding to /oauth2/authorize");
+        userLookup.findByIdentifier(identifier)
                 .ifPresent(user -> loginAttemptService.recordSuccess(Long.valueOf(user.getId())));
     }
 

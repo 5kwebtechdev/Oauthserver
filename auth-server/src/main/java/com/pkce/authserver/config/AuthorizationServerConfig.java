@@ -212,11 +212,14 @@ public class AuthorizationServerConfig {
 
     @Bean
     public OAuth2AuthorizationService authorizationService(DataSource dataSource,
-                                                             RegisteredClientRepository registeredClientRepository) {
+                                                             RegisteredClientRepository registeredClientRepository,
+                                                             com.pkce.authserver.logging.AuthClientClassifier clientClassifier,
+                                                             com.pkce.authserver.logging.AuthFlowStepLogger stepLogger) {
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         JdbcOAuth2AuthorizationService delegate =
                 new JdbcOAuth2AuthorizationService(jdbcTemplate, registeredClientRepository);
-        return new ReuseDetectingAuthorizationService(delegate, jdbcTemplate);
+        return new ReuseDetectingAuthorizationService(delegate, jdbcTemplate, registeredClientRepository,
+                clientClassifier, stepLogger);
     }
 
     @Bean

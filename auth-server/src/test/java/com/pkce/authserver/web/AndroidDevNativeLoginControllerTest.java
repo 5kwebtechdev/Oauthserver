@@ -58,7 +58,7 @@ class AndroidDevNativeLoginControllerTest {
         authorizations = mock(OAuth2AuthorizationService.class);
         turnstile = mock(TurnstileVerificationService.class);
         controller = new AndroidDevNativeLoginController(userLookup, passwords, encoder, clients,
-                authorizations, turnstile);
+                authorizations, turnstile, new com.pkce.authserver.logging.AuthFlowStepLogger());
         ReflectionTestUtils.setField(controller, "androidClientId", CLIENT_ID);
         ReflectionTestUtils.setField(controller, "issuer", "https://auth.supermeapp.com");
         client = RegisteredClient.withId(UUID.randomUUID().toString())

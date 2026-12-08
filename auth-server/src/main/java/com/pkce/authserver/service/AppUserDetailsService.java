@@ -4,6 +4,7 @@ import com.pkce.authserver.admindev.model.AdminDev;
 import com.pkce.authserver.admindev.model.AdminDevAccountStatus;
 import com.pkce.authserver.admindev.model.AdminPasswordDev;
 import com.pkce.authserver.admindev.repository.AdminDevRepository;
+import com.pkce.authserver.logging.AuthFlowStepLogger;
 import com.pkce.authserver.repository.UserPasswordRepository;
 import com.pkce.authserver.security.AdminLoginContextFilter;
 import com.pkce.authserver.superme.model.User;
@@ -48,6 +49,7 @@ public class AppUserDetailsService implements UserDetailsService {
     private final UserPasswordRepository userPasswordRepository;
     private final LoginAttemptService loginAttemptService;
     private final AdminDevRepository adminRepository;
+    private final AuthFlowStepLogger stepLogger;
 
     /**
      * A password that no PasswordEncoder can ever match, for the login paths where a password was
@@ -60,31 +62,54 @@ public class AppUserDetailsService implements UserDetailsService {
     @Override
     @Transactional
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        if (AdminLoginContextFilter.currentAdminClient() == AdminLoginContextFilter.AdminClient.ADMIN) {
+        AdminLoginContextFilter.AdminClient adminClient = AdminLoginContextFilter.currentAdminClient();
+        String clientType = adminClient == AdminLoginContextFilter.AdminClient.ADMIN ? "ADMIN"
+                : adminClient == AdminLoginContextFilter.AdminClient.ANDROID_APP ? "ANDROID" : "WEB";
+        stepLogger.step("CREDENTIALS SUBMITTED (form login)", clientType, null, identifier, "RECEIVED", null);
+
+        if (adminClient == AdminLoginContextFilter.AdminClient.ADMIN) {
             return loadAdminByIdentifier(identifier);
         }
 
         Optional<User> user = userLookup.findByIdentifier(identifier);
         if (user.isPresent()) {
-            String passwordHash = userPasswordRepository.findByUser(user.get())
-                    .map(UserPassword::getPassword)
-                    .orElseThrow(() -> new UsernameNotFoundException("User has no password set: " + identifier));
-
-            return toUserDetails(user.get(), identifier, passwordHash);
+            Optional<String> passwordHash = userPasswordRepository.findByUser(user.get())
+                    .map(UserPassword::getPassword);
+            if (passwordHash.isEmpty()) {
+                stepLogger.step("CREDENTIALS CHECKED (form login)", clientType, null, identifier,
+                        "FAILURE", "no password set for this account");
+                throw new UsernameNotFoundException("User has no password set: " + identifier);
+            }
+            stepLogger.step("USER FOUND, PASSWORD HASH LOADED (form login)", clientType, null, identifier,
+                    "SUCCESS", "password match is verified next by DaoAuthenticationProvider");
+            return toUserDetails(user.get(), identifier, passwordHash.get());
         }
 
+        stepLogger.step("CREDENTIALS CHECKED (form login)", clientType, null, identifier,
+                "FAILURE", "no account for this identifier");
         throw new UsernameNotFoundException("User not found: " + identifier);
     }
 
     private UserDetails loadAdminByIdentifier(String identifier) {
         AdminDev admin = adminRepository.findByEmail(identifier)
                 .or(() -> adminRepository.findByPhone(identifier))
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + identifier));
+                .orElseGet(() -> {
+                    stepLogger.step("CREDENTIALS CHECKED (admin form login)", "ADMIN", null, identifier,
+                            "FAILURE", "no admin account for this identifier");
+                    throw new UsernameNotFoundException("User not found: " + identifier);
+                });
 
         String passwordHash = Optional.ofNullable(admin.getPassword())
                 .map(AdminPasswordDev::getHashedPassword)
                 .filter(hash -> hash != null && !hash.isBlank())
-                .orElseThrow(() -> new UsernameNotFoundException("Admin has no password set: " + identifier));
+                .orElseGet(() -> {
+                    stepLogger.step("CREDENTIALS CHECKED (admin form login)", "ADMIN", null, identifier,
+                            "FAILURE", "admin account has no password set");
+                    throw new UsernameNotFoundException("Admin has no password set: " + identifier);
+                });
+
+        stepLogger.step("ADMIN FOUND, PASSWORD HASH LOADED (admin form login)", "ADMIN", null, identifier,
+                "SUCCESS", "password match is verified next by DaoAuthenticationProvider");
 
         boolean deleted = Boolean.TRUE.equals(admin.getDeleted());
         boolean inactive = admin.getStatus() != AdminDevAccountStatus.ACTIVE;

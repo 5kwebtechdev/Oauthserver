@@ -1,12 +1,16 @@
 package com.pkce.authserver.service;
 
+import com.pkce.authserver.logging.AuthClientClassifier;
+import com.pkce.authserver.logging.AuthFlowStepLogger;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -27,20 +31,32 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
 
     private final OAuth2AuthorizationService delegate;
     private final JdbcTemplate jdbcTemplate;
+    private final RegisteredClientRepository registeredClientRepository;
+    private final AuthClientClassifier clientClassifier;
+    private final AuthFlowStepLogger stepLogger;
 
-    public ReuseDetectingAuthorizationService(OAuth2AuthorizationService delegate, JdbcTemplate jdbcTemplate) {
+    public ReuseDetectingAuthorizationService(OAuth2AuthorizationService delegate, JdbcTemplate jdbcTemplate,
+                                               RegisteredClientRepository registeredClientRepository,
+                                               AuthClientClassifier clientClassifier,
+                                               AuthFlowStepLogger stepLogger) {
         this.delegate = delegate;
         this.jdbcTemplate = jdbcTemplate;
+        this.registeredClientRepository = registeredClientRepository;
+        this.clientClassifier = clientClassifier;
+        this.stepLogger = stepLogger;
     }
 
     @Override
     public void save(OAuth2Authorization authorization) {
-        recordSupersededRefreshTokenIfRotating(authorization);
+        OAuth2Authorization existing = delegate.findById(authorization.getId());
+        recordSupersededRefreshTokenIfRotating(authorization, existing);
+        logSaveStep(authorization, existing);
         delegate.save(authorization);
     }
 
     @Override
     public void remove(OAuth2Authorization authorization) {
+        logStep(authorization, "AUTHORIZATION REVOKED", "REVOKED", null);
         delegate.remove(authorization);
     }
 
@@ -66,8 +82,7 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
         return delegate.findByToken(token, tokenType);
     }
 
-    private void recordSupersededRefreshTokenIfRotating(OAuth2Authorization incoming) {
-        OAuth2Authorization existing = delegate.findById(incoming.getId());
+    private void recordSupersededRefreshTokenIfRotating(OAuth2Authorization incoming, OAuth2Authorization existing) {
         if (existing == null) {
             return;
         }
@@ -83,6 +98,52 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
         } catch (DuplicateKeyException ignored) {
             // already recorded - safe to ignore
         }
+    }
+
+    /**
+     * Every step of the authorization-code/token lifecycle passes through this one save() call,
+     * for every client (web, Android native, admin) and every grant - so this is the single place
+     * that can log the whole flow step by step: code issued, then exchanged for access+refresh
+     * tokens, then refreshed on each later call.
+     */
+    private void logSaveStep(OAuth2Authorization incoming, OAuth2Authorization existing) {
+        boolean hadAccessToken = existing != null && existing.getAccessToken() != null;
+        boolean hasAccessToken = incoming.getAccessToken() != null;
+        boolean hadRefreshToken = existing != null && existing.getRefreshToken() != null;
+        String oldRefreshValue = existing == null ? null : tokenValue(existing);
+        String newRefreshValue = tokenValue(incoming);
+
+        String step;
+        String result;
+        if (existing == null && incoming.getToken(OAuth2AuthorizationCode.class) != null && !hasAccessToken) {
+            step = "AUTHORIZATION CODE ISSUED";
+            result = "SUCCESS";
+        } else if (!hadAccessToken && hasAccessToken) {
+            step = "AUTHORIZATION CODE EXCHANGED FOR ACCESS + REFRESH TOKEN";
+            result = "SUCCESS";
+        } else if (hadRefreshToken && oldRefreshValue != null && !oldRefreshValue.equals(newRefreshValue)) {
+            step = "ACCESS TOKEN REFRESHED (refresh token rotated)";
+            result = "SUCCESS";
+        } else {
+            step = "AUTHORIZATION SAVED";
+            result = "UPDATED";
+        }
+
+        logStep(incoming, step, result, null);
+    }
+
+    private void logStep(OAuth2Authorization authorization, String step, String result, String detail) {
+        String clientId = clientIdOf(authorization);
+        String clientType = clientClassifier.classify(clientId);
+        String grantType = authorization.getAuthorizationGrantType() == null
+                ? null : authorization.getAuthorizationGrantType().getValue();
+        String fullDetail = (detail == null ? "" : detail + "; ") + "grant_type=" + grantType;
+        stepLogger.step(step, clientType, clientId, authorization.getPrincipalName(), result, fullDetail);
+    }
+
+    private String clientIdOf(OAuth2Authorization authorization) {
+        var client = registeredClientRepository.findById(authorization.getRegisteredClientId());
+        return client == null ? null : client.getClientId();
     }
 
     private String findAuthorizationIdForSupersededToken(String token) {
