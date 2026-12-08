@@ -33,6 +33,18 @@ describe('Referral code on achievement PNG', () => {
     expect(fill.calls.mostRecent().args[3]).toBe(152);
   });
 
+  it('prepares a bounded native PNG without creating a blob URL', async () => {
+    const original = await artwork(1500, 2000);
+    const objectUrl = spyOn(URL, 'createObjectURL');
+    const result = await renderRankCardImage(original, 'NATIVE123', true);
+    expect(objectUrl).not.toHaveBeenCalled();
+    expect(result.type).toBe('image/png');
+    const bitmap = await createImageBitmap(result);
+    expect(bitmap.width).toBe(1080);
+    expect(bitmap.height).toBe(1440);
+    bitmap.close();
+  });
+
   it('fails clearly if the original PNG cannot be decoded', async () => {
     await expectAsync(renderRankCardImage(new Blob(['not-png'], { type: 'image/png' }), 'REALCODE'))
       .toBeRejectedWithError(/could not be decoded/);

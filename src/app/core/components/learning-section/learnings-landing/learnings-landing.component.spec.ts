@@ -1,6 +1,8 @@
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { SimpleChange } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { LearningCardData } from '../../../models/learning.models';
+import { LearningMainComponent } from '../learning-main/learning-main.component';
 import { LearningsLandingComponent } from './learnings-landing.component';
 
 describe('Learning landing revamp', () => {
@@ -10,6 +12,7 @@ describe('Learning landing revamp', () => {
   });
   function setup() {
     const learning = {
+      articleRead$: new Subject<string>(),
       hasLocallyCompletedArticle: jasmine.createSpy().and.returnValue(false),
       fetchLearningPage: jasmine.createSpy().and.callFake((type: string, page: number, progress: string, category: string) => {
         const records = type === 'QUIZ' ? [card(1, 'quiz'), card(2, 'quiz', true)] :
@@ -49,6 +52,43 @@ describe('Learning landing revamp', () => {
     component.ngOnDestroy();
   });
 
+  it('uses Quiz copy for search, loading and filtered empty results', () => {
+    const { component } = setup();
+    expect(component.searchLabel).toBe('Quiz');
+    expect(component.loadingLabel).toBe('Loading Quiz');
+    expect(component.noResultsLabel).toBe('No quizzes match');
+    expect(component.emptyState).toBeNull();
+    for (const [tab, label, noun] of [['articles', 'Article', 'articles'], ['masterclass', 'MasterClass', 'MasterClasses']] as const) {
+      component.tab = tab;
+      expect(component.searchLabel).toBe(label);
+      expect(component.loadingLabel).toBe('Loading ' + label);
+      expect(component.noResultsLabel).toBe(`No ${noun} match`);
+    }
+    expect(component.emptyState).toBe('masterclass');
+    component.query = 'unmatched';
+    expect(component.emptyState).toBeNull();
+  });
+
+  it('shows Back in the native app and returns through the existing navigation history', () => {
+    const native = spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
+    expect(setup().component.showBack).toBeTrue();
+    native.and.returnValue(false);
+    expect(setup().component.showBack).toBeFalse();
+
+    const navigation = {
+      getPreviousUrl: jasmine.createSpy().and.returnValue('/authed/shop'),
+      back: jasmine.createSpy()
+    };
+    const page = { navigation, goBackFromParentLearning: jasmine.createSpy() };
+    LearningMainComponent.prototype.goBackFromLearningLanding.call(page as unknown as LearningMainComponent);
+    expect(navigation.back).toHaveBeenCalledTimes(1);
+    expect(page.goBackFromParentLearning).not.toHaveBeenCalled();
+
+    navigation.getPreviousUrl.and.returnValue(null);
+    LearningMainComponent.prototype.goBackFromLearningLanding.call(page as unknown as LearningMainComponent);
+    expect(page.goBackFromParentLearning).toHaveBeenCalledTimes(1);
+  });
+
   it('hides an article from Pending immediately after a successful read, even with a stale feed row', () => {
     const { component, learning } = setup();
     component.tab = 'articles';
@@ -58,6 +98,28 @@ describe('Learning landing revamp', () => {
     learning.hasLocallyCompletedArticle.and.returnValue(true);
     expect(component.items).toEqual([]);
     expect(learning.hasLocallyCompletedArticle).toHaveBeenCalledWith(3, '9');
+  });
+
+  it('refreshes the open article list when the current user finishes reading', () => {
+    const { component, learning } = setup();
+    let read = false;
+    learning.fetchLearningPage.and.callFake((type, page, progress) => of({
+      page, totalPages: 1, totalPending: read ? 0 : 1, totalCompleted: read ? 1 : 0,
+      items: type === 'ARTICLE' && (read ? progress === 'COMPLETED' : progress === 'PENDING')
+        ? [card(3, 'article', read)] : []
+    }));
+    component.tab = 'articles';
+    component.ngOnInit();
+    expect(component.items.map(item => item.id)).toEqual([3]);
+
+    read = true;
+    learning.articleRead$.next('another-user');
+    expect(component.items.map(item => item.id)).toEqual([3]);
+    learning.articleRead$.next('9');
+    expect(component.items).toEqual([]);
+    component.chooseProgress('completed');
+    expect(component.items.map(item => item.id)).toEqual([3]);
+    component.ngOnDestroy();
   });
 
   it('uses matching original category icons and preserves other API artwork', () => {

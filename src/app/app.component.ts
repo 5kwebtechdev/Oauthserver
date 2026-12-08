@@ -17,6 +17,7 @@ import { CustomToastService, Toast } from './core/services/custom-toast.service'
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { App } from '@capacitor/app';
 import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { Share } from '@capacitor/share';
 
 interface InstallReferrerPlugin {
   getReferralCode(): Promise<{ code: string }>;
@@ -560,14 +561,19 @@ export class AppComponent implements OnInit, OnDestroy {
   async shareBadgeAchievement(): Promise<void> {
     if (!this.currentBadge) return;
     const text = this.currentBadge.shareMessage || `I earned the ${this.currentBadge.name} badge on SuperMeApp!`;
+    const details = { title: 'Badge Achieved', text };
     try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Badge Achieved', text });
+      if (this.isNativePlatform) {
+        await Share.share(details);
+      } else if (navigator.share) {
+        await navigator.share(details);
       } else {
-        await navigator.clipboard.writeText(text);
+        this.toastService.error('Sharing is unavailable in this browser.');
       }
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) console.warn('[Badge] Share unavailable', error);
+      const failure = error as { name?: string; message?: string } | undefined;
+      if (failure?.name === 'AbortError' || /cancel|dismiss/i.test(failure?.message || '')) return;
+      this.toastService.error('Unable to share this badge. Please try again.');
     }
   }
 

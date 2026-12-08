@@ -83,6 +83,11 @@ export class ParentLearningListingComponent implements OnInit, OnDestroy {
     this.parentUserId = this.authService.getUserId();
     this.selectedCategory = this.resolveInitialCategory();
     this.persistCategory(this.selectedCategory);
+    this.learningService.articleRead$.pipe(takeUntil(this.destroy$)).subscribe(userId => {
+      if (String(this.parentUserId) !== userId) return;
+      this.loadedCategories.delete('blogs');
+      if (this.selectedCategory === 'blogs') this.loadSelectedCategory(true);
+    });
     this.loadSelectedCategory();
   }
 

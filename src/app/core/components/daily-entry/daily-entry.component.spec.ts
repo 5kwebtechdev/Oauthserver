@@ -37,6 +37,45 @@ describe('Daily entry flow', () => {
     expect(api.claimRewardOverlay).toHaveBeenCalledOnceWith('reward-1');
   });
 
+  it('holds the visible wallet at its previous total and counts each landing', async () => {
+    const pill = document.createElement('button');
+    pill.className = 'coin-pill';
+    pill.innerHTML = '<img class="coin-pill-icon"><span>100</span>';
+    document.body.append(pill);
+    const accountCount = pill.querySelector('span')!;
+    const visibleCount = () => Array.from(pill.querySelectorAll('span'))
+      .find(span => span.style.display !== 'none')?.textContent;
+    api.claimRewardOverlay.and.callFake(() => {
+      accountCount.textContent = '105';
+      expect(visibleCount()).toBe('100');
+      return of({ eventId: 'reward-1', claimed: true, type: 'DAILY_LOGIN', dailyCoins: 5 });
+    });
+    status.getStreakStatus.and.returnValue(of({ coins: 105 }));
+    const celebrate = jasmine.createSpy().and.callFake(async options => {
+      expect(options.balance).toBe(100);
+      expect(visibleCount()).toBe('100');
+      options.onCoinLanded(0, 2);
+      expect(visibleCount()).toBe('102');
+      options.onCoinLanded(1, 3);
+      expect(visibleCount()).toBe('105');
+    });
+    const entry = new DailyEntryComponent(auth, api, status,
+      { url: '/home' } as any, { run: () => {} } as any, userService,
+      undefined, undefined, undefined, { unlockSound() {}, celebrate } as any);
+    try {
+      await entry.check();
+      expect(visibleCount()).toBe('100');
+      api.getHomeOverlay.and.returnValue(of({ hasOverlay: false }));
+      await entry.dismiss();
+      expect(celebrate).toHaveBeenCalledTimes(1);
+      expect(visibleCount()).toBe('105');
+      expect(pill.querySelectorAll('span').length).toBe(1);
+    } finally {
+      entry.ngOnDestroy();
+      pill.remove();
+    }
+  });
+
   it('waits for a tapped notification destination before checking the daily overlay', async () => {
     const destinationSettled$ = new Subject<void>();
     const navigation = { isOpeningDestination: true, destinationSettled$ };

@@ -15,7 +15,7 @@
         </span>
       </span>
       <span *ngIf="!guest" class="education-listing__fields">
-        <span *ngFor="let row of educationRows; let index = index"
+        <span *ngFor="let row of educationRows; let index = index; trackBy: trackEducationRow"
           class="education-listing__field" [class.education-listing__field--secondary]="index === 1"
           [class.education-listing__field--exam]="row.icon === 'exams'">
           <span class="education-listing__icon"><span><img [src]="'assets/figma/eduhub-cards/' + row.icon + '.svg'" alt=""></span></span>

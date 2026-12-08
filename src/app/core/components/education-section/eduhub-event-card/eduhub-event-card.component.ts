@@ -1,10 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { Share } from '@capacitor/share';
 import { ProfileImageComponent } from '../../profile-image/profile-image.component';
 import { EduHubEventEntityType, EduHubEventItem, EduHubEventsService } from '../../../services/eduhub-events.service';
 import { CoreService } from '../../../services/core.service';
-import { ShareLinkService } from '../../../services/share-link.service';
 
 @Component({
   selector: 'app-eduhub-event-card',
@@ -20,7 +18,7 @@ export class EduHubEventCardComponent {
   @Output() viewDetails = new EventEmitter<EduHubEventItem>();
   likeInProgress = false;
 
-  constructor(private events: EduHubEventsService, private core: CoreService, private shareLinks: ShareLinkService) {}
+  constructor(private events: EduHubEventsService, private core: CoreService) {}
 
   getImage(item: EduHubEventItem): string {
     return (item.imageUrls ?? []).find(url => typeof url === 'string' && url.trim())?.trim() ?? '';
@@ -71,19 +69,6 @@ export class EduHubEventCardComponent {
         this.core.triggerToasrt('Unable to update like. Please try again.', 'error');
       }
     });
-  }
-
-  async shareItem(item: EduHubEventItem): Promise<void> {
-    const name = this.getDisplayName(item);
-    const location = this.getLocation(item);
-    try {
-      await Share.share({ title: name, text: `View ${name}${location ? ` in ${location}` : ''} on SuperMe EduHub.`,
-        url: this.shareLinks.buildListingLink(this.entityType === 'Workshop' ? 'workshop' : 'event', item.id) });
-    } catch (error) {
-      if (!/cancel|dismiss|abort/i.test(String((error as Error)?.message ?? error))) {
-        this.core.triggerToasrt('Unable to share this listing. Please try again.', 'error');
-      }
-    }
   }
 
   private text(...values: Array<string | null | undefined>): string {

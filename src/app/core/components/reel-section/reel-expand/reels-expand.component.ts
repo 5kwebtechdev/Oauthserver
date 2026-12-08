@@ -3,7 +3,9 @@ import { CommonModule } from '@angular/common';
 import { ReelService } from '../../../services/reel.service';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ReelBookmarksService } from '../../../services/reel-bookmarks.service';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+const reelYoutubePlayer = registerPlugin<{ open(options: { videoId: string }): Promise<void> }>('ReelYoutubePlayer');
 
 @Component({
   selector: 'reels-expand',
@@ -23,6 +25,22 @@ export class ReelsExpandComponent implements OnInit, OnDestroy {
   public shareVisible = false;
   public videoProgress = 0;
   public optionsVisible = false;
+  public nativeYoutubeError = '';
+
+  async openNativeYoutube(videoId: string, event: Event): Promise<void> {
+    event.stopPropagation();
+    if (this.suppressNextMediaClick) {
+      this.suppressNextMediaClick = false;
+      return;
+    }
+
+    this.nativeYoutubeError = '';
+    try {
+      await reelYoutubePlayer.open({ videoId });
+    } catch {
+      this.nativeYoutubeError = 'The video player could not open. Please try again.';
+    }
+  }
   
   // play/pause state management
   public isPlaying = false;
@@ -141,13 +159,6 @@ export class ReelsExpandComponent implements OnInit, OnDestroy {
     return this.playlist && this.playlist[this.currentIndex] ? this.playlist[this.currentIndex] : null;
   }
 
-  private notifyReelViewed(): void {
-    const reelId = Number(this.current?.id);
-    if (Number.isFinite(reelId)) {
-      window.dispatchEvent(new CustomEvent('reelViewed', { detail: { id: reelId } }));
-    }
-  }
-
   close() {
     this.expanded = false;
     this.pauseVideo();
@@ -183,7 +194,6 @@ export class ReelsExpandComponent implements OnInit, OnDestroy {
     this.pauseVideo();
     this.prepareYoutubePlayer(this.current);
     this.refreshCurrentStatus();
-    this.notifyReelViewed();
     const videoEl = this.playerVideo && this.playerVideo.nativeElement;
     if (videoEl && this.current) {
       // iOS Safari only permits inline autoplay when the media is muted and
@@ -533,7 +543,9 @@ export class ReelsExpandComponent implements OnInit, OnDestroy {
     }
 
     const videoId = this.extractYoutubeVideoId(reel?.videoId || reel?.link || reel?.url);
-    if (!videoId) {
+    this.nativeYoutubeError = '';
+    reel.nativeYoutubeVideoId = Capacitor.getPlatform() === 'ios' ? videoId : undefined;
+    if (!videoId || reel.nativeYoutubeVideoId) {
       reel.youtubeEmbedUrl = null;
       return;
     }
@@ -543,7 +555,6 @@ export class ReelsExpandComponent implements OnInit, OnDestroy {
     }
 
     // Use the actual HTTP(S) embedding origin, including Android's localhost.
-    // Only custom-scheme WebViews need the public-origin fallback.
     const playerOrigin = /^https?:$/.test(window.location.protocol)
       ? window.location.origin
       : 'https://supermeapp.com';

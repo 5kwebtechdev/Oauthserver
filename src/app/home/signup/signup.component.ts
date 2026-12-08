@@ -650,6 +650,14 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
         this.step = 0.3;
       }
 
+      // Regular web signups choose a role before entering credentials.
+      if (!Capacitor.isNativePlatform() && this.step === 0.1
+          && !this.isOAuthSignup && !this.isManagedChildSignup && !this.currentRole) {
+        this.step = 1;
+        this.navigateToSignupStep(1);
+        return;
+      }
+
       // Step 2 is the profile/referral form itself. Do not hold its first
       // render behind a background onboarding refresh; the saved draft is
       // already restored synchronously above and the refresh is not needed to
@@ -1686,6 +1694,10 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     this.resetTransientStepUi();
     const queryParams: Record<string, string | number | boolean> = { step };
     if (reviewPrevious) queryParams['reviewPrevious'] = true;
+    if (!reviewPrevious && !Capacitor.isNativePlatform() && (step === 0.1 || step === 0.2 || step === 0.3)) {
+      const role = this.currentRole;
+      if (role) queryParams['role'] = role;
+    }
     if (this.isManagedChildSignup) {
       queryParams['role'] = 'child';
       queryParams['managedChild'] = true;
@@ -3322,7 +3334,13 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
 
       // First-launch users selected their role before entering credentials.
       // Other signup entry points still show role selection at this point.
-      const savedRole = sessionStorage.getItem('signup_role');
+      const savedRole = Capacitor.isNativePlatform()
+        ? sessionStorage.getItem('signup_role')
+        : this.currentRole || this.onboardingState.getSignupRole();
+      if (savedRole === 'child' || savedRole === 'parent' || savedRole === 'self') {
+        this.roleSelected = savedRole;
+        sessionStorage.setItem('signup_role', savedRole);
+      }
       this.navigateToSignupStep(savedRole ? 2 : 1);
     } else {
       this.passwordForm.markAllAsTouched();

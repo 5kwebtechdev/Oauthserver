@@ -3,6 +3,103 @@ import FirebaseMessaging
 import UIKit
 import Capacitor
 import UserNotifications
+import WebKit
+
+// Keep existing URL paths and MIME types when identical images share one file.
+private struct BundledMediaRouter: Capacitor.Router {
+    private struct Manifest: Decodable {
+        let entries: [String: String]
+    }
+
+    private var fallback = CapacitorRouter()
+    private var aliases: [String: String] = [:]
+    var basePath: String {
+        get { fallback.basePath }
+        set {
+            fallback.basePath = newValue
+            let url = URL(fileURLWithPath: newValue).appendingPathComponent("_superme-ios-media.json")
+            aliases = (try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)))?.entries ?? [:]
+        }
+    }
+
+    func route(for path: String) -> String {
+        guard let asset = aliases[path], asset.hasPrefix("assets/"),
+              (path as NSString).pathExtension.lowercased() == (asset as NSString).pathExtension.lowercased()
+        else { return fallback.route(for: path) }
+        return basePath + "/" + asset
+    }
+}
+
+@objc(SuperMeBridgeViewController)
+final class SuperMeBridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        bridge?.registerPluginInstance(ReelYoutubePlayerPlugin())
+    }
+
+    override func router() -> Capacitor.Router {
+        BundledMediaRouter()
+    }
+}
+
+@objc(ReelYoutubePlayerPlugin)
+final class ReelYoutubePlayerPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "ReelYoutubePlayerPlugin"
+    let jsName = "ReelYoutubePlayer"
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)].compactMap { $0 }
+
+    @objc func open(_ call: CAPPluginCall) {
+        guard let videoID = call.getString("videoId"),
+              videoID.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil,
+              let bundleID = Bundle.main.bundleIdentifier,
+              let url = URL(string: "https://www.youtube.com/embed/\(videoID)?autoplay=1&playsinline=1&rel=0")
+        else {
+            call.reject("Invalid YouTube player configuration")
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue("https://\(bundleID.lowercased())", forHTTPHeaderField: "Referer")
+        let playerRequest = request
+
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController, presenter.presentedViewController == nil else {
+                call.reject("The YouTube player could not be opened")
+                return
+            }
+
+            let player = ReelYoutubeViewController()
+            let navigation = UINavigationController(rootViewController: player)
+            navigation.modalPresentationStyle = .fullScreen
+            presenter.present(navigation, animated: true) {
+                player.webView.load(playerRequest)
+                call.resolve()
+            }
+        }
+    }
+}
+
+private final class ReelYoutubeViewController: UIViewController {
+    let webView: WKWebView = {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        return WKWebView(frame: .zero, configuration: configuration)
+    }()
+
+    override func loadView() {
+        view = webView
+        title = "Reel"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close, target: self, action: #selector(close)
+        )
+    }
+
+    @objc private func close() {
+        webView.stopLoading()
+        dismiss(animated: true)
+    }
+}
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {

@@ -77,6 +77,17 @@ describe('Journal read-only daily mood', () => {
     expect(body.get('emotions')).toBe('happy');
   });
 
+  it('celebrates a nested coin award even when the journal output route is already open', async () => {
+    const component = fixture.componentInstance;
+    const celebrate = spyOn(component['microReward'], 'celebrate').and.resolveTo();
+    TestBed.inject(Router).navigate = jasmine.createSpy().and.resolveTo(false);
+    http.post.and.returnValue(of({ data: { coinsAwarded: 10 } }));
+
+    await component.submit();
+
+    expect(celebrate).toHaveBeenCalledOnceWith(jasmine.objectContaining({ coins: 10, pill: 'floating' }));
+  });
+
   [
     { removed: 0, add: false, keep: null },
     { removed: 0, add: true, keep: null },

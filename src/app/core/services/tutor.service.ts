@@ -210,7 +210,9 @@ export class TutorService {
         }));
     }
 
-    getTutorsByEntityType(entityType: string, city?: string, includeSelectedLocation = true): Observable<Tutor[]> {
+    getTutorsByEntityType(
+        entityType: string, city?: string, includeSelectedLocation = true, country?: string
+    ): Observable<Tutor[]> {
         const normalizedType = String(entityType || '').trim().toUpperCase();
         const queryType = normalizedType === 'INDIVIDUAL' ? 'TUTOR' : normalizedType;
         let params = new HttpParams().set('entityType', queryType);
@@ -221,6 +223,7 @@ export class TutorService {
             }
         }
         if (selectedCity) params = params.delete('state').set('location', selectedCity);
+        if (country) params = params.set('country', country);
         return this.http.get<any>(`${this.apiUrl}/tutors`, {
             headers: this.getHeaders(),
             params

@@ -1,6 +1,11 @@
 @use "../listing-card";
 :host {display:block;min-width:0;}
 
+.education-listing__photo app-profile-image.eduhub-fallback {
+  transform: none;
+}
+
+
 // Reserve the same venue space for unlocked addresses and locked venue hints.
 .education-listing__field--venue {
   min-height: 48px;

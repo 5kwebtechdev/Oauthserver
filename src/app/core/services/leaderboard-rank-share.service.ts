@@ -4,7 +4,7 @@ import { Directory, Filesystem, WriteFileOptions, WriteFileResult } from '@capac
 import { Share, ShareOptions, ShareResult } from '@capacitor/share';
 import { firstValueFrom, timeout } from 'rxjs';
 
-import { renderRankCardImage } from './rank-card-image';
+import { rankCardBase64, renderRankCardImage } from './rank-card-image';
 import { AuthService } from './auth.service';
 import { CoinLeaderboardService } from './coin-leaderboard.service';
 
@@ -150,7 +150,7 @@ export class LeaderboardRankShareService {
   }
 
   private personalizeImage(image: Blob, code: string): Promise<Blob> {
-    return renderRankCardImage(image, code);
+    return renderRankCardImage(image, code, Capacitor.isNativePlatform());
   }
 
   private async loadImage(card: string): Promise<Blob> {
@@ -199,11 +199,6 @@ iOS: https://go.supermeapp.com/apple-early-access
   }
 
   private base64(image: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = () => reject(new Error('Your achievement image could not be prepared. Please try again.'));
-      reader.readAsDataURL(image);
-    });
+    return rankCardBase64(image);
   }
 }

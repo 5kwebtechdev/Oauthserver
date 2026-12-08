@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -23,6 +23,7 @@ interface ReelItem {
   tags: string;
   image: string;
   avatar: string;
+  isOfficial: boolean;
   video: string;
   aiGenerated?: boolean;
   saved: boolean;
@@ -39,7 +40,7 @@ interface ReelItem {
   standalone: true,
   imports: [CommonModule, IonicModule, ReelsExpandComponent]
 })
-export class ReelCategoryComponent implements OnInit, OnDestroy {
+export class ReelCategoryComponent implements OnInit {
   readonly categories: ReelCategory[] = [
     { label: 'Education', icon: 'assets/figma/reels/categories/education.webp' },
     { label: 'How-to', icon: 'assets/figma/reels/categories/how-to.webp' },
@@ -62,8 +63,6 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
 
   selectedCategory = 'All';
   searchTerm = '';
-  private readonly watchedReelIds = new Set<number>();
-  private boundReelViewed?: EventListener;
 
   constructor(
     private readonly router: Router,
@@ -73,19 +72,7 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.boundReelViewed = ((event: Event) => this.markReelAsWatched(event as CustomEvent<{ id?: number }>)) as EventListener;
-    window.addEventListener('reelViewed', this.boundReelViewed);
     this.loadReels();
-  }
-
-  ngOnDestroy(): void {
-    if (this.boundReelViewed) {
-      window.removeEventListener('reelViewed', this.boundReelViewed);
-    }
-  }
-
-  get hasWatchedAllReels(): boolean {
-    return this.slides.length > 0 && this.slides.every(reel => this.watchedReelIds.has(reel.id));
   }
 
   get filteredSlides(): ReelItem[] {
@@ -178,13 +165,6 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
     });
   }
 
-  private markReelAsWatched(event: CustomEvent<{ id?: number }>): void {
-    const reelId = Number(event.detail?.id);
-    if (Number.isFinite(reelId) && this.slides.some(reel => reel.id === reelId)) {
-      this.watchedReelIds.add(reelId);
-    }
-  }
-
   private toReelItem(reel: YoutubeReel): ReelItem {
     const source = reel as Record<string, unknown>;
     const videoId = String(reel.videoId || '').trim();
@@ -199,6 +179,7 @@ export class ReelCategoryComponent implements OnInit, OnDestroy {
     return {
       id: reel.id,
       videoId,
+      isOfficial: source['createdBy'] === 'SuperMeApp',
       category,
       author,
       title,

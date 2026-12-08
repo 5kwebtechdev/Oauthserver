@@ -94,6 +94,7 @@ interface EduHubPreview {
   templateUrl: './tutor-card.component.html',
   styleUrls: ['./tutor-card.component.scss'],
   imports: [EduHubCategoryIconComponent,CommonModule, IonicModule, ProfileImageComponent, EduHubCitySelectorComponent, EduHubEventCardComponent, EduHubShopCardComponent, CounselorCardComponent, PgHostelCardComponent],
+  providers: [{ provide: EduHubCityService, useFactory: EduHubCityService.forHomePreview }, TutorService],
   standalone: true
 })
 export class TutorCardComponent implements OnInit, OnDestroy {
@@ -209,10 +210,19 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     const items = this.externalPreviews.get(this.selectedCategoryKey) || [];
     // PG / Hostels is already filtered by `city` on the dedicated API.
     // Some list responses omit display city, so do not hide valid records.
-    return (this.selectedCategoryKey === 'hostels'
-      ? items
-      : items.filter(item => this.matchesSelectedCity(item.location)))
-      .slice(0, this.maxTutors);
+    const local = this.selectedCategoryKey === 'hostels' ? items
+      : items.filter(item => this.matchesSelectedCity(item.location));
+    return (local.length ? local : this.onlineCounselorFallback).slice(0, this.maxTutors);
+  }
+
+  get onlineCounselorFallback(): EduHubPreview[] {
+    if (this.selectedCategoryKey !== 'counselors' || !this.homeCity || !this.cityService.tutorDirectoryFilter.country) return [];
+    const items = this.externalPreviews.get('counselors') ?? [];
+    if (items.some(item => this.matchesSelectedCity(item.location))) return [];
+    const state = this.cityService.state.trim().toLowerCase();
+    const isSameState = (item: EduHubPreview) => !!state && item.counselor?.state?.trim().toLowerCase() === state;
+    return items.filter(item => item.counselor?.contactModes?.includes('VIDEO_CALL'))
+      .sort((a, b) => Number(isSameState(b)) - Number(isSameState(a)));
   }
 
   get isExternalCategoryLoading(): boolean {
@@ -313,7 +323,8 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     }
     if (categoryKey === 'counselors') {
       // Use the same API and normalization as the full counselor directory.
-      this.subscriptions.add(this.tutorService.getTutorsByEntityType('COUNSELOR').subscribe({
+      const country = this.homeCity ? this.cityService.tutorDirectoryFilter.country : undefined;
+      this.subscriptions.add(this.tutorService.getTutorsByEntityType('COUNSELOR', undefined, !country, country).subscribe({
         next: counselors => {
           if (locationVersion !== this.externalLocationVersion) return;
           const previews = counselors
@@ -468,6 +479,30 @@ export class TutorCardComponent implements OnInit, OnDestroy {
         cached?.state
       ].filter(Boolean).join(' '));
     });
+  }
+
+  get homeLocationLabel(): string {
+    const onlineOnly = this.selectedCategoryKey === 'tutors'
+      ? this.showingOnlineFallback && this.visibleTutors.length > 0
+      : this.selectedCategoryKey === 'counselors' && this.onlineCounselorFallback.length > 0;
+    if (onlineOnly) {
+      const country = this.cityService.tutorDirectoryFilter.country;
+      return country ? `Online · ${country}` : 'Online';
+    }
+    if (this.homeCity) return this.homeCity;
+
+    const listings = this.selectedCategoryKey === 'tutors'
+      ? this.visibleTutors.map(item => this.tutorService.getTutorFromCache(item.id))
+      : this.selectedCategoryKey === 'academies'
+        ? this.visibleAcademies.map(item => this.academyProfiles.get(item.id))
+        : this.visibleExternalPreviews.map(item => item.hostel ?? item.counselor ?? item.source);
+
+    const names = new Map<string, string>();
+    for (const listing of listings) {
+      const name = listing?.city?.trim() || listing?.state?.trim();
+      if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+    }
+    return [...names.values()].join(', ');
   }
 
   private get homeCity(): string {
@@ -774,68 +809,28 @@ export class TutorCardComponent implements OnInit, OnDestroy {
 
   onViewAll(): void {
     if (this.selectedCategoryKey === 'hostels') {
-      void this.router.navigate(['/authed/education/pg-hostels'], { queryParams: this.cityService.filter });
+      void this.router.navigate(['/authed/education/pg-hostels']);
       return;
     }
     if (this.selectedCategoryKey === 'tutors') {
-      const visibleProfiles = this.visibleTutors
-        .map(tutor => this.tutorService.getTutorFromCache(tutor.id))
-        .filter((tutor): tutor is Tutor => !!tutor);
-      // Carry the exact Home selection into the full directory. This also
-      // protects native/Ionic navigation from recreating the destination
-      // before its shared-city subscription has emitted.
-      void this.router.navigate(['/authed/tutors'], {
-        queryParams: this.cityService.filter,
-        state: {
-          city: this.homeCity,
-          state: this.cityService.state,
-          directoryItems: visibleProfiles
-        }
-      });
+      void this.router.navigate(['/authed/tutors']);
       return;
     }
     if (this.isShopCategory) {
-      const shopDirectory: Record<'stationery' | 'book-stores' | 'sports-shops', { label: string; entityType: string }> = {
+      const shops = {
         stationery: { label: 'Stationery Shops', entityType: 'stationary' },
         'book-stores': { label: 'Book Stores', entityType: 'bookstore' },
         'sports-shops': { label: 'Sports Shops', entityType: 'sports' }
       };
-      const selectedShop = shopDirectory[this.selectedCategoryKey as keyof typeof shopDirectory];
-
-      // These are EduHub local-business listings, not the school ecommerce
-      // catalogue. Preserve the Home city so each full directory opens with
-      // matching results and remains independently changeable there.
-      void this.router.navigate(['/authed/education/shops'], {
-        queryParams: {
-          label: selectedShop.label,
-          entityType: selectedShop.entityType,
-          ...this.cityService.filter
-        },
-        state: this.cityService.filter
-      });
+      const category = this.selectedCategoryKey as keyof typeof shops;
+      void this.router.navigate(['/authed/education/shops'], { queryParams: shops[category] });
       return;
     }
     if (this.selectedCategoryKey === 'workshops' || this.selectedCategoryKey === 'events') {
-      void this.router.navigate([this.selectedCategory.route], {
-        queryParams: { ...this.cityService.filter, combined: 'true' }
-      });
+      void this.router.navigate([this.selectedCategory.route], { queryParams: { combined: 'true' } });
       return;
     }
-    if (this.selectedCategoryKey === 'academies') {
-      const visibleProfiles = this.visibleAcademies
-        .map(academy => this.academyProfiles.get(Number(academy.id)))
-        .filter((academy): academy is Tutor => !!academy);
-      void this.router.navigate([this.selectedCategory.route], {
-        queryParams: this.cityService.filter,
-        state: {
-          city: this.homeCity,
-          state: this.cityService.state,
-          directoryItems: visibleProfiles
-        }
-      });
-      return;
-    }
-    this.router.navigateByUrl(this.selectedCategory.route);
+    void this.router.navigateByUrl(this.selectedCategory.route);
   }
 
   onViewExternalDetails(listing: EduHubPreview): void {

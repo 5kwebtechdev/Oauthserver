@@ -1,6 +1,18 @@
+/** Convert binary image data without relying on WebView FileReader callbacks. */
+export async function rankCardBase64(artwork: Blob): Promise<string> {
+  const bytes = new Uint8Array(await artwork.arrayBuffer());
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  return btoa(binary);
+}
+
 /** Add the API referral code to the existing blank plaque without redrawing art. */
-export async function renderRankCardImage(artwork: Blob, referralCode: string): Promise<Blob> {
-  const url = URL.createObjectURL(artwork);
+export async function renderRankCardImage(artwork: Blob, referralCode: string, native = false): Promise<Blob> {
+  const url = native
+    ? `data:${artwork.type};base64,${await rankCardBase64(artwork)}`
+    : URL.createObjectURL(artwork);
   const image = new Image();
   const canvas = document.createElement('canvas');
   try {
@@ -10,11 +22,14 @@ export async function renderRankCardImage(artwork: Blob, referralCode: string): 
       image.onerror = () => { clearTimeout(timer); reject(new Error('Your achievement image could not be decoded. Please try again.')); };
       image.src = url;
     });
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
+    const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+    if (!longestSide) throw new Error('Your achievement image could not be decoded. Please try again.');
+    const scale = native ? Math.min(1, 1440 / longestSide) : 1;
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Your achievement image could not be prepared. Please try again.');
-    context.drawImage(image, 0, 0);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
     // All ten original exports share this plaque position, including the
     // smaller silver/blue exports. Coordinates scale with native resolution.
@@ -48,7 +63,7 @@ export async function renderRankCardImage(artwork: Blob, referralCode: string): 
     image.onload = null;
     image.onerror = null;
     image.src = '';
-    URL.revokeObjectURL(url);
+    if (!native) URL.revokeObjectURL(url);
     canvas.width = canvas.height = 0;
   }
 }

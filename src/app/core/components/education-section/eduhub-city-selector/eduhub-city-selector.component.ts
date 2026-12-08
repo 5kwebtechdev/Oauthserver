@@ -92,13 +92,8 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
       this.cdr.markForCheck();
     }));
 
-    // Home has no manual selector: resolve its location even if an old state
-    // selection was saved, without changing the Home URL or inner-page controls.
     if (this.automaticOnly) {
-      if (!this.cityService.isAutomaticLocation) {
-        this.markLocationPromptedThisSession();
-        void this.useCurrentLocation();
-      }
+      void this.resolveHomeLocation();
       return;
     }
 
@@ -139,6 +134,23 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     this.syncRouteLocation();
   }
 
+  private async resolveHomeLocation(): Promise<void> {
+    const version = this.manualSelectionVersion;
+    try {
+      const position = await this.locationService.getCurrentPosition();
+      if (version !== this.manualSelectionVersion) return;
+      const location = await firstValueFrom(this.locationApi.resolve({
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+      }));
+      if (version === this.manualSelectionVersion && location.source !== 'default' && location.city?.trim()) {
+        this.applyResolvedLocation(location);
+      }
+    } catch {
+      // Keep the Home preview unfiltered when the device location is unavailable.
+    }
+  }
+
   async useCurrentLocation(): Promise<void> {
     if (this.isDetectingLocation) return;
 
@@ -177,7 +189,7 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     this.cityService.applyResolvedLocation({
       city: location.city,
       country: country?.code || this.cityService.country,
-      state: state || location.state || 'Maharashtra',
+      state: state || location.state || (this.automaticOnly ? '' : 'Maharashtra'),
       source: location.source
     });
     this.syncRouteLocation();

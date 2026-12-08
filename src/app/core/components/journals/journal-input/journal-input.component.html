@@ -120,7 +120,7 @@
       </div>
     </section>
 
-    <button type="button" class="journal-save" [disabled]="!isPostEnabled" (click)="submit()">
+    <button #saveButton type="button" class="journal-save" [disabled]="!isPostEnabled" (click)="submit(saveButton)">
       <ion-spinner *ngIf="submitting" name="crescent"></ion-spinner>
       <ng-container *ngIf="!submitting">
         <img class="journal-save__check" src="assets/figma/journal/check.svg" alt="" aria-hidden="true" />

@@ -1,4 +1,5 @@
-import { AndroidTestAdComponent } from '../android-test-ad.component';
+import { LearningEmptyState, LearningEmptyStateComponent } from '../learning-empty-state.component';
+import { AndroidAdComponent } from '../android-ad.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
@@ -27,7 +28,7 @@ const emptyTab = (): TabContent => ({ categories: [], entries: [], loading: true
 @Component({
   selector: 'app-learnings-landing',
   standalone: true,
-  imports: [AndroidTestAdComponent, CommonModule, EduHubDirectorySearchComponent, IonicModule, SkeletonImageComponent, QuizBannerComponent, TopicBannerComponent],
+  imports: [LearningEmptyStateComponent, AndroidAdComponent, CommonModule, EduHubDirectorySearchComponent, IonicModule, SkeletonImageComponent, QuizBannerComponent, TopicBannerComponent],
   templateUrl: './learnings-landing.component.html',
   styleUrls: ['./learnings-landing.component.scss']
 })
@@ -36,6 +37,9 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
   @Input() refreshVersion = 0;
   @Output() tabChange = new EventEmitter<LearningsLandingTab>();
   @Output() openItem = new EventEmitter<LearningCardData>();
+  @Output() back = new EventEmitter<void>();
+
+  readonly showBack = Capacitor.isNativePlatform();
 
   readonly tabs = [
     { id: 'quizzes' as const, label: 'Quiz', icon: 'tab-quiz.webp' },
@@ -76,8 +80,16 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
     private readonly pets: PetAgeService
   ) {}
 
+  private articleReadChanges?: Subscription;
+
   ngOnInit(): void {
     this.petChanges = this.pets.petData$.subscribe(data => { this.pet = data.petType || 'panda'; });
+    this.articleReadChanges = this.learning.articleRead$.subscribe(userId => {
+      if (String(this.auth.getUserId()) !== userId) return;
+      delete this.totals.articles;
+      this.content.articles.categories = [];
+      if (this.tab === 'articles') this.reload();
+    });
     this.reload();
   }
 
@@ -91,9 +103,28 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
     this.pageRequest?.unsubscribe();
     this.requests?.unsubscribe();
     this.petChanges?.unsubscribe();
+    this.articleReadChanges?.unsubscribe();
   }
 
   get active(): TabContent { return this.content[this.tab]; }
+  get searchLabel(): string { return { quizzes: 'Quiz', articles: 'Article', masterclass: 'MasterClass' }[this.tab]; }
+  get loadingLabel(): string { return 'Loading ' + this.searchLabel; }
+  get filtered(): boolean { return !!(this.query || this.category || this.progress !== 'all'); }
+  get noResultsLabel(): string {
+    if (!this.filtered) return 'New articles will appear here once uploaded.';
+    const noun = { quizzes: 'quizzes', articles: 'articles', masterclass: 'MasterClasses' }[this.tab];
+    return `No ${noun} match`;
+  }
+
+  get emptyState(): LearningEmptyState | null {
+    if (this.query || (this.tab === 'quizzes' && this.filtered && !this.showBack)) return null;
+    if (this.progress === 'completed') return 'completed';
+    if (this.category) return this.progress === 'pending' ? 'pending' : null;
+    if (this.tab === 'quizzes') return 'quizzes';
+    if (this.tab === 'masterclass') return 'masterclass';
+    return this.progress === 'pending' ? 'pending' : null;
+  }
+
   get items(): LearningCardData[] {
     if (!this.query) {
       const items = this.unique(this.active.entries);

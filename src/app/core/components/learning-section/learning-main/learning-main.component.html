@@ -1,5 +1,5 @@
 <ng-container *ngIf="parentView; else nonParentLearningView">
-  <ion-content fullscreen class="parent-learning-content">
+  <ion-content fullscreen class="learning-scroll parent-learning-content">
     <main class="parent-learning-page">
       <header class="parent-learning-hero" [class.parent-learning-hero--detail]="selectedCategoryItem"
         [class.parent-learning-hero--root]="!selectedCategoryItem">
@@ -127,18 +127,21 @@
               <button type="button" (click)="retryParentLoad()">Retry</button>
             </div>
 
-            <div *ngIf="!categoryContentLoading && !categoryContentError && visibleParentContent.length === 0"
-              class="parent-screen-state">
-              <img *ngIf="currentPetCuriousImage" [src]="currentPetCuriousImage" [alt]="currentPetCuriousAlt">
-              <h2>No {{ parentStatus }} items</h2>
-              <p *ngIf="searchKeyword">Try another search term.</p>
-              <p *ngIf="!searchKeyword">Nothing is available for {{ selectedChild?.name || 'this child' }} yet.</p>
-              <button *ngIf="searchKeyword" type="button" (click)="clearSearch()">Clear search</button>
-            </div>
+            <ng-container *ngIf="!categoryContentLoading && !categoryContentError && visibleParentContent.length === 0">
+              <div *ngIf="searchKeyword; else learningsBlankState" class="parent-screen-state" aria-live="polite">
+                <img *ngIf="currentPetCuriousImage" [src]="currentPetCuriousImage" [alt]="currentPetCuriousAlt">
+                <h2>No {{ parentStatus }} items</h2>
+                <p>Try another search term.</p>
+                <button type="button" (click)="clearSearch()">Clear search</button>
+              </div>
+              <ng-template #learningsBlankState>
+                <app-learning-empty-state [variant]="parentStatus"></app-learning-empty-state>
+              </ng-template>
+            </ng-container>
 
             <div *ngIf="!categoryContentLoading && !categoryContentError && pagedParentContent.length"
               class="parent-learning-list">
-              <ng-container *ngFor="let item of pagedParentContent; let i = index">
+              <ng-container *ngFor="let item of pagedParentContent; let i = index; let last = last">
                 <article class="parent-learning-card-item"
                   [class.parent-learning-card-item--course]="item.type === 'masterclass'"
                   [class.parent-learning-card-item--completed]="getParentItemStatus(item) === 'completed'">
@@ -187,6 +190,8 @@
                     </div>
                   </div>
                 </article>
+                <app-android-ad *ngIf="(i === 3 || (last && i < 3)) && selectedCategory === 'masterclass' && (learningProfileAge ?? 0) >= 18"
+                  placement="masterclass" style="grid-column: 1 / -1"></app-android-ad>
                 <ad-banner *ngIf="i === 2" class="parent-learning-ad" screen="LEARNING"
                   variant="parent-learning" [age]="learningProfileAge"
                   [forUserId]="learningProfileUserId"></ad-banner>
@@ -209,9 +214,9 @@
 
 <ng-template #nonParentLearningView>
   <ng-container *ngIf="childView; else standardLearningView">
-    <ion-content fullscreen class="child-learning-content">
+    <ion-content fullscreen class="learning-scroll child-learning-content">
       <app-learnings-landing *ngIf="!selectedCategoryItem" [tab]="landingTab" [refreshVersion]="learningRefreshVersion"
-        (tabChange)="selectCategory($event)" (openItem)="openChildLearningItem($event)"></app-learnings-landing>
+        (back)="goBackFromLearningLanding()" (tabChange)="selectCategory($event)" (openItem)="openChildLearningItem($event)"></app-learnings-landing>
       <main *ngIf="selectedCategoryItem" class="child-learning-page">
         <header class="child-learning-hero" [class.child-learning-hero--detail]="selectedCategoryItem">
           <img class="child-learning-hero__background"
@@ -373,28 +378,21 @@
               <button type="button" (click)="onCategoryCardClick(selectedCategoryItem)">Retry</button>
             </div>
 
-            <div *ngIf="!categoryContentLoading && !categoryContentError && visibleParentContent.length === 0"
-              class="child-screen-state" [class.learnings-blank-state]="!searchKeyword" aria-live="polite">
-              <ng-container *ngIf="searchKeyword; else learningsBlankState">
+            <ng-container *ngIf="!categoryContentLoading && !categoryContentError && visibleParentContent.length === 0">
+              <div *ngIf="searchKeyword; else learningsBlankState" class="child-screen-state" aria-live="polite">
                 <img [src]="currentPetCuriousImage" [alt]="currentPetCuriousAlt">
                 <h2>No {{ parentStatus }} items</h2>
                 <p>Try another search term.</p>
                 <button type="button" (click)="clearSearch()">Clear search</button>
-              </ng-container>
+              </div>
               <ng-template #learningsBlankState>
-                <img [src]="parentStatus === 'pending'
-                  ? 'assets/figma/learnings-empty/pending-cleared.png'
-                  : 'assets/figma/learnings-empty/nothing-completed.png'" alt="" aria-hidden="true">
-                <h2>{{ parentStatus === 'pending' ? 'The whole list? Cleared. All of it.' : 'Nothing started yet!' }}</h2>
-                <p>{{ parentStatus === 'pending'
-                  ? 'You completed every learning content here. New contents on its way'
-                  : 'Complete your learning items to make them appear here.' }}</p>
+                <app-learning-empty-state [variant]="parentStatus"></app-learning-empty-state>
               </ng-template>
-            </div>
+            </ng-container>
 
             <div *ngIf="!categoryContentLoading && !categoryContentError && pagedParentContent.length"
               class="child-learning-list">
-              <ng-container *ngFor="let item of pagedParentContent; let i = index">
+              <ng-container *ngFor="let item of pagedParentContent; let i = index; let last = last">
                 <button type="button" class="child-learning-item"
                   [class.child-learning-item--course]="item.type === 'masterclass'"
                   (click)="openChildLearningItem(item)" [attr.aria-label]="'Open ' + item.title">
@@ -418,6 +416,8 @@
                     </span>
                   </span>
                 </button>
+                <app-android-ad *ngIf="(i === 3 || (last && i < 3)) && selectedCategory === 'masterclass' && (learningProfileAge ?? 0) >= 18"
+                  placement="masterclass" style="grid-column: 1 / -1"></app-android-ad>
                 <ad-banner *ngIf="i === 2" class="child-learning-ad"
                   [screen]="selectedCategory === 'articles' ? 'ARTICLES' : 'LEARNING'"
                   variant="parent-learning" [age]="learningProfileAge"
@@ -440,7 +440,7 @@
 </ng-template>
 
 <ng-template #standardLearningView>
-<ion-content fullscreen style="--padding-top: var(--sat)">
+<ion-content fullscreen class="learning-scroll" style="--padding-top: var(--sat)">
   <div class="content-page">
     <div class="content-main">
       <div class="card">

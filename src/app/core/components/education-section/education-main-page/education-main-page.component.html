@@ -40,6 +40,8 @@
 
             <app-second-hand-books-banner class="eduhub-books-banner"></app-second-hand-books-banner>
 
+            <app-android-ad *ngIf="filteredParentEduHubSections.length" placement="eduhub"></app-android-ad>
+
             <div class="parent-eduhub-sections">
                 <section class="parent-eduhub-section"
                     *ngFor="let section of filteredParentEduHubSections; trackBy: trackSection"

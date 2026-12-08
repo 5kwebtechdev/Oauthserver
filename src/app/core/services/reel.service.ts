@@ -14,6 +14,12 @@ export interface YoutubeReel {
   [key: string]: unknown;
 }
 
+export interface UploadedReel extends YoutubeReel {
+  createdBy: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt: string;
+}
+
 export interface ReelStatus {
   liked: boolean;
   likeCount: number;
@@ -74,6 +80,10 @@ export class ReelService {
           .map(({ reel }) => reel);
       })
     );
+  }
+
+  getMyReels(): Observable<UploadedReel[]> {
+    return this.http.get<UploadedReel[]>(`${this.endpoint}/me`, this.authOptions());
   }
 
   /** Categories are managed in the admin panel and intentionally public. */

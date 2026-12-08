@@ -1,0 +1,44 @@
+<button class="menu-toggle" type="button" aria-label="Open navigation" aria-haspopup="dialog" (click)="open()">
+  <span></span><span></span><span></span>
+</button>
+
+<dialog #menu class="menu" aria-label="SuperMeApp navigation">
+  <header>
+    <a class="brand" href="https://supermeapp.com/" (click)="openSite($event, '/')">
+      <img src="assets/Navigation/logged-out/logo.png" width="102" alt="SuperMeApp home">
+    </a>
+    <button class="header-signup" type="button" (click)="startSignup()">Sign Up</button>
+    <button class="menu-toggle close" type="button" aria-label="Close navigation" autofocus (click)="close()">
+      <span></span><span></span>
+    </button>
+  </header>
+
+  <nav aria-label="Browse SuperMeApp">
+    @for (item of items; track item.label; let index = $index) {
+      <div class="group">
+        <div class="row">
+          <a [href]="siteUrl(item.href)" (click)="openSite($event, item.href)">{{ item.label }}</a>
+          @if (item.items.length) {
+            <button class="expand" type="button" [attr.aria-label]="(expanded === item.label ? 'Hide ' : 'Show ') + item.label + ' links'"
+              [attr.aria-expanded]="expanded === item.label" [attr.aria-controls]="'guest-links-' + index"
+              (click)="expanded = expanded === item.label ? null : item.label">
+              <img src="assets/Navigation/logged-out/chevron.svg" width="16" height="16" alt="">
+            </button>
+          }
+        </div>
+        @if (item.items.length) {
+          <ul [id]="'guest-links-' + index" [hidden]="expanded !== item.label">
+            @for (link of item.items; track link.href) {
+              <li><a [href]="siteUrl(link.href)" (click)="openSite($event, link.href)">{{ link.label }}</a></li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    @if (navigationError()) { <p role="alert">{{ navigationError() }}</p> }
+  </nav>
+
+  <footer>
+    <button type="button" (click)="startSignup()">Sign Up</button>
+  </footer>
+</dialog>

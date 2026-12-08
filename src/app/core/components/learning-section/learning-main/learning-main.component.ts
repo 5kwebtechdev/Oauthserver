@@ -1,3 +1,5 @@
+import { LearningEmptyStateComponent } from '../learning-empty-state.component';
+import { AndroidAdComponent } from '../android-ad.component';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { Component, ElementRef, Input, OnInit, OnDestroy, NgZone, ViewChild } from '@angular/core';
@@ -41,7 +43,7 @@ type ParentLearningStatus = 'pending' | 'completed';
   templateUrl: './learning-main.component.html',
   styleUrls: ['./learning-main.component.scss'],
   standalone: true,
-  imports: [CommonModule, IonicModule, RouterModule, FormsModule, HttpClientModule, FooterComponent, SupermePetComponent, EmptyStateComponent, SkeletonImageComponent, LearningChallengeCardComponent, LearningArticleCardComponent, SectionComingSoonComponent, AdBannerComponent, LearningsLandingComponent],
+  imports: [LearningEmptyStateComponent, AndroidAdComponent, CommonModule, IonicModule, RouterModule, FormsModule, HttpClientModule, FooterComponent, SupermePetComponent, EmptyStateComponent, SkeletonImageComponent, LearningChallengeCardComponent, LearningArticleCardComponent, SectionComingSoonComponent, AdBannerComponent, LearningsLandingComponent],
   providers: [LearningService]
 })
 export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
@@ -375,6 +377,14 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
     if (normalized === 'puzzles') return 'quizzes';
     const validTabs: LearningCategoryTab[] = ['quizzes', 'articles', 'masterclass'];
     return validTabs.includes(normalized as LearningCategoryTab) ? (normalized as LearningCategoryTab) : null;
+  }
+
+  goBackFromLearningLanding(): void {
+    if (this.navigation.getPreviousUrl()) {
+      this.navigation.back();
+      return;
+    }
+    this.goBackFromParentLearning();
   }
 
   goBackFromParentLearning(): void {
@@ -775,17 +785,18 @@ export class LearningMainComponent implements OnInit, OnDestroy, ViewWillEnter {
         .subscribe({ error: () => undefined });
     }
     // Refresh the open category listing as well as its summary when returning
-    // from a quiz/puzzle. Ionic keeps this component alive in the navigation
+    // from a quiz, puzzle, or article. Ionic keeps this component alive in the navigation
     // stack, so without this refresh the completed item remains in Pending
     // until the user leaves the Learning screen and comes back again.
-    const completedChallengeId = Number((history as any)?.state?.completedChallengeId);
+    const completedKey = this.selectedCategory === 'articles' ? 'completedArticleId' : 'completedChallengeId';
+    const completedId = Number(history.state?.[completedKey]);
     if (this.selectedCategoryItem) {
       const selectedCategoryItem = this.selectedCategoryItem;
       this.onCategoryCardClick(selectedCategoryItem);
-      if (Number.isFinite(completedChallengeId) && completedChallengeId > 0) {
+      if (Number.isFinite(completedId) && completedId > 0) {
         this.parentStatus = 'completed';
         const nextHistoryState = { ...((history as any)?.state || {}) };
-        delete nextHistoryState.completedChallengeId;
+        delete nextHistoryState[completedKey];
         history.replaceState(nextHistoryState, document.title);
       }
       return;

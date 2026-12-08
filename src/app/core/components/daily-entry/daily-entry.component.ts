@@ -81,6 +81,30 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
   private referralBalance: Promise<number | null> | null = null;
   private rewardEventId: string | number | null = null;
   private destroyed = false;
+  private rewardPill?: { startingBalance: number | null; set: (balance: number) => void; release: () => void };
+
+  private holdRewardPill(): void {
+    this.releaseRewardPill();
+    if (!this.rewards) return;
+    const count = document.querySelector<HTMLElement>('.coin-pill:has(.coin-pill-icon) > span, .parent-coin-pill > span');
+    if (!count) return;
+    const display = count.style.display;
+    const digits = (count.textContent ?? '').trim().replace(/,/g, '');
+    const animated = document.createElement('span');
+    animated.textContent = count.textContent;
+    count.after(animated);
+    count.style.display = 'none';
+    this.rewardPill = {
+      startingBalance: /^\d+$/.test(digits) ? Number(digits) : null,
+      set: balance => { animated.textContent = balance.toLocaleString('en-IN'); },
+      release: () => { animated.remove(); count.style.display = display; },
+    };
+  }
+
+  private releaseRewardPill(): void {
+    this.rewardPill?.release();
+    this.rewardPill = undefined;
+  }
   private entryKey = '';
   private finishedKey = '';
   private lastAttempt = 0;
@@ -183,7 +207,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
   async check(): Promise<void> {
     if (this.blocked) return;
     const key = this.context();
-    if (key !== this.entryKey) { this.active = null; this.referralEvent = null; this.referralBalance = null; this.rewardEventId = null; this.entryKey = key; this.finishedKey = ''; this.lastAttempt = 0; }
+    if (key !== this.entryKey) { this.releaseRewardPill(); this.active = null; this.referralEvent = null; this.referralBalance = null; this.rewardEventId = null; this.entryKey = key; this.finishedKey = ''; this.lastAttempt = 0; }
     // New referrals can arrive after today's normal entry queue has finished.
     const retryInterval = key === this.finishedKey ? 30_000 : 10_000;
     if (!key || this.destinationOpening || this.busy || this.active || Date.now() - this.lastAttempt < retryInterval) return;
@@ -202,9 +226,13 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
         // Bonus coins are already celebrated by the reward/streak popup. Acknowledge
         // the queued overlay without showing a second Welcome sheet, then fetch the next.
         // Parents also skip other child/self daily prompts.
+        if (isParent && type === 'MOOD_PROMPT' && this.hasSeen(type)) {
+          this.finishedKey = key;
+          return;
+        }
         if (type === 'BONUS_COINS' || (isParent && type && type !== 'NONE' && !isReferralOverlay(type))) {
           await firstValueFrom(this.api.dismissHomeOverlay(type, undefined, true).pipe(timeout(15_000)));
-          if (this.destroyed || this.blocked || this.context() !== key) return;
+          if (this.destroyed || this.blocked || this.context() !== key) { this.releaseRewardPill(); return; }
           this.markSeen(type);
           continue;
         }
@@ -255,13 +283,15 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
           // may present this reward. Never retry-and-show on an uncertain claim.
           if (response.eventId == null || !String(response.eventId).trim()) return;
           if (this.hasSkippedClaim(response.eventId)) { this.finishedKey = key; return; }
+          this.holdRewardPill();
           let claim;
           try {
             claim = await firstValueFrom(this.api.claimRewardOverlay(response.eventId).pipe(timeout(15_000)));
-          } catch { this.skipClaim(response.eventId); this.finishedKey = key; return; }
-          if (this.destroyed || this.blocked || this.context() !== key) return;
+          } catch { this.releaseRewardPill(); this.skipClaim(response.eventId); this.finishedKey = key; return; }
+          if (this.destroyed || this.blocked || this.context() !== key) { this.releaseRewardPill(); return; }
           if (!claim.claimed || (claim.type !== 'DAILY_LOGIN' && claim.type !== 'STREAK_MILESTONE')
             || String(claim.eventId) !== String(response.eventId)) {
+            this.releaseRewardPill();
             this.skipClaim(response.eventId);
             this.finishedKey = key;
             return;
@@ -277,7 +307,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
             // The claim is already consumed; a status outage must not re-offer it.
             status = null;
           }
-          if (this.destroyed || this.blocked || this.context() !== key) return;
+          if (this.destroyed || this.blocked || this.context() !== key) { this.releaseRewardPill(); return; }
           this.days = Number(claim.milestoneDay ?? status?.currentStreak ?? 0);
           this.canRestore = status?.canRestore ?? false;
           this.restoreCost = status?.restoreCost ?? 5;
@@ -287,12 +317,15 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
         this.message = messageWithUsername(response.message || '', this.auth.getUserData());
         this.notice = '';
         this.active = type;
+        if (this.isReward && this.availableCoins != null) {
+          this.rewardPill?.set(Math.max(0, this.availableCoins - this.rewardDailyCoins - (this.rewardMilestoneCoins ?? 0)));
+        }
         // A mood prompt is not complete until the user saves a mood. Keep it
         // eligible if the app is backgrounded before the selection is made.
         if (type !== 'MOOD_PROMPT') this.markSeen(type);
         return;
       }
-    } catch { /* Do not mark the day checked on failure; next foreground/timer retries. */ }
+    } catch { this.releaseRewardPill(); /* Do not mark the day checked on failure; next foreground/timer retries. */ }
     finally {
       this.busy = false;
       if (!this.destroyed && this.context() !== key) this.wake();
@@ -318,8 +351,13 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
     const playReward = async (referralTotal?: number) => {
       if (!(coins > 0) || !this.rewards || this.destroyed || this.context() !== key) return;
       const origin = new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
+      const creditedTotal = referralTotal ?? this.availableCoins;
+      let balance = creditedTotal != null ? Math.max(0, creditedTotal - coins)
+        : this.rewardPill?.startingBalance ?? Math.max(0, (Number(user?.coins) || 0) - coins);
+      this.rewardPill?.set(balance);
       await this.rewards.celebrate({
-        from: origin, coins, balance: Math.max(0, (referralTotal ?? (Number(this.availableCoins ?? user?.coins) || 0)) - coins),
+        from: origin, coins, balance,
+        onCoinLanded: (_index, amount) => { balance += amount; this.rewardPill?.set(balance); },
         screenCoin: document.querySelector<HTMLElement>('.coin-pill-icon, .parent-coin-pill img'),
         pill: referral ? 'auto' : 'screen', confetti: false,
       }).catch(() => undefined);
@@ -355,6 +393,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
     catch { /* Presentation receipt prevents a repeat; retry consumption on the next check. */ }
     finally {
       await playReward();
+      this.releaseRewardPill();
       this.rewardEventId = null;
       this.busy = false;
       this.lastAttempt = 0;
@@ -386,6 +425,7 @@ export class DailyEntryComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.releaseRewardPill();
     this.subscriptions.unsubscribe();
     this.backButtonSubscription?.unsubscribe();
     if (this.timer) clearInterval(this.timer);

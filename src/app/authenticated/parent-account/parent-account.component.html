@@ -94,9 +94,6 @@
             (touchstart)="onSwitcherTouchStart($event)"
             (touchend)="onSwitcherChildTouchEnd(child, $event)"
             (click)="onSwitcherChildClick(child)">
-            <img *ngIf="isSelectedChild(child)" class="switcher-child__shape"
-              src="assets/figma/parent-home/selected-child-shape.svg"
-              alt="" aria-hidden="true">
             <span class="switcher-child__content">
               <span class="switcher-child__avatar">
                 <img [src]="child.avatarUrl" [alt]="child.name + ' avatar'">
@@ -178,7 +175,7 @@
 
         <div class="performance-card">
           <div class="metric-grid" [attr.aria-busy]="performanceLoading ? 'true' : null">
-            <article class="metric" *ngFor="let metric of performanceMetrics">
+            <article class="metric" *ngFor="let metric of performanceMetrics; trackBy: trackOverviewRow">
               <div class="metric__label">
                 <span>{{ metric.label }}</span>
                 <button type="button" class="metric__info" (click)="toggleMetricInfo(metric, $event)"
@@ -227,7 +224,7 @@
         </div>
 
         <div class="foundation-rail">
-          <button *ngFor="let item of foundationalOverview" type="button" class="foundation-card"
+          <button *ngFor="let item of foundationalOverview; trackBy: trackOverviewRow" type="button" class="foundation-card"
             [ngClass]="'foundation-card--' + item.tone" (click)="openInsights()"
             [attr.aria-label]="'View ' + item.label + ' insights'">
             <span class="foundation-card__icon">

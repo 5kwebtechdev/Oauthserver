@@ -59,7 +59,7 @@
         *ngIf="secondaryArticleContent" [innerHTML]="secondaryArticleContent">
       </section>
 
-      <app-android-test-ad format="native"></app-android-test-ad>
+      <app-android-ad *ngIf="!isParentAssignment" placement="article"></app-android-ad>
   <section #articleQuestionsSection class="article-questions" *ngIf="showArticleQuestions && articleQuestions.length" aria-labelledby="article-questions-title">
         <h2 id="article-questions-title">Questions</h2>
         <article class="article-question" *ngFor="let question of articleQuestions; let index = index; trackBy: trackQuestion">

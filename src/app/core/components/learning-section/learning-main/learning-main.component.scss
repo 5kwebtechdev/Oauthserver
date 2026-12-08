@@ -1,10 +1,9 @@
 @use '../../../../../theme/breakpoints' as bp;
 
 @include bp.below(md) {
-  .child-learning-content {
-    --footer-visual-height: 80px;
-    // Leave room for the navigation bar and its raised center button.
-    --padding-bottom: calc(var(--footer-visual-height) + 24px + env(safe-area-inset-bottom, 0px));
+  .learning-scroll::part(scroll) {
+    // Reserve room for the bar and raised button without changing the footer's inherited styling.
+    bottom: calc(max(80px, var(--footer-visual-height, 80px)) + 24px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -486,7 +485,7 @@
 	width: min(100%, 393px);
 	min-height: 100%;
 	margin: 0 auto;
-	padding: calc(env(safe-area-inset-top, 0px) + 16px) 0 122px;
+	padding: calc(env(safe-area-inset-top, 0px) + 16px) 0 24px;
 	background: #fff;
 	color: #282527;
 	font-family: var(--font-sans, 'Nunito', sans-serif);
