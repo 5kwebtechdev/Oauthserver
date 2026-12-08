@@ -154,6 +154,10 @@ jobs:
           [ -r /root/privateKey.pem ] || { echo 'Missing /root/privateKey.pem'; exit 1; }
           [ -r /root/publicKey.pem ] || { echo 'Missing /root/publicKey.pem'; exit 1; }
 
+          # Bind-mounted below to the app's fixed in-container log path - must exist first,
+          # or Docker creates it as a directory instead of a file.
+          touch "$deploy_dir/auth-server.log"
+
           # Google signup registration runs on Auth2.0; enforce the intended
           # account-write setting before starting the container.
           if grep -q '^SUPERME_WRITES_ENABLED=' "$deploy_dir/auth.env"; then
@@ -183,6 +187,7 @@ jobs:
             --env-file "$deploy_dir/auth.docker.env" \
             -v /root/privateKey.pem:/root/privateKey.pem:ro \
             -v /root/publicKey.pem:/root/publicKey.pem:ro \
+            -v "$deploy_dir/auth-server.log:/applogs/auth-server.log" \
             auth-dev:latest
 
           healthy=false
@@ -211,6 +216,7 @@ jobs:
                 --env-file "$deploy_dir/auth.docker.env" \
                 -v /root/privateKey.pem:/root/privateKey.pem:ro \
                 -v /root/publicKey.pem:/root/publicKey.pem:ro \
+                -v "$deploy_dir/auth-server.log:/applogs/auth-server.log" \
                 auth-dev:latest
               echo "Rollback completed"
             fi
