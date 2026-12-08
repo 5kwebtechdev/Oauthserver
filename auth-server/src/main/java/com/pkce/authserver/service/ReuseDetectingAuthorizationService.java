@@ -115,13 +115,18 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
 
         String step;
         String result;
+        String detail = null;
         boolean general = false;
         if (existing == null && incoming.getToken(OAuth2AuthorizationCode.class) != null && !hasAccessToken) {
             step = "AUTHORIZATION CODE ISSUED";
             result = "SUCCESS";
+            detail = "code=" + authCodePrefix(incoming);
         } else if (!hadAccessToken && hasAccessToken) {
             step = "AUTHORIZATION CODE EXCHANGED FOR ACCESS + REFRESH TOKEN";
             result = "SUCCESS";
+            // Matches the "code=..." printed on AUTHORIZATION CODE ISSUED for this same login -
+            // same authorization id, so the code token is still the one issued earlier.
+            detail = "code=" + authCodePrefix(incoming);
         } else if (hadRefreshToken && oldRefreshValue != null && !oldRefreshValue.equals(newRefreshValue)) {
             // Not part of a discrete login attempt - the app silently refreshes in the
             // background on its own later request, with no "login" around it on this request.
@@ -133,7 +138,17 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
             result = "UPDATED";
         }
 
-        logStep(incoming, step, result, null, general);
+        logStep(incoming, step, result, detail, general);
+    }
+
+    /** First 7 characters of the authorization code, just enough to eyeball-match two log lines. */
+    private static String authCodePrefix(OAuth2Authorization authorization) {
+        var codeToken = authorization.getToken(OAuth2AuthorizationCode.class);
+        if (codeToken == null) {
+            return "(none)";
+        }
+        String value = codeToken.getToken().getTokenValue();
+        return value.length() <= 7 ? value : value.substring(0, 7) + "...";
     }
 
     private void logStep(OAuth2Authorization authorization, String step, String result, String detail, boolean general) {
