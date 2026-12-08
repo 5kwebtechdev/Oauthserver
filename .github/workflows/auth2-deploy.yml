@@ -187,7 +187,7 @@ jobs:
             --env-file "$deploy_dir/auth.docker.env" \
             -v /root/privateKey.pem:/root/privateKey.pem:ro \
             -v /root/publicKey.pem:/root/publicKey.pem:ro \
-            -v "$deploy_dir/auth-server.log:/applogs/auth-server.log" \
+            -v "$deploy_dir/auth-server.log:/app/logs/auth-server.log" \
             auth-dev:latest
 
           healthy=false
@@ -216,7 +216,7 @@ jobs:
                 --env-file "$deploy_dir/auth.docker.env" \
                 -v /root/privateKey.pem:/root/privateKey.pem:ro \
                 -v /root/publicKey.pem:/root/publicKey.pem:ro \
-                -v "$deploy_dir/auth-server.log:/applogs/auth-server.log" \
+                -v "$deploy_dir/auth-server.log:/app/logs/auth-server.log" \
                 auth-dev:latest
               echo "Rollback completed"
             fi

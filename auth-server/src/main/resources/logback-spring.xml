@@ -10,12 +10,14 @@
 
     <!-- Plain append-only file, no rotation - matches the dev auth-server's one real log file
          before this ran in Docker (systemd's StandardOutput=append:/root/Auth2.0/auth-server.log,
-         same simple behavior prod's own systemd unit already uses). Written to a fixed in-
-         container path and bind-mounted to that exact host file (see the Docker deploy step),
-         not a relative "logs/" path, since a single bind-mounted file is what keeps the host-side
-         filename identical across container recreations. -->
+         same simple behavior prod's own systemd unit already uses). Relative to the process's
+         own working directory - /app/logs/auth-server.log in the real container (WORKDIR /app,
+         see the Dockerfile), bind-mounted there to that exact host file (see the Docker deploy
+         step) - not an absolute path: mvn's test JVM runs with a different, non-root working
+         directory that can't write to an arbitrary absolute path, which broke every test's
+         Spring context on startup when this was hardcoded to /applogs/auth-server.log. -->
     <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-        <file>/applogs/auth-server.log</file>
+        <file>logs/auth-server.log</file>
         <append>true</append>
         <encoder>
             <pattern>${FILE_LOG_PATTERN}</pattern>
