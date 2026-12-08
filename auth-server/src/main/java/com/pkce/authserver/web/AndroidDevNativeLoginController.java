@@ -1,5 +1,6 @@
 package com.pkce.authserver.web;
 
+import com.pkce.authserver.logging.AuthFlowStepLogger;
 import com.pkce.authserver.service.SupermeUserLookup;
 import com.pkce.authserver.service.TurnstileVerificationService;
 import com.pkce.authserver.superme.model.User;
@@ -58,6 +59,7 @@ public class AndroidDevNativeLoginController {
     private final RegisteredClientRepository clients;
     private final OAuth2AuthorizationService authorizations;
     private final TurnstileVerificationService turnstile;
+    private final AuthFlowStepLogger stepLogger;
 
     @Value("${app.security.android-dev-client.id:}")
     private String androidClientId;
@@ -68,7 +70,11 @@ public class AndroidDevNativeLoginController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestParam("client_id") String clientId,
                                    @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        stepLogger.step("LOGIN REQUEST RECEIVED", "ANDROID", clientId, request.identifier(), "RECEIVED", null);
+
         if (!StringUtils.hasText(androidClientId) || !androidClientId.equals(clientId)) {
+            stepLogger.step("CLIENT ID CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "unrecognized or disabled Android client_id");
             return error(HttpStatus.BAD_REQUEST, "invalid_client", "Android DEV client is not available.");
         }
 
@@ -76,22 +82,35 @@ public class AndroidDevNativeLoginController {
         if (client == null || !client.getClientSettings().isRequireProofKey()
                 || !client.getAuthorizationGrantTypes().contains(AuthorizationGrantType.AUTHORIZATION_CODE)
                 || !client.getClientAuthenticationMethods().stream().anyMatch(m -> "none".equals(m.getValue()))) {
+            stepLogger.step("CLIENT CONFIG CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "Android OAuth client is not configured correctly");
             return error(HttpStatus.SERVICE_UNAVAILABLE, "client_not_ready", "Android DEV OAuth client is not configured.");
         }
         if (!client.getRedirectUris().contains(request.redirectUri())) {
+            stepLogger.step("REDIRECT URI CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "redirect_uri not registered: " + request.redirectUri());
             return error(HttpStatus.BAD_REQUEST, "invalid_redirect_uri", "The redirect URI is not registered for this client.");
         }
         if (!StringUtils.hasText(request.codeChallengeMethod()) || !"S256".equals(request.codeChallengeMethod())
                 || !request.codeChallenge().matches("^[A-Za-z0-9_-]{43}$")) {
+            stepLogger.step("PKCE CODE CHALLENGE CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "missing or malformed S256 code_challenge");
             return error(HttpStatus.BAD_REQUEST, "invalid_pkce", "A valid S256 code challenge is required.");
         }
+        stepLogger.step("PKCE CODE CHALLENGE CHECKED", "ANDROID", clientId, request.identifier(), "SUCCESS", null);
+
         if (!turnstile.isConfigured()) {
+            stepLogger.step("CAPTCHA CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "Turnstile not configured on this server");
             return error(HttpStatus.SERVICE_UNAVAILABLE, "bot_protection_unavailable",
                     "Android sign-in is temporarily unavailable while the security check is configured.");
         }
         if (!StringUtils.hasText(request.turnstileToken()) || !turnstile.verify(request.turnstileToken(), clientIp(httpRequest))) {
+            stepLogger.step("CAPTCHA CHECKED", "ANDROID", clientId, request.identifier(), "FAILURE",
+                    "Turnstile token missing or invalid; ip=" + clientIp(httpRequest));
             return error(HttpStatus.UNAUTHORIZED, "captcha_failed", "Please complete the security check and try again.");
         }
+        stepLogger.step("CAPTCHA CHECKED", "ANDROID", clientId, request.identifier(), "SUCCESS", null);
 
         String identifier = request.identifier().trim();
         User user = userLookup.findByIdentifier(identifier).orElse(null);
@@ -99,8 +118,13 @@ public class AndroidDevNativeLoginController {
                 .map(com.pkce.authserver.superme.model.UserPassword::getPassword).orElse(null);
         if (user == null || storedHash == null || !passwordEncoder.matches(request.password(), storedHash)
                 || Boolean.TRUE.equals(user.getDeleted()) || !user.isEnabled()) {
+            stepLogger.step("PASSWORD MATCH (native login)", "ANDROID", clientId, identifier, "FAILURE",
+                    user == null ? "no account for this identifier"
+                            : storedHash == null ? "no password set for this account"
+                            : "bad credentials or account disabled/deleted");
             return error(HttpStatus.UNAUTHORIZED, "invalid_credentials", "The credentials are invalid or the account is unavailable.");
         }
+        stepLogger.step("PASSWORD MATCH (native login)", "ANDROID", clientId, identifier, "SUCCESS", null);
 
         Authentication principal = org.springframework.security.authentication.UsernamePasswordAuthenticationToken
                 .authenticated(user.getEmail() != null ? user.getEmail() : user.getPhone(), null,
