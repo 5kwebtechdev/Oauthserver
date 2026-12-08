@@ -1,7 +1,9 @@
 package com.pkce.authserver.web;
 
+import com.pkce.authserver.logging.AuthFlowStepLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
@@ -86,6 +88,9 @@ public class LoginPageController {
     private String adminBusinessApiUrl;
     @Value("${app.frontend.admin-dev-business-api-url:}")
     private String adminDevBusinessApiUrl;
+
+    @Autowired
+    private AuthFlowStepLogger stepLogger;
 
     @GetMapping("/")
     public void home(jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
@@ -192,6 +197,9 @@ public class LoginPageController {
             redirectToLoginPage(request, response, isAdmin ? "/adminlogin" : "/login");
             return;
         }
+
+        String pageClientType = isAdmin ? "ADMIN" : isApkDev ? "ANDROID" : "WEB";
+        stepLogger.step("LOGIN PAGE SERVED", pageClientType, null, null, "SUCCESS", "path=" + loginPath);
 
         if (isAdmin) {
             String businessApiUrl = isAdminDev && !adminDevBusinessApiUrl.isBlank()
