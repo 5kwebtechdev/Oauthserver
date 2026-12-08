@@ -56,7 +56,7 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
 
     @Override
     public void remove(OAuth2Authorization authorization) {
-        logStep(authorization, "AUTHORIZATION REVOKED", "REVOKED", null);
+        logStep(authorization, "AUTHORIZATION REVOKED", "REVOKED", null, false);
         delegate.remove(authorization);
     }
 
@@ -115,6 +115,7 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
 
         String step;
         String result;
+        boolean general = false;
         if (existing == null && incoming.getToken(OAuth2AuthorizationCode.class) != null && !hasAccessToken) {
             step = "AUTHORIZATION CODE ISSUED";
             result = "SUCCESS";
@@ -122,23 +123,30 @@ public class ReuseDetectingAuthorizationService implements OAuth2AuthorizationSe
             step = "AUTHORIZATION CODE EXCHANGED FOR ACCESS + REFRESH TOKEN";
             result = "SUCCESS";
         } else if (hadRefreshToken && oldRefreshValue != null && !oldRefreshValue.equals(newRefreshValue)) {
+            // Not part of a discrete login attempt - the app silently refreshes in the
+            // background on its own later request, with no "login" around it on this request.
             step = "ACCESS TOKEN REFRESHED (refresh token rotated)";
             result = "SUCCESS";
+            general = true;
         } else {
             step = "AUTHORIZATION SAVED";
             result = "UPDATED";
         }
 
-        logStep(incoming, step, result, null);
+        logStep(incoming, step, result, null, general);
     }
 
-    private void logStep(OAuth2Authorization authorization, String step, String result, String detail) {
+    private void logStep(OAuth2Authorization authorization, String step, String result, String detail, boolean general) {
         String clientId = clientIdOf(authorization);
         String clientType = clientClassifier.classify(clientId);
         String grantType = authorization.getAuthorizationGrantType() == null
                 ? null : authorization.getAuthorizationGrantType().getValue();
         String fullDetail = (detail == null ? "" : detail + "; ") + "grant_type=" + grantType;
-        stepLogger.step(step, clientType, clientId, authorization.getPrincipalName(), result, fullDetail);
+        if (general) {
+            stepLogger.generalStep(step, clientType, clientId, authorization.getPrincipalName(), result, fullDetail);
+        } else {
+            stepLogger.step(step, clientType, clientId, authorization.getPrincipalName(), result, fullDetail);
+        }
     }
 
     private String clientIdOf(OAuth2Authorization authorization) {
