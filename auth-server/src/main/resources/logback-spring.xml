@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Plain append-only file, no rotation - matches the dev auth-server's one real log file
+         before this ran in Docker (systemd's StandardOutput=append:/root/Auth2.0/auth-server.log,
+         same simple behavior prod's own systemd unit already uses). Written to a fixed in-
+         container path and bind-mounted to that exact host file (see the Docker deploy step),
+         not a relative "logs/" path, since a single bind-mounted file is what keeps the host-side
+         filename identical across container recreations. -->
+    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
+        <file>/applogs/auth-server.log</file>
+        <append>true</append>
+        <encoder>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+</configuration>
