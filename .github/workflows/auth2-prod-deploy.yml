@@ -82,6 +82,7 @@ jobs:
           PY
           mkdir bundle
           cp "$BACKEND_DIR/auth-server/target/auth-server.jar" bundle/
+          cp "$BACKEND_DIR/auth-server/Dockerfile" bundle/
           cp "$BACKEND_DIR"/deploy/auth2-prod/* bundle/
           tar -czf auth2-prod-deploy.tar.gz -C bundle .
 
