@@ -72,6 +72,15 @@ if ! sed -n '/^[[:space:]]*SERVER_PORT=/p' "$deploy_dir/auth.env" | grep -qx "SE
   echo "Set SERVER_PORT=9001 in $deploy_dir/auth.env (deployment health-check port)."; exit 1
 fi
 
+# Unlike systemd's EnvironmentFile, Docker's --env-file does NOT strip matching
+# double quotes around a value (confirmed live: AUTH_DB_URL="jdbc:mysql://..." was
+# passed through to Flyway with the quotes still attached, failing its "URL must
+# start with 'jdbc'" check) - regenerate a Docker-safe copy with matching
+# surrounding quotes stripped per line; auth.env itself is never modified.
+docker_env_file="$deploy_dir/auth.env.docker"
+sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)="(.*)"[[:space:]]*$/\1=\2/' "$deploy_dir/auth.env" > "$docker_env_file"
+chmod 0600 "$docker_env_file"
+
 [[ -r $private_key && -r $public_key ]] || { echo "Missing $private_key or $public_key"; exit 1; }
 chmod 0600 "$private_key"
 [[ $(head -n 1 "$private_key") == '-----BEGIN PRIVATE KEY-----' ]] || {
@@ -114,7 +123,7 @@ run_container() {
   docker run -d --name "$container" \
     --restart unless-stopped \
     --network host \
-    --env-file "$deploy_dir/auth.env" \
+    --env-file "$docker_env_file" \
     -v "$private_key:$private_key:ro" \
     -v "$public_key:$public_key:ro" \
     "$image_tag"
