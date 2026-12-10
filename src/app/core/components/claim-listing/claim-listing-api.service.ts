@@ -89,8 +89,9 @@ export class ClaimListingApiService {
   }
 
   verifyCode(target: ClaimListingTarget, channel: VerificationChannel, otp: string) {
-    const params = new HttpParams().set('channel', channel).set('otp', otp);
-    return this.http.post(this.url(target, 'otp/verify'), params, this.options()).pipe(map(requireSuccess));
+    const params = new HttpParams().set('channel', channel);
+    const body = params.set('otp', otp);
+    return this.http.post(this.url(target, 'otp/verify'), body, { ...this.options(), params }).pipe(map(requireSuccess));
   }
 
   document(

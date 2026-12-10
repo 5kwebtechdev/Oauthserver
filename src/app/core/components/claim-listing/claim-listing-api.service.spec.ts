@@ -42,7 +42,7 @@ describe('ClaimListingApiService', () => {
       start.flush({ success: true });
 
       api.verifyCode(target, channel, '012345').subscribe();
-      const verify = requests.expectOne({ method: 'POST', url: base + '/otp/verify' });
+      const verify = requests.expectOne({ method: 'POST', url: base + '/otp/verify?channel=' + channel });
       expect(verify.request.headers.get('Authorization')).toBe('Bearer fixture-token');
       expect(verify.request.params.get('channel')).toBe(channel);
       expect(verify.request.body.get('otp')).toBe('012345');
@@ -60,7 +60,9 @@ describe('ClaimListingApiService', () => {
       const body = request.request.body as FormData;
       expect(body.get('document')).toEqual(fixture);
       expect(body.get('documentType')).toBe('Passport');
-      expect([...body.keys()]).toEqual(identityField ? [
+      const fields: string[] = [];
+      body.forEach((_value, field) => fields.push(field));
+      expect(fields).toEqual(identityField ? [
         'document', 'documentType', identityField, identityField.replace('Name', 'Phone'), identityField.replace('Name', 'Email'),
       ] : ['document', 'documentType']);
       request.flush({ success: true });
@@ -79,7 +81,9 @@ describe('ClaimListingApiService', () => {
   it('only sends fields explicitly supplied in a profile update', () => {
     api.updateProfile({ kind: 'EDUHUB', id: 5 }, { city: 'Mumbai' }).subscribe();
     const request = requests.expectOne({ method: 'PUT', url: environment.apiUrl + '/edu-item-claim/5/complete-profile' });
-    expect([...(request.request.body as FormData).entries()]).toEqual([['city', 'Mumbai']]);
+    const fields: [string, FormDataEntryValue][] = [];
+    (request.request.body as FormData).forEach((value, field) => fields.push([field, value]));
+    expect(fields).toEqual([['city', 'Mumbai']]);
     request.flush({ success: true });
   });
 
