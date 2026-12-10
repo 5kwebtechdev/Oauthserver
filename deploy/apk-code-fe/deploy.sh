@@ -49,7 +49,16 @@ check_redirect() {
     "http://127.0.0.1:4046$1")
   [ "$status" = "302" ]
 }
-if ! check_page / || ! check_page /app/ || ! check_redirect /callback; then
+check_landing() {
+  local html
+  html=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 15 \
+    --retry 10 --retry-connrefused --retry-delay 1 --retry-max-time 45 \
+    http://127.0.0.1:4046/) || return 1
+  grep -Fq '<sm-home-landing-page' <<< "$html" &&
+    grep -Fq 'href="https://devapk.supermeapp.com/app/signup"' <<< "$html"
+}
+if ! check_landing || ! check_page /app/ || ! check_page /app/login ||
+   ! check_redirect /callback || ! check_redirect /forgot-password; then
   echo 'Port 4046 health check failed. Capturing diagnostics before rollback.'
   ss -ltn '( sport = :4046 )' || true
   journalctl -u nginx -n 30 --no-pager || true
