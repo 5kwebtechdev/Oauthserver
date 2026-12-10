@@ -51,11 +51,17 @@ check_redirect() {
 }
 check_landing() {
   local html
-  html=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 15 \
-    --retry 10 --retry-connrefused --retry-delay 1 --retry-max-time 45 \
-    http://127.0.0.1:4046/) || return 1
-  grep -Fq '<sm-home-landing-page' <<< "$html" &&
-    grep -Fq 'href="https://devapk.supermeapp.com/app/signup"' <<< "$html"
+  for _ in {1..10}; do
+    if html=$(curl --fail --silent --show-error --connect-timeout 2 --max-time 8 \
+      http://127.0.0.1:4046/) &&
+      grep -Fq '<sm-home-landing-page' <<< "$html" &&
+      grep -Fq 'href="https://devapk.supermeapp.com/app/signup"' <<< "$html"; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo 'Dev landing page is missing the current design or dev signup link.'
+  return 1
 }
 if ! check_landing || ! check_page /app/ || ! check_page /app/login ||
    ! check_redirect /callback || ! check_redirect /forgot-password; then
