@@ -45,7 +45,7 @@ describe('Signed-in related articles', () => {
     });
   });
 
-  it('renders tag matches alongside the ad slot when the signed-in article has no topic metadata', () => {
+  it('renders a tag match without an ad slot when there is only one related article', () => {
     fetchPublicArticleBySlug.and.returnValue(of(article(1, { tags: ['Study Skills'] })));
     fetchArticleById.and.returnValue(of(article(1, { keywords: [] })));
     fetchArticles.and.returnValue(of([
@@ -58,14 +58,14 @@ describe('Signed-in related articles', () => {
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('app-android-ad[placement="article"]')).not.toBeNull();
+    expect(page.querySelector('app-android-ad[placement="article"]')).toBeNull();
     expect(page.querySelector('.learning-details-related h2')?.textContent).toBe('Related articles');
     expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([2]);
     page.querySelector<HTMLButtonElement>('.learning-details-related__card')?.click();
     expect(navigate).toHaveBeenCalledWith(['/article', 'article-2'], jasmine.any(Object));
   });
 
-  it('shows more articles beside the ad when the current article has no topics', () => {
+  it('shows more articles without an ad slot when only one recommendation is available', () => {
     const current = article(1);
     fetchArticleById.and.returnValue(of(current));
     fetchPublicArticleBySlug.and.returnValue(of(current));
@@ -75,7 +75,7 @@ describe('Signed-in related articles', () => {
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('app-android-ad[placement="article"]')).not.toBeNull();
+    expect(page.querySelector('app-android-ad[placement="article"]')).toBeNull();
     expect(page.querySelector('.learning-details-related h2')?.textContent).toBe('More articles');
     expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([2]);
   });
@@ -91,12 +91,15 @@ describe('Signed-in related articles', () => {
     const fixture = TestBed.createComponent(ArticlePageComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([3, 2]);
+    const related = fixture.nativeElement.querySelector('.learning-details-related');
+    const firstCard = related.querySelector('.learning-details-related__card');
+    expect(firstCard.nextElementSibling?.matches('app-android-ad[placement="article"]')).toBeTrue();
 
     fetchArticles.and.returnValue(throwError(() => new Error('Service unavailable')));
     const failed = TestBed.createComponent(ArticlePageComponent);
     failed.detectChanges();
     const page: HTMLElement = failed.nativeElement;
-    expect(page.querySelector('app-android-ad')).not.toBeNull();
+    expect(page.querySelector('app-android-ad')).toBeNull();
     expect(page.querySelector('.learning-details-related')).toBeNull();
     expect(page.querySelector('h1')?.textContent).toBe('Article 1');
   });
