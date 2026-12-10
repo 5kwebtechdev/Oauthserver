@@ -14,7 +14,7 @@
         <img class="bookmark-thumbnail" [src]="reel.image" [alt]="reel.title" loading="lazy" (error)="onThumbnailError(reel)">
         <span class="bookmark-play" aria-hidden="true">▶</span>
         <button
-          *ngIf="title === 'Bookmarked Reels'"
+          *ngIf="!showMyReels"
           type="button"
           class="remove-bookmark"
           aria-label="Remove saved reel"
@@ -22,14 +22,20 @@
         <div class="bookmark-copy">
           <strong>{{ reel.title }}</strong>
           <span>{{ reel.author }}</span>
+          <span *ngIf="reel.status">{{ reel.status === 'PENDING' ? 'Pending review' : (reel.status | titlecase) }}</span>
         </div>
       </article>
     </div>
 
-    <div class="empty-state" *ngIf="!isLoading && !reels.length">
+    <div class="empty-state" *ngIf="loadFailed">
+      <h2>Couldn’t load {{ showMyReels ? 'your uploads' : 'saved reels' }}</h2>
+      <ion-button fill="outline" (click)="loadReels()">Try again</ion-button>
+    </div>
+
+    <div class="empty-state" *ngIf="!isLoading && !loadFailed && !reels.length">
       <div class="empty-icon" aria-hidden="true">🔖</div>
-      <h2>{{ title === 'My Reels' ? 'No reels yet' : 'No saved reels yet' }}</h2>
-      <p>{{ title === 'My Reels' ? 'Your uploaded reels will appear here.' : 'Tap the bookmark icon on a reel to save it here.' }}</p>
+      <h2>{{ showMyReels ? 'No reels yet' : 'No saved reels yet' }}</h2>
+      <p>{{ showMyReels ? 'Your uploaded reels will appear here.' : 'Tap the bookmark icon on a reel to save it here.' }}</p>
     </div>
   </main>
 

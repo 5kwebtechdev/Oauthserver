@@ -1,3 +1,4 @@
+import { AndroidAdComponent } from '../../learning-section/android-ad.component';
 import { SecondHandBooksBannerComponent } from '../../second-hand-books-banner/second-hand-books-banner.component';
 import { EduHubCategoryIconComponent } from '../eduhub-category-icon/eduhub-category-icon.component';
 import { ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnInit, ViewChild } from '@angular/core';
@@ -58,7 +59,7 @@ interface ParentShopCategoryDefinition {
     selector: 'app-education-main-page',
     standalone: true,
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    imports: [SecondHandBooksBannerComponent, EduHubCategoryIconComponent,
+    imports: [AndroidAdComponent, SecondHandBooksBannerComponent, EduHubCategoryIconComponent,
         CommonModule,
         IonicModule,
         RouterModule,

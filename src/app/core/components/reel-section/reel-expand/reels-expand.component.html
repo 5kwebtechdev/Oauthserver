@@ -6,6 +6,13 @@
     (touchstart)="onTouchStart($event)"
     (touchend)="onTouchEnd($event)"
     (wheel)="onWheel($event)">
+    <header class="viewer-header">
+      <button type="button" class="viewer-back" aria-label="Close reel" (click)="close()">
+        <img src="assets/figma/reels/back-full.svg" alt="">
+      </button>
+      <h2>{{ current.title }}</h2>
+    </header>
+
     <div class="media-wrap" (click)="togglePlayPause($event)">
       <iframe
         *ngIf="current.youtubeEmbedUrl"
@@ -20,7 +27,7 @@
         allowfullscreen>
       </iframe>
       <video
-        *ngIf="!current.youtubeEmbedUrl && current.video"
+        *ngIf="!current.nativeYoutubeVideoId && !current.youtubeEmbedUrl && current.video"
         #playerVideo
         class="reel-video"
         [poster]="current.image"
@@ -35,7 +42,12 @@
         (ended)="onVideoEnded()">
         <source [src]="current.video" type="video/mp4">
       </video>
-      <img *ngIf="!current.youtubeEmbedUrl && !current.video" [src]="current.image" [alt]="current.title" decoding="async">
+      <img *ngIf="!current.youtubeEmbedUrl && (!current.video || current.nativeYoutubeVideoId)" [src]="current.image" [alt]="current.title" decoding="async">
+
+      <div class="reel-native-play" *ngIf="current.nativeYoutubeVideoId">
+        <button type="button" (click)="openNativeYoutube(current.nativeYoutubeVideoId, $event)">Play video</button>
+        <p *ngIf="nativeYoutubeError" role="alert">{{ nativeYoutubeError }}</p>
+      </div>
 
       <div class="play-pause-overlay" [class.show]="showPlayPauseIndicator" aria-hidden="true">
         <span class="play-pause-icon">
@@ -49,10 +61,6 @@
       </div>
     </div>
 
-    <button type="button" class="viewer-back" aria-label="Close reel" (click)="close()">
-      <img src="assets/figma/reels/back-full.svg" alt="">
-    </button>
-
     <aside class="viewer-actions" aria-label="Reel actions">
       <div class="viewer-action">
         <button
@@ -62,7 +70,7 @@
           [attr.aria-pressed]="current.liked"
           aria-label="Like reel"
           (click)="toggleLike()">
-          <img src="assets/figma/reels/heart-full.svg" alt="">
+          <img [src]="current.liked ? 'assets/figma/reels/heart-filled.svg' : 'assets/figma/reels/heart-full.svg'" alt="">
         </button>
         <span>{{ current.likes }}</span>
       </div>
@@ -90,10 +98,12 @@
 
     <div class="viewer-copy">
       <div class="viewer-author">
-        <img [src]="current.avatar || 'assets/figma/reels/avatar-full.webp'" alt="">
+        <img
+          [class.viewer-author-logo]="current.isOfficial"
+          [src]="current.isOfficial ? 'assets/Images-Transparent/SuperMeLogoFinal3.webp' : (current.avatar || 'assets/figma/reels/avatar-full.webp')"
+          alt="">
         <span>{{ current.author }}</span>
       </div>
-      <h2>{{ current.title }}</h2>
       <p>{{ current.tags }}</p>
       <img
         *ngIf="current.aiGenerated"

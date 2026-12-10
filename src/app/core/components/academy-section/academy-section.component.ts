@@ -1,8 +1,10 @@
+import { LearningEmptyStateComponent } from '../learning-section/learning-empty-state.component';
+import { AndroidAdComponent } from '../learning-section/android-ad.component';
 import { Component, Input, OnInit, OnDestroy, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
-import { AcademyService, AcademyFeedCourse, AcademyFeedLesson, academyPendingCount } from '../../services/academy.service';
+import { AcademyService, AcademyFeedCourse, AcademyFeedLesson } from '../../services/academy.service';
 import { AuthService } from '../../services/auth.service';
 import { LearningService } from '../../services/learning.service';
 import { LearningCardData } from '../../models/learning.models';
@@ -26,7 +28,7 @@ export interface CourseCard {
   templateUrl: './academy-section.component.html',
   styleUrls: ['./academy-section.component.scss'],
   standalone: true,
-  imports: [CommonModule, IonicModule],
+  imports: [LearningEmptyStateComponent, AndroidAdComponent, CommonModule, IonicModule],
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
 export class AcademySectionComponent implements OnInit, OnDestroy {
@@ -111,12 +113,9 @@ export class AcademySectionComponent implements OnInit, OnDestroy {
         error: () => {}
       });
     }
-    this.academyService.getCategories(age).subscribe({
-      next: categories => {
-        if (requestId !== this.feedRequestId) return;
-        this.pendingCourseCount = categories
-          .filter(category => (category.status || 'ACTIVE').toUpperCase() === 'ACTIVE')
-          .reduce((total, category) => total + academyPendingCount(category), 0);
+    this.learningService.fetchLearningPage('MASTERCLASS', 0, 'PENDING', '', age ?? null, 1).subscribe({
+      next: page => {
+        if (requestId === this.feedRequestId) this.pendingCourseCount = page.totalPending;
       },
       error: () => {}
     });

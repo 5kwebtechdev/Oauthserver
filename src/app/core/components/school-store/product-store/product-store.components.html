@@ -152,6 +152,8 @@
                                     </div>
                                 </ng-container>
 
+                                <app-android-ad *ngIf="visibleProducts.length > 0" placement="shop"></app-android-ad>
+
                                 <ng-template #emptyState>
                                     <div class="product-pane-empty">
                                         <empty-state [imageSrc]="'assets/School-assets/empty-product-list.webp'"

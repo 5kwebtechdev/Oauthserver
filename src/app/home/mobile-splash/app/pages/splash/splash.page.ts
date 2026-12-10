@@ -13,8 +13,10 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { IonContent } from '@ionic/angular/standalone';
 import { initHomeHero } from '../home-landing/components/home-hero/home-hero.runtime';
+import { LoggedOutMenuComponent } from '../../../../logged-out-menu/logged-out-menu.component';
 import { initSplash } from './splash.runtime';
 
 /**
@@ -30,7 +32,7 @@ import { initSplash } from './splash.runtime';
 @Component({
   selector: 'sm-splash-page',
   standalone: true,
-  imports: [IonContent],
+  imports: [IonContent, LoggedOutMenuComponent],
   templateUrl: './splash.page.html',
   styleUrls: ['../../../theme/superme-tokens.css', './splash.page.scss', '../home-landing/components/home-hero/home-hero.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +40,8 @@ import { initSplash } from './splash.runtime';
 })
 export class SplashPage implements AfterViewInit, OnDestroy {
   @Output() readonly completed = new EventEmitter<void>();
+
+  readonly showNavigation = Capacitor.getPlatform() !== 'android';
 
   private destroy: Array<() => void> = [];
 

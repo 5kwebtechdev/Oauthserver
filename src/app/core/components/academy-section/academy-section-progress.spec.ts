@@ -10,11 +10,13 @@ describe('Home MasterClass progress', () => {
   let academy: jasmine.SpyObj<AcademyService>;
   let learning: jasmine.SpyObj<LearningService>;
 
+  const page = (totalPending: number) => ({ page: 0, totalPages: 0, totalPending, totalCompleted: 1, items: [] });
+
   beforeEach(async () => {
-    academy = jasmine.createSpyObj<AcademyService>('AcademyService', ['getAcademyFeed', 'getCourseById', 'getCategories']);
-    academy.getCategories.and.returnValue(of([]));
-    learning = jasmine.createSpyObj<LearningService>('LearningService', ['fetchArticleCategories']);
+    academy = jasmine.createSpyObj<AcademyService>('AcademyService', ['getAcademyFeed', 'getCourseById']);
+    learning = jasmine.createSpyObj<LearningService>('LearningService', ['fetchArticleCategories', 'fetchLearningPage']);
     learning.fetchArticleCategories.and.returnValue(of([]));
+    learning.fetchLearningPage.and.returnValue(of(page(1)));
     await TestBed.configureTestingModule({
       imports: [AcademySectionComponent],
       providers: [
@@ -26,13 +28,9 @@ describe('Home MasterClass progress', () => {
     }).compileComponents();
   });
 
-  it('uses pending category totals even when the preview feed says completed', () => {
+  it('uses the same account-scoped total as Learning even when the preview feed says completed', () => {
     academy.getAcademyFeed.and.returnValue(of({ state: 3, headerTitle: 'Your Skills Quest' }));
-    academy.getCategories.and.returnValue(of([
-      { id: 1, categoryName: 'Money', pending: 3 },
-      { id: 2, categoryName: 'Communication', courseCount: 5, completedCount: 1 },
-      { id: 3, categoryName: 'Inactive', status: 'INACTIVE', pending: 20 },
-    ]));
+    learning.fetchLearningPage.and.returnValue(of(page(7)));
     learning.fetchArticleCategories.and.returnValue(of([
       { id: 1, categoryName: 'Education', pendingCount: 4, count: 43 },
       { id: 2, categoryName: 'Nature', pendingCount: 0, count: 20 },
@@ -42,13 +40,13 @@ describe('Home MasterClass progress', () => {
     expect(fixture.componentInstance.articleCount).toBe(4);
     expect(fixture.componentInstance.masterClassCount).toBe(7);
     expect(learning.fetchArticleCategories).toHaveBeenCalledWith(false, null, 15);
-    expect(academy.getCategories).toHaveBeenCalledWith(15);
+    expect(learning.fetchLearningPage).toHaveBeenCalledWith('MASTERCLASS', 0, 'PENDING', '', 15, 1);
     expect(fixture.nativeElement.textContent).not.toContain('completed all courses');
   });
 
-  it('does not claim zero pending or completed when category requests fail', () => {
+  it('does not claim zero pending or completed when the totals requests fail', () => {
     academy.getAcademyFeed.and.returnValue(of({ state: 3, headerTitle: 'Your Skills Quest' }));
-    academy.getCategories.and.returnValue(throwError(() => new Error('offline')));
+    learning.fetchLearningPage.and.returnValue(throwError(() => new Error('offline')));
     learning.fetchArticleCategories.and.returnValue(throwError(() => new Error('offline')));
     const fixture = TestBed.createComponent(AcademySectionComponent);
     fixture.detectChanges();
@@ -60,14 +58,29 @@ describe('Home MasterClass progress', () => {
   it('refreshes pending totals on Home return and ignores older responses', () => {
     const stale = new Subject<any[]>();
     academy.getAcademyFeed.and.returnValue(of({ state: 3, headerTitle: 'Your Skills Quest' }));
-    academy.getCategories.and.returnValues(stale.asObservable(), of([{ id: 1, categoryName: 'Money', pending: 2 }]));
+    const stalePage = new Subject<ReturnType<typeof page>>();
+    learning.fetchLearningPage.and.returnValues(stalePage.asObservable(), of(page(2)));
     learning.fetchArticleCategories.and.returnValues(stale.asObservable(), of([{ id: 1, categoryName: 'Education', pendingCount: 1 }]));
     const fixture = TestBed.createComponent(AcademySectionComponent);
     fixture.detectChanges();
     fixture.componentInstance.refreshFromApi();
     stale.next([{ id: 1, categoryName: 'Old', pending: 99, pendingCount: 99 }]);
+    stalePage.next(page(99));
     expect(fixture.componentInstance.articleCount).toBe(1);
     expect(fixture.componentInstance.masterClassCount).toBe(2);
+  });
+
+  it('shows the original MasterClass empty state when the unified feed reports zero pending', () => {
+    academy.getAcademyFeed.and.returnValue(of({ state: 1, courses: [{ id: 7, courseName: 'Stale preview' }] } as any));
+    learning.fetchLearningPage.and.returnValue(of(page(0)));
+    const fixture = TestBed.createComponent(AcademySectionComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.masterClassCount).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('All Skills Mastered!');
+    expect(fixture.nativeElement.textContent).not.toContain('Stale preview');
+    expect(fixture.nativeElement.querySelector('app-learning-empty-state img').getAttribute('src'))
+      .toBe('assets/figma/learnings-empty/all-skills-mastered.png');
   });
 
   const lessonFeed = (courseIds: number[]): AcademyFeedResponse => ({

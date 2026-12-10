@@ -1,3 +1,4 @@
+import { LearningEmptyStateComponent } from './learning-empty-state.component';
 import { Component, Input, TemplateRef, ContentChild, EventEmitter, Output, OnInit, OnChanges, SimpleChanges, ElementRef, ViewChild, AfterViewInit, Renderer2, OnDestroy } from '@angular/core';
 import { NgIf, NgForOf } from "@angular/common";
 import { forkJoin, Observable, Subscription } from 'rxjs';
@@ -84,9 +85,12 @@ import { AuthService } from 'src/app/core/services/auth.service';
         <span>Loading content...</span>
       </div>
 
-      <div class="content-state content-state--empty" *ngIf="!isLoading && items.length === 0">
-        <span>No content is available right now.</span>
-      </div>
+      <ng-container *ngIf="!isLoading && items.length === 0">
+        <app-learning-empty-state *ngIf="showQuizCompletion; else genericEmptyState" variant="quizzes"></app-learning-empty-state>
+        <ng-template #genericEmptyState>
+          <div class="content-state" role="status">No content is available right now.</div>
+        </ng-template>
+      </ng-container>
 
       <section *ngIf="contentMode === 'parenting' && !isLoading" class="parenting-toolkit"
         aria-labelledby="parenting-toolkit-title">
@@ -1062,7 +1066,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
       }
     }
   `],
-  imports: [NgIf, NgForOf, IonicModule, RouterModule, LearningCardComponent],
+  imports: [LearningEmptyStateComponent, NgIf, NgForOf, IonicModule, RouterModule, LearningCardComponent],
   standalone: true
 })
 export class LearningSectionComponent implements OnInit, OnChanges, AfterViewInit, OnDestroy {
@@ -1102,6 +1106,11 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
 
   activeIndex: number = 0;
   isLoading = false;
+  private learningLoadFailed = false;
+
+  get showQuizCompletion(): boolean {
+    return this.contentMode === 'learning' && this.childSelfLearningViewAll && !this.learningLoadFailed;
+  }
   parentingBlogCount = 0;
   parentingQuizCount = 0;
   parentingQuizItems: any[] = [];
@@ -1385,6 +1394,7 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
 
   private loadLatestFromService() {
     const requestId = ++this.loadRequestId;
+    this.learningLoadFailed = false;
     let quizItemsForRequest: any[] = [];
     this.isLoading = true;
     if (this.contentMode === 'parenting') this.parentingQuizItems = [];
@@ -1413,9 +1423,8 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
       : this.childSelfLearningViewAll
         // Child/Self Home's "Start Curious, Play, Conquer!" rail is a quiz
         // discovery surface. Do not mix article or puzzle cards into it.
-        ? this.learningService.fetchQuizCards(true, scopedUserId, scopedAge).pipe(
-            map(items => this.pickLatestItems(items, 3))
-          )
+        ? this.learningService.fetchLearningPage('QUIZ', 0, 'PENDING', '', scopedAge ?? this.authService.getCurrentUserAge(), 3)
+            .pipe(map(page => page.items))
       : forkJoin([
           this.learningService.fetchQuizCards(true, scopedUserId, scopedAge),
           this.learningService.fetchPuzzleCards(true, scopedUserId, scopedAge),
@@ -1433,6 +1442,7 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
         error: (err: any) => {
           if (requestId !== this.loadRequestId) return;
           console.error('Error fetching latest learning items', err);
+          this.learningLoadFailed = true;
           this.items = [];
           this.parentingQuizItems = [];
           this.isLoading = false;

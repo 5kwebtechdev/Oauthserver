@@ -1,4 +1,4 @@
-import { AndroidTestAdComponent } from '../android-test-ad.component';
+import { AndroidAdComponent } from '../android-ad.component';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
 import { Component, ElementRef, ViewChild, OnInit, OnDestroy, inject } from '@angular/core';
@@ -35,7 +35,7 @@ interface HelpfulnessOption {
   styleUrls: ['./article-page.component.scss'],
   standalone: true,
   imports: [
-    AndroidTestAdComponent,
+    AndroidAdComponent,
     CommonModule,
     RouterModule,
     IonicModule,
@@ -81,6 +81,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
           this.articleAnswersChecked = true;
           if (result.completed) {
             this.article = { ...this.article!, alreadyRead: true };
+            this.completedArticleId = result.articleId;
             this.learningService.recordArticleRead(result.articleId, this.profileUserId ?? this.authService.getUserId());
             void this.playReadReward(result.questionCoinsAwarded, origin);
             this.badgePopupService.check();
@@ -159,6 +160,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   private readonly platform = inject(Platform);
   private hardwareBackSubscription?: Subscription;
   private readonly profileUserId: string | number | null;
+  private readonly returnToParentArticles: boolean;
+  private completedArticleId?: number;
   /** Parent detail pages assign the article to the selected child instead of reading it. */
   readonly parentAssignmentChildId: number | null;
   isParentAssignment = false;
@@ -201,6 +204,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     this.isAuthenticated = this.authService.isLoggedIn();
     const navigationState = this.router.getCurrentNavigation()?.extras.state || history.state;
     const source = String(navigationState?.['source'] || '');
+    this.returnToParentArticles = source.split('?')[0] === '/authed/parent-learning';
     this.profileUserId = navigationState?.['ownProfile'] === true
       ? navigationState?.['forUserId'] ?? this.authService.getUserId()
       : null;
@@ -339,18 +343,20 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     const viewVersion = this.rewardViewVersion;
     const isCurrentView = () => this.rewardViewVersion === viewVersion
       && this.article?.id === articleId && this.element.nativeElement.isConnected;
-    const wallet = await firstValueFrom(this.coins.loadAccountCoinHistory().pipe(
+    const cachedTotal = Number(this.authService.getUserData()?.coins);
+    const walletRequest = firstValueFrom(this.coins.loadAccountCoinHistory().pipe(
       timeout(3000), takeUntil(this.destroy$)
     )).catch(() => null);
+    const freshTotal = Number((await walletRequest)?.totalCoins ?? NaN);
     if (!isCurrentView()) return;
-    const rawTotal = wallet?.totalCoins;
-    const total = typeof rawTotal === 'number' || (typeof rawTotal === 'string' && rawTotal.trim())
-      ? Number(rawTotal) : NaN;
-    if (Number.isFinite(total) && coins > 0 && total >= coins) {
+    if (Number.isFinite(coins) && coins > 0) {
       const visibleOrigin = origin && origin.width > 0 && origin.height > 0 &&
         origin.bottom > 0 && origin.top < window.innerHeight;
       const from = visibleOrigin ? origin : new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0);
-      await this.microReward.celebrate({ from, coins, balance: total - coins, pill: 'floating', confetti: false })
+      const balance = Number.isFinite(freshTotal) && freshTotal >= coins
+        ? freshTotal - coins
+        : Math.max(0, Number.isFinite(cachedTotal) ? cachedTotal : 0);
+      await this.microReward.celebrate({ from, coins, balance, pill: 'floating', confetti: false })
         .catch(() => undefined);
     }
     if (isCurrentView()) this.showFeedbackPrompt = !this.feedbackSubmitted;
@@ -386,6 +392,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
         this.showMarkPopup = false;
         const origin = this.element.nativeElement.querySelector('.learning-details-action__button')?.getBoundingClientRect();
         this.article = { ...this.article!, alreadyRead: true };
+        this.completedArticleId = this.article.id;
         this.learningService.recordArticleRead(this.article.id, this.profileUserId ?? this.authService.getUserId());
         const awarded = Number(response?.coinsAwarded ?? response?.coinsEarned ?? this.articleCoins);
         this.rewardMessage = awarded > 0 ? `You have received ${awarded} coins for completing this article.` : '';
@@ -415,7 +422,9 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
       ? this.learningService.fetchPublicArticleBySlug(slug).pipe(
           switchMap(publicArticle => publicArticle && this.isAuthenticated
             ? this.learningService.fetchArticleById(publicArticle.id, this.profileUserId)
-                .pipe(map(accountArticle => accountArticle || publicArticle))
+                .pipe(map(accountArticle => accountArticle
+                  ? { ...accountArticle, keywords: accountArticle.keywords ?? publicArticle.keywords }
+                  : publicArticle))
             : of(publicArticle)))
       : legacyId && this.isAuthenticated
         ? this.learningService.fetchArticleById(legacyId, this.profileUserId)
@@ -499,9 +508,12 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
       return;
     }
 
-    void this.router.navigate(['/authed/content'], {
-      queryParams: { tab: 'articles', ...(this.isParentAssignment ? { view: 'parent' } : {}) },
-      replaceUrl: true
+    void this.router.navigate([this.returnToParentArticles ? '/authed/parent-learning' : '/authed/content'], {
+      queryParams: this.returnToParentArticles
+        ? { category: 'blogs' }
+        : { tab: 'articles', ...(this.isParentAssignment ? { view: 'parent' } : {}) },
+      replaceUrl: true,
+      state: this.completedArticleId ? { completedArticleId: this.completedArticleId } : undefined
     });
   }
 
@@ -745,19 +757,23 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     this.learningService.fetchArticles(false, this.profileUserId).pipe(takeUntil(this.destroy$)).subscribe({
       next: articles => {
         if (String(this.article?.id) !== String(article.id)) return;
-        const seen = new Set<string>([String(article.id)]);
+        const seen = new Set<string>();
         this.relatedArticles = articles
-          .filter(item => {
-            if (seen.has(String(item.id)) || String(item.status).toUpperCase() === 'DRAFT') return false;
-            seen.add(String(item.id));
-            return true;
-          })
+          .filter(item => String(item.id) !== String(article.id)
+            && (!article.slug || item.slug !== article.slug)
+            && String(item.status).toUpperCase() !== 'DRAFT')
           .map(item => ({
             item,
             matches: [...this.getArticleKeywords(item)].filter(keyword => keywords.has(keyword)).length
           }))
           .filter(({ matches }) => matches > 0)
           .sort((a, b) => b.matches - a.matches)
+          .filter(({ item }) => {
+            const key = item.slug || String(item.id);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
           .slice(0, 3)
           .map(({ item }) => this.learningService.transformArticleToCard(item));
       },
@@ -766,8 +782,12 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   }
 
   private getArticleKeywords(article: Article): Set<string> {
-    const keywords = typeof article.keywords === 'string' ? article.keywords.split(',') : article.keywords ?? [];
-    return new Set(keywords.map(keyword => keyword.trim().toLowerCase()).filter(Boolean));
+    const keywords = Array.isArray(article.keywords) ? article.keywords
+      : typeof article.keywords === 'string' ? article.keywords.split(',') : [];
+    return new Set(keywords
+      .filter((keyword): keyword is string => typeof keyword === 'string')
+      .map(keyword => keyword.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase())
+      .filter(Boolean));
   }
 
   openRelatedArticle(article: LearningCardData): void {

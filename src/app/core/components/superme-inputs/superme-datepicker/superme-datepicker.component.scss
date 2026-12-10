@@ -4,6 +4,9 @@
   input {
     width: 100%;
     cursor: pointer;
+    appearance: none;
+    background: transparent;
+    text-align: start;
     border: unset !important;
     color: #6B656A;
     font-family: var(--font-sans);
@@ -17,7 +20,6 @@
     position: fixed;
     inset: 0;
     width: 100%;
-    min-height: 100dvh;
     background: rgba(40, 37, 39, 0.45);
     display: flex;
     align-items: flex-end;
@@ -34,9 +36,10 @@
     box-sizing: border-box;
     width: 100%;
     max-width: 520px;
-    max-height: calc(100dvh - 24px);
-    overflow-x: hidden;
-    overflow-y: auto;
+    max-height: calc(100% - max(12px, env(safe-area-inset-top)));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     padding: 24px 20px max(16px, env(safe-area-inset-bottom));
     border-radius: 24px 24px 0 0;
     animation: calendar-sheet-in 220ms ease-out both;
@@ -364,3 +367,6 @@
 .datepicker-wrapper .calendar-popup .calendar-header { flex-wrap: wrap; gap: 0.5rem; }
 .datepicker-wrapper .calendar-popup .calendar-header span { font-size: var(--text-base); }
 .datepicker-wrapper .calendar-popup .calendar-header .box label { font-size: var(--text-xs); }
+
+.picker-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.calendar-actions { flex-shrink: 0; }

@@ -82,6 +82,51 @@ describe('Completed quiz navigation history', () => {
     }
   }));
 
+  it('animates a Parent quiz reward against the signed-in wallet with a different child balance', fakeAsync(() => {
+    const router = {
+      getCurrentNavigation: () => ({ extras: { state: {
+        submissionResult: { coinsEarned: 25, totalCoins: 7025 },
+        playMicroReward: true,
+      } } }),
+    } as any;
+    const from = document.createElement('img');
+    from.className = 'reward-icon';
+    const host = document.createElement('div');
+    host.append(from);
+    document.body.append(host);
+    const celebrate = jasmine.createSpy('celebrate').and.resolveTo();
+    const refreshStats = jasmine.createSpy('refreshStats').and.returnValue(of({ coins: 7025 }));
+    const loadAccountCoinHistory = jasmine.createSpy('loadAccountCoinHistory').and.returnValue(of({ totalCoins: 525 }));
+    const result = new ResultPageComponent(
+      router,
+      { reset() {} } as any,
+      { backButton: { subscribeWithPriority: () => ({ unsubscribe() {} }) } } as any,
+      { check() {} } as any,
+      { getBadgeProgress: () => of({ badges: [] }) } as any,
+      { getUserId: () => '1', isParentUser: () => true } as any,
+      { celebrate } as any,
+      { nativeElement: host },
+      { refreshStats } as any,
+      undefined,
+      { loadAccountCoinHistory } as any,
+    );
+    const originalHistory = history.state;
+    try {
+      result.ngOnInit();
+      result.ngAfterViewInit();
+      tick(700);
+      expect(refreshStats).not.toHaveBeenCalled();
+      expect(loadAccountCoinHistory).toHaveBeenCalledTimes(1);
+      expect(celebrate).toHaveBeenCalledOnceWith({
+        from, coins: 25, balance: 500, pill: 'floating', confetti: false,
+      });
+    } finally {
+      result.ngOnDestroy();
+      history.replaceState(originalHistory, '');
+      host.remove();
+    }
+  }));
+
   it('also replaces the introduction in the no-challenge fallback', () => {
     const router = { navigate: jasmine.createSpy('navigate') } as any;
     new LearningDescriptionComponent(router, null!, null!).startJourney();

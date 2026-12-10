@@ -1,13 +1,11 @@
 import { Component, Input, ViewChild, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SupermeCardHeaderComponent } from 'src/app/core/components/superme-navigator/superme-card-header/superme-card-header.component';
-import { SupermeNavigatorComponent } from 'src/app/core/components/superme-navigator/superme-navigator.component';
-import { SupermeButtonComponent } from 'src/app/core/components/superme-button/superme-button.component';
-import { SupermeToggleComponent } from '../../superme-selectors/superme-toggle/superme-toggle.component';
-import { SupermePopupComponent, SupermePopupConfig } from '../../superme-popup/superme-popup.component';
+import { Router } from '@angular/router';
+import { banOutline, closeOutline, cloudUploadOutline, documentOutline, flameOutline, lockClosedOutline,
+    megaphoneOutline, sendOutline, shieldCheckmarkOutline, starOutline, timeOutline, warningOutline } from 'ionicons/icons';
 import { FormsModule } from '@angular/forms';
-import { SupermeInputsModule } from '../../superme-inputs/superme-inputs.module';
-import { IonicModule, ToastController } from '@ionic/angular';
+import { IonContent, IonicModule, ToastController } from '@ionic/angular';
 import { Capacitor } from '@capacitor/core';
 import { VideoCompressionService, CompressionProgress } from 'src/app/core/services/video/video-compression.service';
 import { VideoUploadService, UploadProgress } from 'src/app/core/services/video/video-upload.service';
@@ -20,16 +18,37 @@ import { ReelCategory, ReelService } from '../../../services/reel.service';
     templateUrl: './upload-reel.component.html',
     styleUrls: ['./upload-reel.component.scss'],
     standalone: true,
-    imports: [CommonModule, IonicModule, FormsModule, SupermeCardHeaderComponent, SupermeButtonComponent, SupermeNavigatorComponent, SupermeInputsModule, SupermeToggleComponent, SupermePopupComponent]
+    imports: [CommonModule, IonicModule, FormsModule, SupermeCardHeaderComponent]
 })
 export class UploadReelComponent implements OnInit, OnDestroy {
     @Input() items: any[] = [];
+    @ViewChild('uploadContent') uploadContent?: IonContent;
     @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
 
     // Video upload state
     selectedVideoFile: File | null = null;
     videoPreviewUrl: string | null = null;
-    showMetaPage: boolean = false;
+    showMetaPage = false;
+    showUploadSuccess = false;
+    rightsConfirmed = false;
+    isValidatingVideo = false;
+    private destroyed = false;
+
+    readonly icons = { banOutline, closeOutline, cloudUploadOutline, sendOutline, shieldCheckmarkOutline, starOutline };
+    readonly uploadGuidelines = [
+        { icon: timeOutline, title: 'Video length', description: 'Your video can be 5 seconds to 3 minutes long.' },
+        { icon: documentOutline, title: 'Video format', description: 'Use MP4 or MOV files up to 100 MB, preferably vertical (9:16) for the best viewing experience.' },
+        { icon: shieldCheckmarkOutline, title: 'Keep it clear & appropriate', description: 'Share original, positive and engaging content that is suitable for the SuperMeApp community.' },
+        { icon: lockClosedOutline, title: 'Respect copyright', description: 'Only upload videos, music and other content that you have permission to use.' }
+    ];
+    readonly restrictedContent = [
+        { icon: banOutline, title: 'Inappropriate or sexual content', description: 'No nudity, sexually explicit content or inappropriate behaviour.' },
+        { icon: warningOutline, title: 'Bullying, harassment or hate', description: 'No bullying, threats, hateful content or content targeting others.' },
+        { icon: warningOutline, title: 'Dangerous activities or challenges', description: 'No content encouraging dangerous acts, risky challenges or harmful behaviour.' },
+        { icon: lockClosedOutline, title: 'Personal information', description: 'Don’t share phone numbers, home addresses, passwords or other private information.' },
+        { icon: flameOutline, title: 'Violence or harmful content', description: 'No graphic violence, threats or content that promotes harm.' },
+        { icon: megaphoneOutline, title: 'Spam or misleading content', description: 'No scams, misleading content or repetitive promotional videos.' }
+    ];
 
     // Compressed video data
     compressedVideoBlob: Blob | null = null;
@@ -56,18 +75,21 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     // Subscriptions
     private compressionSub?: Subscription;
     private uploadSub?: Subscription;
+    private thumbnailSub?: Subscription;
+    private categoriesSub?: Subscription;
     private compressionProgressSub?: Subscription;
     private uploadProgressSub?: Subscription;
 
     // Validation constants
     readonly MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB in bytes
     readonly MIN_VIDEO_DURATION = 5; // seconds
+    readonly MAX_VIDEO_DURATION = 180; // seconds
+    readonly MAX_TITLE_LENGTH = 40;
     readonly ALLOWED_FORMATS = ['video/mp4', 'video/quicktime'];
     readonly ALLOWED_EXTENSIONS = ['.mp4', '.mov'];
 
     // Form fields
     reelTitle: string = '';
-    letterCount: number = 0;
     reelHashtags: string = '';
     hashtagCount: number = 0;
     readonly maxHashtags = 4;
@@ -79,7 +101,8 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         private toastController: ToastController,
         private compressionService: VideoCompressionService,
         private uploadService: VideoUploadService,
-        private reelService: ReelService
+        private reelService: ReelService,
+        private router: Router
     ) {
         // Subscribe to compression progress
         this.compressionProgressSub = this.compressionService.progress$.subscribe(
@@ -96,9 +119,10 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         this.loadCategories();
     }
 
-    private loadCategories(): void {
+    loadCategories(): void {
+        if (this.isLoadingCategories) return;
         this.isLoadingCategories = true;
-        this.reelService.getCategories().subscribe({
+        this.categoriesSub = this.reelService.getCategories().subscribe({
             next: categories => {
                 this.categories = categories
                     .filter(category => Boolean(category?.name?.trim()))
@@ -110,44 +134,6 @@ export class UploadReelComponent implements OnInit, OnDestroy {
                 this.isLoadingCategories = false;
             }
         });
-    }
-
-    // Keep only alphabets and spaces (if you want to disallow spaces remove the space from the regex)
-    private filterToAlphabets(value: string) {
-        // Remove anything that's not A-Z or a-z (preserve spaces)
-        return value.replace(/[^A-Za-z ]+/g, '');
-    }
-
-    onTitleInput(event: Event) {
-        const input = event.target as HTMLInputElement;
-        if (!input) return;
-        // Filter out non-alphabet characters
-        let filtered = this.filterToAlphabets(input.value || '');
-        // Trim to max 40 letters (we count only letters, not spaces)
-        // But we still keep spaces in the displayed value; to enforce 40 letters only, we need to count letters
-        const lettersOnly = filtered.replace(/[^A-Za-z]/g, '');
-        if (lettersOnly.length > 40) {
-            // Need to cut down to first 40 letters while preserving spaces in relative order
-            let lettersNeeded = 40;
-            let result = '';
-            for (let i = 0; i < filtered.length; i++) {
-                const ch = filtered[i];
-                if (/[A-Za-z]/.test(ch)) {
-                    if (lettersNeeded <= 0) break;
-                    result += ch;
-                    lettersNeeded--;
-                } else {
-                    // preserve space
-                    result += ch;
-                }
-            }
-            filtered = result;
-        }
-
-        // Update the model and letter count
-        this.reelTitle = filtered;
-        input.value = filtered;
-        this.letterCount = (filtered.match(/[A-Za-z]/g) || []).length;
     }
 
     onHashtagsInput(event: Event) {
@@ -171,29 +157,32 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         }
     }
 
-    goBack() {
-        // If on meta page, go back to guidelines and clear video
+    goBack(): void {
+        if (this.isUploading) return;
         if (this.showMetaPage) {
             this.resetUpload();
+            this.scrollToTop();
             return;
         }
+        void this.router.navigate(['/authed/reel-section'], { replaceUrl: true });
+    }
 
-        // Otherwise navigate back
-        try {
-            if (window && window.history && window.history.length > 1) {
-                window.history.back();
-                return;
-            }
-        } catch (e) {
-        }
-        return;
+    uploadAnotherReel(): void {
+        this.showUploadSuccess = false;
+        this.scrollToTop();
+    }
+
+    goToMyReels(): void {
+        void this.router.navigate(['/authed/bookmark-reels'], {
+            queryParams: { source: 'my-reels' }, replaceUrl: true
+        });
     }
 
     /**
      * Trigger the hidden file input when Upload Reel button is clicked
      */
     onUploadClick(): void {
-        this.fileInput.nativeElement.click();
+        if (!this.isValidatingVideo) this.fileInput.nativeElement.click();
     }
 
     /**
@@ -203,7 +192,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         const input = event.target as HTMLInputElement;
         const file = input.files?.[0];
 
-        if (!file) return;
+        if (!file || this.isValidatingVideo) return;
 
         // Reset file input to allow re-selecting same file
         input.value = '';
@@ -222,9 +211,12 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         }
 
         // Validate video duration
+        this.isValidatingVideo = true;
         const isValidDuration = await this.validateVideoDuration(file);
+        this.isValidatingVideo = false;
+        if (this.destroyed) return;
         if (!isValidDuration) {
-            await this.showToast('Video must be at least 5 seconds long', 'danger');
+            await this.showToast('Choose a playable video between 5 seconds and 3 minutes long', 'danger');
             return;
         }
 
@@ -251,19 +243,22 @@ export class UploadReelComponent implements OnInit, OnDestroy {
             const video = document.createElement('video');
             video.preload = 'metadata';
 
-            video.onloadedmetadata = () => {
-                // Clean up
-                window.URL.revokeObjectURL(video.src);
-                // Check duration
-                resolve(video.duration >= this.MIN_VIDEO_DURATION);
+            const url = URL.createObjectURL(file);
+            const finish = (valid: boolean) => {
+                clearTimeout(timeout);
+                video.onloadedmetadata = null;
+                video.onerror = null;
+                video.removeAttribute('src');
+                video.load();
+                URL.revokeObjectURL(url);
+                resolve(valid);
             };
-
-            video.onerror = () => {
-                window.URL.revokeObjectURL(video.src);
-                resolve(false);
-            };
-
-            video.src = URL.createObjectURL(file);
+            const timeout = setTimeout(() => finish(false), 10_000);
+            video.onloadedmetadata = () => finish(
+                video.duration >= this.MIN_VIDEO_DURATION && video.duration <= this.MAX_VIDEO_DURATION
+            );
+            video.onerror = () => finish(false);
+            video.src = url;
         });
     }
 
@@ -374,7 +369,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
      * Extract thumbnail from video
      */
     private extractThumbnail(file: File): void {
-        this.compressionService.extractThumbnail(file, {
+        this.thumbnailSub = this.compressionService.extractThumbnail(file, {
             timeInSeconds: ActiveConfig.thumbnail.extractionTime,
             width: ActiveConfig.thumbnail.width,
             height: ActiveConfig.thumbnail.height,
@@ -408,6 +403,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         // Unsubscribe from active subscriptions
         this.compressionSub?.unsubscribe();
         this.uploadSub?.unsubscribe();
+        this.thumbnailSub?.unsubscribe();
 
         this.selectedVideoFile = null;
         this.videoPreviewUrl = null;
@@ -415,11 +411,11 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         this.thumbnailBlob = null;
         this.showMetaPage = false;
         this.reelTitle = '';
-        this.letterCount = 0;
         this.reelHashtags = '';
         this.hashtagCount = 0;
         this.reelCategory = '';
         this.aiLabel = false;
+        this.rightsConfirmed = false;
         this.isCompressing = false;
         this.isUploading = false;
     }
@@ -428,8 +424,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
      * Scroll to top of the page
      */
     private scrollToTop(): void {
-        const content = document.querySelector('ion-content');
-        content?.scrollToTop(300);
+        void this.uploadContent?.scrollToTop(0);
     }
 
     /**
@@ -449,36 +444,19 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     // Whether to include an AI label for the reel
     aiLabel: boolean = false;
 
-    // popup state for successful upload
-    showUploadSuccess: boolean = false;
+    get canSubmit(): boolean {
+        return !!this.selectedVideoFile && !!this.reelTitle.trim()
+            && this.reelTitle.length <= this.MAX_TITLE_LENGTH
+            && this.categories.some(category => category.name === this.reelCategory)
+            && this.rightsConfirmed && !this.isCompressing && !this.isUploading;
+    }
 
-    uploadSuccessConfig: SupermePopupConfig = {
-        image: 'assets/Images-Transparent/Image-Reel-Success.webp',
-        imageAlt: 'Reel publish request submitted',
-        heading: 'Publish Request Submitted!'
-    };
-
-    // Save the reel and submit it for publishing.
-    async onRequestPublish() {
-        // Validate required fields
-        if (!this.selectedVideoFile) {
-            this.showToast('Please select a video first', 'warning');
-            return;
-        }
-
-        if (!this.reelTitle.trim()) {
-            this.showToast('Please enter a title', 'warning');
-            return;
-        }
-
-        // Wait for compression if still in progress
-        if (this.isCompressing) {
-            this.showToast('Please wait for video compression to complete...', 'warning');
-            return;
-        }
+    onRequestPublish(): void {
+        const file = this.selectedVideoFile;
+        if (!file || !this.canSubmit) return;
 
         // Use compressed video if available, otherwise use original
-        const videoToUpload = this.compressedVideoBlob || this.selectedVideoFile;
+        const videoToUpload = this.compressedVideoBlob || file;
 
         // Start upload
         this.isUploading = true;
@@ -489,33 +467,25 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         this.uploadSub = this.uploadService.uploadVideo(API_ENDPOINT, {
             videoBlob: videoToUpload,
             thumbnailBlob: this.thumbnailBlob || undefined,
-            title: this.reelTitle,
+            title: this.reelTitle.trim(),
             hashtags: this.reelHashtags,
             category: this.reelCategory,
             aiLabel: this.aiLabel
         }).subscribe({
-            next: (response) => {
-                console.log('Upload response:', response);
-                this.isUploading = false;
-
-                // Show success popup
+            next: response => {
+                if (response?.success === false) {
+                    this.isUploading = false;
+                    void this.showToast('Upload failed. Please try again.', 'danger');
+                    return;
+                }
+                this.resetUpload();
                 this.showUploadSuccess = true;
-
-                // Reset upload state after a delay
-                setTimeout(() => {
-                    this.resetUpload();
-                }, 2000);
+                this.scrollToTop();
             },
-            error: (error) => {
+            error: error => {
                 console.error('Upload error:', error);
                 this.isUploading = false;
-
-                // For demo purposes, show success anyway
-                // Remove this in production
-                this.showToast('Upload failed. Check console for details.', 'danger');
-
-                // Uncomment for demo mode:
-                // this.showUploadSuccess = true;
+                void this.showToast('Upload failed. Please try again.', 'danger');
             }
         });
     }
@@ -536,26 +506,12 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Format time to human-readable string
-     */
-    formatTime(seconds: number): string {
-        if (seconds < 60) {
-            return `${Math.round(seconds)}s`;
-        } else if (seconds < 3600) {
-            const minutes = Math.floor(seconds / 60);
-            const secs = Math.round(seconds % 60);
-            return `${minutes}m ${secs}s`;
-        } else {
-            const hours = Math.floor(seconds / 3600);
-            const minutes = Math.floor((seconds % 3600) / 60);
-            return `${hours}h ${minutes}m`;
-        }
-    }
-
-    /**
      * Clean up on component destroy
      */
     ngOnDestroy(): void {
+        this.destroyed = true;
+        this.categoriesSub?.unsubscribe();
+        this.thumbnailSub?.unsubscribe();
         // Clean up blob URLs to prevent memory leaks
         if (this.videoPreviewUrl) {
             URL.revokeObjectURL(this.videoPreviewUrl);

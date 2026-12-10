@@ -35,6 +35,9 @@
       <superme-view-all text="Read the complete Privacy Policy" (clicked)="openFullPolicies('privacy')"></superme-view-all>
     </div>
 
+    <ion-button *ngIf="selectedTab === 'privacy' && showAdPrivacyOptions" fill="clear"
+      (click)="openAdPrivacyOptions()">Ad privacy options</ion-button>
+
     <article *ngIf="showFullPolicy" class="policy-card policy-document" [attr.aria-label]="policyTitle" [innerHTML]="policyContent" (click)="onPolicyClick($event)"></article>
 
     <div class="policy-support-card" role="button" tabindex="0" (click)="onContactSupport()" (keyup.enter)="onContactSupport()">

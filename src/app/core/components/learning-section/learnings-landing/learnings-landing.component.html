@@ -1,7 +1,12 @@
 <header class="lp-header">
   <div class="lp-bar">
-    <h1 class="lp-title">Learnings</h1>
-    <button type="button" class="lp-search" (click)="toggleSearch()" [attr.aria-expanded]="searchOpen" aria-controls="learning-search" aria-label="Search learnings">
+    <div class="lp-heading">
+      <button *ngIf="showBack" type="button" class="child-learning-back" aria-label="Back" (click)="back.emit()">
+        <img src="assets/figma/parent-child-learning/back.svg" alt="">
+      </button>
+      <h1 class="lp-title">Learnings</h1>
+    </div>
+    <button type="button" class="lp-search" (click)="toggleSearch()" [attr.aria-expanded]="searchOpen" aria-controls="learning-search" [attr.aria-label]="'Search ' + searchLabel">
       <img src="assets/learnings/search.svg" alt="" />
     </button>
   </div>
@@ -26,7 +31,7 @@
     <app-topic-banner *ngSwitchCase="'masterclass'" topic="masterclass" [pet]="pet"></app-topic-banner>
   </ng-container>
 </header>
-<app-android-test-ad format="banner"></app-android-test-ad>
+<app-android-ad *ngIf="tab !== 'masterclass'" placement="learning"></app-android-ad>
   <div class="lp-filters">
   <div class="lp-filter"><span>Progress</span><button type="button" class="lp-pill" aria-label="Filter by progress" aria-haspopup="dialog" [attr.aria-expanded]="filterSheet === 'progress'" (click)="openFilter('progress')"><span>{{ progressLabel }}</span><img src="assets/learnings/caret.svg" alt="" /></button></div>
   <div class="lp-filter lp-filter--category"><span>Category</span><button type="button" class="lp-pill" aria-label="Filter by category" aria-haspopup="dialog" [attr.aria-expanded]="filterSheet === 'category'" (click)="openFilter('category')"><span>{{ category || 'All' }}</span><img src="assets/learnings/caret.svg" alt="" /></button></div>
@@ -46,7 +51,7 @@
     </section>
   </ng-template>
 </ion-modal>
-<app-eduhub-directory-search #directorySearch id="learning-search" [open]="searchOpen" label="learnings"
+<app-eduhub-directory-search #directorySearch id="learning-search" [open]="searchOpen" [label]="searchLabel"
   [terms]="searchTerms" [busy]="active.loading || active.error" [resultCount]="items.length" [results]="learningResults"
   (searched)="submitSearch($event)" (dismissed)="searchOpen && toggleSearch()"></app-eduhub-directory-search>
 
@@ -55,35 +60,47 @@
 </section>
 
 <ng-template #learningResults>
-  <div *ngIf="active.loading" class="lp-state" role="status"><ion-spinner name="crescent"></ion-spinner><p>Loading learnings…</p></div>
+  <div *ngIf="active.loading" class="lp-state" role="status"><ion-spinner name="crescent"></ion-spinner><p>{{ loadingLabel }}</p></div>
   <div *ngIf="!active.loading && active.error" class="lp-state lp-state--error" role="alert"><p>Some learning content could not be loaded.</p><button type="button" (click)="reload()">Try again</button></div>
   <ng-container *ngIf="!active.loading">
     <ul class="lp-list" *ngIf="items.length; else noContent">
-      <li *ngFor="let item of items; let i = index; trackBy: trackItem">
-        <button type="button" [class]="item.type === 'masterclass' ? 'lp-course' : 'lp-card'" (click)="searchOpen && directorySearch.dismiss(); openItem.emit(item)" [attr.aria-label]="'Open ' + item.title">
-          <span [class]="item.type === 'masterclass' ? 'lp-course-thumb' : 'lp-thumb'" [class.lp-thumb--article]="item.type === 'article'"><app-img [src]="item.image" [fallback]="fallbackImage()" [alt]="item.title" [priority]="item.type === 'masterclass' && i < 2" objectFit="cover"></app-img><span *ngIf="item.type === 'quiz' && difficulty(item)" class="lp-level" [class.is-easy]="difficulty(item) === 'Easy'" [class.is-medium]="difficulty(item) === 'Medium'">{{ difficulty(item) }}</span></span>
-          <span [class]="item.type === 'masterclass' ? 'lp-course-body' : 'lp-card-body'">
-            <ng-container *ngIf="item.type === 'masterclass'; else standardCard">
-              <span class="lp-course-head"><span class="lp-course-text"><h2 class="lp-card-title">{{ item.title }}</h2><span *ngIf="lessons(item) !== null" class="lp-course-lessons">{{ lessons(item) }} lessons</span></span><span *ngIf="difficulty(item)" class="lp-course-level">{{ difficulty(item) }}</span></span>
-            </ng-container>
-            <ng-template #standardCard><h2 class="lp-card-title">{{ item.title }}</h2></ng-template>
-            <span class="lp-meta">
-              <span class="lp-coins">
-                <span>Earn {{ item.coins || 0 }}</span>
-                <img src="assets/icons/superme-coin.webp" alt="coins" />
-                <span *ngIf="bonus(item) as extra" class="lp-bonus">
-                  +<img src="assets/icons/superme-coin.webp" alt="bonus coins" /><b>{{ extra }}</b>
+      <ng-container *ngFor="let item of items; let i = index; let last = last; trackBy: trackItem">
+        <li>
+          <button type="button" [class]="item.type === 'masterclass' ? 'lp-course' : 'lp-card'" (click)="searchOpen && directorySearch.dismiss(); openItem.emit(item)" [attr.aria-label]="'Open ' + item.title">
+            <span [class]="item.type === 'masterclass' ? 'lp-course-thumb' : 'lp-thumb'" [class.lp-thumb--article]="item.type === 'article'"><app-img [src]="item.image" [fallback]="fallbackImage()" [alt]="item.title" [priority]="item.type === 'masterclass' && i < 2" objectFit="cover"></app-img><span *ngIf="item.type === 'quiz' && difficulty(item)" class="lp-level" [class.is-easy]="difficulty(item) === 'Easy'" [class.is-medium]="difficulty(item) === 'Medium'">{{ difficulty(item) }}</span></span>
+            <span [class]="item.type === 'masterclass' ? 'lp-course-body' : 'lp-card-body'">
+              <ng-container *ngIf="item.type === 'masterclass'; else standardCard">
+                <span class="lp-course-head"><span class="lp-course-text"><h2 class="lp-card-title">{{ item.title }}</h2><span *ngIf="lessons(item) !== null" class="lp-course-lessons">{{ lessons(item) }} lessons</span></span><span *ngIf="difficulty(item)" class="lp-course-level">{{ difficulty(item) }}</span></span>
+              </ng-container>
+              <ng-template #standardCard><h2 class="lp-card-title">{{ item.title }}</h2></ng-template>
+              <span class="lp-meta">
+                <span class="lp-coins">
+                  <span>Earn {{ item.coins || 0 }}</span>
+                  <img src="assets/icons/superme-coin.webp" alt="coins" />
+                  <span *ngIf="bonus(item) as extra" class="lp-bonus">
+                    +<img src="assets/icons/superme-coin.webp" alt="bonus coins" /><b>{{ extra }}</b>
+                  </span>
+                </span>
+                <span *ngIf="duration(item) as time" class="lp-time">
+                  <img src="assets/learnings/schedule.svg" alt="Duration" />{{ time }}
                 </span>
               </span>
-              <span *ngIf="duration(item) as time" class="lp-time">
-                <img src="assets/learnings/schedule.svg" alt="Duration" />{{ time }}
-              </span>
             </span>
-          </span>
-        </button>
-      </li>
+          </button>
+        </li>
+        <li *ngIf="tab === 'masterclass' && !searchOpen && (i === 3 || (last && i < 3))">
+          <app-android-ad placement="masterclass"></app-android-ad>
+        </li>
+      </ng-container>
     </ul>
-    <ng-template #noContent><div *ngIf="!active.error" class="lp-state"><p>{{ query || category || progress !== 'all' ? 'No learnings match these filters.' : 'New learnings will appear here when available.' }}</p></div></ng-template>
+    <ng-template #noContent>
+      <ng-container *ngIf="!active.error">
+        <app-learning-empty-state *ngIf="emptyState as variant; else genericEmptyState" [variant]="variant"></app-learning-empty-state>
+        <ng-template #genericEmptyState>
+          <div class="lp-state"><p>{{ noResultsLabel }}</p></div>
+        </ng-template>
+      </ng-container>
+    </ng-template>
   </ng-container>
 </ng-template>
 

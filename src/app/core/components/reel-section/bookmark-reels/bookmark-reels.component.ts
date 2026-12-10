@@ -4,7 +4,7 @@ import { IonicModule } from '@ionic/angular';
 import { ActivatedRoute } from '@angular/router';
 import { SupermeCardHeaderComponent } from '../../superme-navigator/superme-card-header/superme-card-header.component';
 import { ReelsExpandComponent } from '../reel-expand/reels-expand.component';
-import { ReelService, YoutubeReel } from '../../../services/reel.service';
+import { ReelService, UploadedReel, YoutubeReel } from '../../../services/reel.service';
 import { ReelBookmarksService } from '../../../services/reel-bookmarks.service';
 
 interface BookmarkedReel {
@@ -14,6 +14,7 @@ interface BookmarkedReel {
   title: string;
   author: string;
   avatar: string;
+  isOfficial: boolean;
   likes: string;
   likeCount: number;
   commentCount: number;
@@ -24,6 +25,7 @@ interface BookmarkedReel {
   category: string;
   duration: string;
   link?: string;
+  status?: UploadedReel['status'];
 }
 
 @Component({
@@ -38,7 +40,8 @@ export class BookmarkReelsComponent implements OnInit {
   title = 'Bookmarked Reels';
   reels: BookmarkedReel[] = [];
   isLoading = true;
-  private showMyReels = false;
+  loadFailed = false;
+  showMyReels = false;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -81,16 +84,20 @@ export class BookmarkReelsComponent implements OnInit {
     return reel.id;
   }
 
-  private loadReels(): void {
-    const savedIds = this.reelBookmarks.savedIds();
-    this.reelService.getReels().subscribe({
+  loadReels(): void {
+    this.isLoading = true;
+    this.loadFailed = false;
+    const request = this.showMyReels ? this.reelService.getMyReels() : this.reelService.getReels();
+    request.subscribe({
       next: rows => {
+        const savedIds = this.reelBookmarks.savedIds();
         const sourceRows = this.showMyReels ? rows : rows.filter(reel => savedIds.has(String(reel.id)));
         this.reels = sourceRows.map(reel => this.toViewModel(reel));
         this.isLoading = false;
       },
       error: () => {
         this.reels = [];
+        this.loadFailed = true;
         this.isLoading = false;
       }
     });
@@ -99,24 +106,32 @@ export class BookmarkReelsComponent implements OnInit {
   private toViewModel(reel: YoutubeReel): BookmarkedReel {
     const raw = reel as Record<string, unknown>;
     const videoId = String(reel.videoId || '').trim();
+    const video = this.showMyReels && raw['source'] === 'REELS'
+      ? this.firstText(raw['videoUrl']) || ''
+      : '';
+    const status = raw['status'];
     return {
       id: reel.id,
-      videoId,
+      videoId: video ? '' : videoId,
+      status: this.showMyReels && (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED')
+        ? status
+        : undefined,
+      isOfficial: raw['createdBy'] === 'SuperMeApp',
       image: this.firstText(raw['thumbnailUrl'], raw['thumbnail'])
-        || (videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : this.fallbackThumbnail),
+        || (!video && videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : this.fallbackThumbnail),
       title: this.firstText(raw['title'], raw['caption'], raw['description']) || 'YouTube Reel',
-      author: this.firstText(raw['author'], raw['creatorName']) || 'SuperMe Creator',
+      author: this.firstText(raw['author'], raw['creatorName'], this.showMyReels ? raw['createdBy'] : undefined) || 'SuperMe Creator',
       avatar: this.firstText(raw['authorAvatarUrl'], raw['avatarUrl']) || 'assets/figma/reels/avatar.webp',
       likes: String(Number(reel.likeCount) || 0),
       likeCount: Number(reel.likeCount) || 0,
       commentCount: Number(reel.commentCount) || 0,
       liked: Boolean(reel.liked),
       saved: this.reelBookmarks.isSaved(reel.id),
-      video: '',
+      video,
       tags: this.firstText(raw['tags'], raw['hashtags']) || '',
       category: this.firstText(raw['categoryName'], raw['category']) || '',
       duration: this.firstText(raw['duration'], raw['timeDuration']) || '',
-      link: videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}` : undefined
+      link: !video && videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}` : undefined
     };
   }
 

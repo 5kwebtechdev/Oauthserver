@@ -1,7 +1,7 @@
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, map, of, tap, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, catchError, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Challenge, Article, LearningCardData, LearningCategorySummary } from '../models/learning.models';
 import { AuthService } from '../../../package/api/auth.service';
@@ -36,14 +36,18 @@ export interface ArticleAnswerResult {
     providedIn: 'root'
 })
 export class LearningService {
+    private readonly articleRead = new Subject<string>();
+    readonly articleRead$ = this.articleRead.asObservable();
     private readonly completedArticlesByUser = new Map<string, Set<number>>();
 
     recordArticleRead(articleId: number, userId: string | number | null = this.authService.getUserId()): void {
         if (userId == null) return;
         const key = String(userId);
         const articles = this.completedArticlesByUser.get(key) ?? new Set<number>();
+        if (articles.has(articleId)) return;
         articles.add(articleId);
         this.completedArticlesByUser.set(key, articles);
+        this.articleRead.next(key);
     }
 
     hasLocallyCompletedArticle(articleId: number, userId: string | number | null = this.authService.getUserId()): boolean {

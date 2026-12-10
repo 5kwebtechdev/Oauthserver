@@ -23,11 +23,12 @@ display: block; position: absolute; inset: 0;
      Status bar = safe-area top; bars sit under it, then a fixed gap, then the stage; the footer is pinned above the home indicator. */
   --sp-top: env(safe-area-inset-top, 0px);
   --sp-bottom: env(safe-area-inset-bottom, 0px);
-  --sp-bars-y: calc(var(--sp-top) + 12px);  /* progress bars */
+  --sp-bars-y: calc(var(--sp-top) + 56px);  /* progress bars below navigation */
   --sp-gap: clamp(16px, 2.6vh, 24px);      /* bars → stage (the phone's bounce stays inside this) */
   --sp-foot-h: 56px;                        /* CTA height */
   --sp-foot-y: calc(var(--sp-bottom) + clamp(12px, 2.4vh, 20px));
 }
+.sp-page--without-navigation { --sp-bars-y: calc(var(--sp-top) + 12px); }
 .sp-bars { position: absolute; z-index: 6; top: var(--sp-bars-y); left: 20px; right: 20px; margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; }
 .sp-bars li { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--sm-v1-accentnew800) 12%, transparent); }
 .sp-bars i { display: block; height: 100%; background: var(--sm-v1-accentnew2); transform: scaleX(0); transform-origin: left center; }
@@ -487,3 +488,6 @@ display: block; position: absolute; inset: 0;
 }
 
 }
+
+.ap-cats span.on { color: var(--sm-v1-accentnew600main); }
+.ap-cats span.on i { background: var(--sm-v1-accentnew100); box-shadow: 0 0 0 2px var(--sm-v1-accentnew2); }

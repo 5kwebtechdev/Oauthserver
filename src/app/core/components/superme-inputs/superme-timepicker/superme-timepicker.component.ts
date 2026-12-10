@@ -54,6 +54,7 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   @Input() quickDurations: number[] | null = null;
 
   @ViewChild('popup') popupRef!: ElementRef;
+  @ViewChild('pickerWrapper') pickerWrapper?: ElementRef<HTMLDivElement>;
   @ViewChild('overlay') overlayRef?: ElementRef<HTMLDivElement>;
   @ViewChild('hourWheel') hourWheelRef?: ElementRef<HTMLDivElement>;
   @ViewChild('minuteWheel') minuteWheelRef?: ElementRef<HTMLDivElement>;
@@ -127,7 +128,10 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   registerOnTouched(fn: any): void { this.onTouched = fn; }
 
   openPopup() {
-    if (this.disabled) return;
+    if (this.disabled || this.showPopup) return;
+    if (Capacitor.getPlatform() === 'ios' && this.document.activeElement instanceof HTMLElement) {
+      this.document.activeElement.blur();
+    }
 
     // Seed the wheel's starting position fresh every time it opens with no
     // value chosen yet — prefer seedTime (e.g. End Time seeding from
@@ -166,10 +170,10 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
     // On desktop web the activity page sits inside Ionic's scroll/layout tree.
     // A fixed descendant can therefore use that scroller as its containing block,
     // placing the bottom of the sheet below the visible browser viewport. Mount the
-    // web overlay at document level so it is genuinely viewport-fixed. Native iOS
-    // and Android retain their existing sheet/safe-area behaviour.
+    // web and iOS overlay at document level so it is genuinely viewport-fixed.
     setTimeout(() => {
-      this.mountWebOverlayAtDocumentRoot();
+      if (!this.showPopup) return;
+      this.mountOverlayAtDocumentRoot();
       this.scrollWheelsToCurrentValues();
     }, 0);
   }
@@ -186,13 +190,17 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   }
 
   cancel() {
+    const overlay = this.overlayRef?.nativeElement;
+    if (overlay?.parentNode === this.document.body) {
+      this.pickerWrapper?.nativeElement.appendChild(overlay);
+    }
     this.showPopup = false;
   }
 
   confirm() {
     this.onChange(this.timeString);
     this.hasValue = true;
-    this.showPopup = false;
+    this.cancel();
   }
 
   // Set while openPopup() is snapping the wheels to the seeded/current value,
@@ -200,8 +208,8 @@ export class SupermeTimepickerComponent implements ControlValueAccessor, OnDestr
   // user pick and commit a spurious onChange before the user has touched anything.
   private isProgrammaticScroll = false;
 
-  private mountWebOverlayAtDocumentRoot(): void {
-    if (Capacitor.getPlatform() !== 'web') return;
+  private mountOverlayAtDocumentRoot(): void {
+    if (Capacitor.getPlatform() === 'android') return;
 
     const overlay = this.overlayRef?.nativeElement;
     if (overlay && overlay.parentNode !== this.document.body) {

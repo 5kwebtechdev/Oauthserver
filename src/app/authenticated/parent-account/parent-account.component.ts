@@ -319,6 +319,10 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
         return `${format(start)}–${format(end)}`;
     }
 
+    trackOverviewRow(index: number): number {
+        return index;
+    }
+
     get performanceMetrics(): ParentMetric[] {
         return [
             this.buildMetric('Completion Rate', this.completionRate, `${this.clampPercentage(this.completionRate)}%`, this.completionRateColor),
@@ -655,7 +659,8 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
     async ionViewWillEnter(): Promise<void> {
         this.refreshParentCoins();
         // Fires on initial load AND every time this screen becomes active (return from navigation).
-        this.activityCard?.switchTab('all');
+        const initialChildId = this.selectedChild?.id;
+        if (this.activityCard) this.activityCard.currentActive = 'all';
         this.refreshUnreadNotificationCount();
         await Promise.all([
             this.loadChildren(),
@@ -664,7 +669,7 @@ export class ParentAccountComponent implements OnInit, OnDestroy, ViewWillEnter 
             )
         ]);
         this.refreshChildrenAfterManagedChildCreation();
-        this.activityCard?.refresh();
+        if (initialChildId === this.selectedChild?.id) this.activityCard?.refresh();
         this.academySection?.refreshFromApi();
     }
 

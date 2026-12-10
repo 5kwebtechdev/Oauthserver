@@ -1,3 +1,4 @@
+import { AndroidAdComponent } from '../../learning-section/android-ad.component';
 import { Component, ViewChild, ChangeDetectorRef, OnDestroy, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule, IonContent } from '@ionic/angular';
@@ -85,7 +86,7 @@ type Product = {
   selector: 'product-store',
   templateUrl: './product-store.components.html',
   styleUrls: ['./product-store.components.scss'],
-  imports: [CommonModule, IonicModule, SupermeButtonComponent, EmptyStateComponent]
+  imports: [AndroidAdComponent, CommonModule, IonicModule, SupermeButtonComponent, EmptyStateComponent]
   ,
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })

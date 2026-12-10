@@ -1,5 +1,8 @@
 <ion-content class="sp-content" [fullscreen]="true" [scrollY]="false">
-  <div class="sp-page">
+  <div class="sp-page" [class.sp-page--without-navigation]="!showNavigation">
+    @if (showNavigation) {
+      <app-logged-out-menu (signUp)="completed.emit()"></app-logged-out-menu>
+    }
     <!-- EduHub backdrop: the landing page's street map with pinging location pins (shown on the EduHub slide) -->
     <div class="sp-map" aria-hidden="true">
       <svg viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
@@ -40,7 +43,7 @@
           </div>
         </div>
         <div class="sp-copy">
-          <h1 class="sp-title">Super App for <span class="sp-hl sp-hl-four">Super You.</span></h1>
+          <h1 class="sp-title">Super App for&ngsp;<span class="sp-hl sp-hl-four">Super You.</span></h1>
           <p class="sp-sub">The cape doesn't make a superhero. <b>The Four Foundations do.</b></p>
         </div>
       </section>
@@ -82,7 +85,7 @@
           </div></div></div>
         </div>
         <div class="sp-copy">
-          <h2 class="sp-title"><span class="sp-hl sm-theme-habit">Show Up.</span> <span class="sp-hl sm-theme-task">Follow Through.</span> <span class="sp-hl sm-theme-time-management">Own Your Time.</span></h2>
+          <h2 class="sp-title"><span class="sp-hl sm-theme-habit">Show Up.</span>&ngsp;<span class="sp-hl sm-theme-task">Follow Through.</span>&ngsp;<span class="sp-hl sm-theme-time-management">Own Your Time.</span></h2>
           <p class="sp-sub">Habits, tasks, your time table and events, all in one place.</p>
         </div>
       </section>
@@ -202,22 +205,23 @@
             <div class="ap-status"><b>9:41</b><i class="ap-island"></i><span class="ap-sig"><i></i><i></i><i></i></span></div>
             <div class="ap-shop-head"><b>Shop</b><span class="ap-cart"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7" /><circle cx="9.5" cy="19" r="1.6" /><circle cx="17" cy="19" r="1.6" /></svg><i data-count>1</i></span></div>
             <div class="ap-cats">
+              <span data-cat class="on"><i><img src="assets/mobile-splash/splash/cat-stationery.png" alt="" /></i>Stationery</span>
               <span data-cat><i><img src="assets/mobile-splash/splash/cat-uniform.png" alt="" /></i>Uniforms</span>
               <span data-cat><i><img src="assets/mobile-splash/splash/cat-school-books.svg" alt="" /></i>Textbooks</span>
-              <span data-cat><i><img src="assets/mobile-splash/splash/cat-stationery.png" alt="" /></i>Stationery</span>
               <span data-cat><i><img src="assets/mobile-splash/splash/cat-entrance.png" alt="" /></i>Exam books</span>
             </div>
+            <!-- real catalogue photos (SuperMe - Phase 1 Final/Data/E-Commerce/E-comm Assets); prices are sample data -->
             <div class="ap-prods">
-              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-shirt.jpg" alt="" /><b>School shirt</b><small>₹ 540</small><i>+</i></div>
-              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-maths.jpg" alt="" /><b>Maths · Class 8</b><small>₹ 320</small><i>+</i></div>
+              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-notebook.jpg" alt="" /><b>Classmate notebook</b><small>₹ 85</small><i>+</i></div>
+              <div class="ap-prod" data-prod><img src="assets/mobile-splash/splash/prod-pen.jpg" alt="" /><b>Schneider pen</b><small>₹ 60</small><i>+</i></div>
             </div>
             <!-- the app navbar (Figma 27968:51785), authored at 393 px and scaled to the phone -->
             <nav class="ap-nav"><img class="ap-nav-bg" src="assets/mobile-splash/splash/nav-shape.svg" alt="" /><i class="ap-nav-notch"></i><span class="ap-nav-orb"><img src="assets/mobile-splash/splash/nav-orb-ring.svg" alt="" /><i><img src="assets/mobile-splash/splash/nav-logo.png" alt="" /></i></span><span class="ap-t" style="left: 16px"><i style="--ico: url(assets/mobile-splash/splash/nav-learning.svg)"></i>Learning</span><span class="ap-t on" style="left: 88px"><i style="--ico: url(assets/mobile-splash/splash/nav-shop.svg)"></i>Shop</span><span class="ap-t" style="left: 259px"><i style="--ico: url(assets/mobile-splash/splash/nav-hub.svg)"></i>EduHub</span><span class="ap-t" style="left: 321px"><i style="--ico: url(assets/mobile-splash/splash/nav-insights.svg)"></i>Insights</span></nav>
             <div class="ap-sheet">
               <b>Checkout</b>
-              <p><span>Total</span><span>₹ 860</span></p>
-              <p class="ap-coins"><span><img src="assets/mobile-splash/splash/coin.png" alt="" />Your coins</span><span>− ₹ 120</span></p>
-              <p class="ap-pay"><span>You pay</span><span>₹ 740</span></p>
+              <p><span>Total</span><span>₹ 265</span></p>
+              <p class="ap-coins"><span><img src="assets/mobile-splash/splash/coin.png" alt="" />Your coins</span><span>− ₹ 40</span></p>
+              <p class="ap-pay"><span>You pay</span><span>₹ 225</span></p>
               <span class="ap-cta">Place order</span>
             </div>
             <div class="ap-ok-toast"><span><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span><b>Order placed!</b></div>
@@ -226,7 +230,7 @@
         </div>
         <div class="sp-copy">
           <h2 class="sp-title">Every School Essential, <span class="sp-hl">One App</span> Away.</h2>
-          <p class="sp-sub">Uniforms, books and stationery, delivered. Pay with coins + money.</p>
+          <p class="sp-sub">Notebooks, pens and all your stationery, delivered. Pay with coins + money.</p>
         </div>
       </section>
 

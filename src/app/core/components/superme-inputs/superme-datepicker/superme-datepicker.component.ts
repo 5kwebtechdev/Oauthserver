@@ -58,6 +58,10 @@ export class SupermeDatepickerComponent implements ControlValueAccessor, OnDestr
       return;
     }
 
+    const document = this.eRef.nativeElement.ownerDocument as Document | undefined;
+    if (Capacitor.getPlatform() === 'ios' && document?.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     this.isOpen = true;
 
     if (!wasOpen && this.isOpen) {
@@ -88,11 +92,10 @@ export class SupermeDatepickerComponent implements ControlValueAccessor, OnDestr
    * Desktop routed pages are intentionally width-capped and overflow-clipped.
    * A fixed overlay nested inside that layout can therefore be clipped to the
    * page column. Portal the browser overlay to body while it is open so it is
-   * positioned against the viewport; native Android/iOS keep their existing
-   * bottom-sheet DOM and safe-area behaviour.
+   * positioned against the viewport on web and iOS.
    */
   private portalBrowserOverlay(): void {
-    if (Capacitor.isNativePlatform() || typeof document === 'undefined') return;
+    if (Capacitor.getPlatform() === 'android' || typeof document === 'undefined') return;
 
     if (this.overlayPortalTimer) clearTimeout(this.overlayPortalTimer);
     this.overlayPortalTimer = setTimeout(() => {

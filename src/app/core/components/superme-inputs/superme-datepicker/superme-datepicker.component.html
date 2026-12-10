@@ -1,20 +1,21 @@
 <div #datepickerWrapper class="datepicker-wrapper">
-  <input type="text" [attr.placeholder]="placeholder"
-    [value]="startDate ? (type === 'range' && endDate ? formatDisplayDate(startDate) + ' - ' + formatDisplayDate(endDate) : formatDisplayDate(startDate)) : ''"
-    (click)="openCalendar($event)" readonly />
+  <input type="button"
+    [value]="startDate ? (type === 'range' && endDate ? formatDisplayDate(startDate) + ' - ' + formatDisplayDate(endDate) : formatDisplayDate(startDate)) : placeholder"
+    [attr.aria-label]="label" aria-haspopup="dialog" [attr.aria-expanded]="isOpen" (click)="openCalendar($event)" />
 
   <div class="calendar-overlay" *ngIf="isOpen" (click)="$event.stopPropagation()">
-    <div class="calendar-popup">
-      <h2 class="calendar-title">Set {{ label }}</h2>
+    <div class="calendar-popup" role="dialog" aria-modal="true" [attr.aria-label]="label">
+      <div class="picker-body">
+        <h2 class="calendar-title">Set {{ label }}</h2>
 
-      <div class="calendar-header">
-        <button type="button" class="nav-arrow" (click)="prevMonth()" aria-label="Previous month">
-          <ion-icon name="chevron-back-outline"></ion-icon>
-        </button>
-        <span>{{ currentMonth | date: 'MMMM yyyy' }}</span>
-        <button type="button" class="nav-arrow" (click)="nextMonth()" aria-label="Next month">
-          <ion-icon name="chevron-forward-outline"></ion-icon>
-        </button>
+        <div class="calendar-header">
+          <button type="button" class="nav-arrow" (click)="prevMonth()" aria-label="Previous month">
+            <ion-icon name="chevron-back-outline"></ion-icon>
+          </button>
+          <span>{{ currentMonth | date: 'MMMM yyyy' }}</span>
+          <button type="button" class="nav-arrow" (click)="nextMonth()" aria-label="Next month">
+            <ion-icon name="chevron-forward-outline"></ion-icon>
+          </button>
       </div>
 
       <div class="range-selector" *ngIf="type === 'range'">
@@ -43,6 +44,8 @@
         <button type="button" class="range-pill" *ngFor="let r of quickRanges"
           [class.selected]="selectedRangeLabel === r.label"
           (click)="selectQuickRange(r)">{{ r.label }}</button>
+      </div>
+
       </div>
 
       <div class="calendar-actions">

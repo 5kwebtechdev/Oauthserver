@@ -29,11 +29,11 @@ async function inventory(dir) {
 // Legacy Figma tab exports. Runtime tabs use home-glance/*.webp or icons/*.svg.
 // The only dynamic home-blank-states consumer is the closed GLANCE_BLANK_STATES
 // table (habits/tasks/tasks-completed/planner/all/all-passed), not tab assets.
-// Keep the shared originals: only these exact generated Android copies are omitted.
-const omitted = (platform === 'ios' ? [] : [
+// Keep the shared originals and omit these exact files from native packages.
+const omitted = [
   'tab-all.png', 'tab-habit.png', 'tab-habit-selected.png',
   'tab-task.png', 'tab-task-selected.png', 'tab-planner.png', 'tab-planner-selected.png'
-]).map(name => `assets/figma/home-blank-states/${name}`);
+].map(name => `assets/figma/home-blank-states/${name}`);
 if (platform === 'android') {
   // Replaced Counselor artwork and retired Second-Hand Books category exports.
   omitted.push(

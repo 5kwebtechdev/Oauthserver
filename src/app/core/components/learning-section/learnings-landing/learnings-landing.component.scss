@@ -38,6 +38,13 @@ img {
   padding: 0 16px;
 }
 
+.lp-heading {
+  display: flex;
+  align-items: center;
+
+  .child-learning-back img { filter: none; }
+}
+
 .lp-title {
   margin: 0;
   color: var(--sm-v1-neutral100);

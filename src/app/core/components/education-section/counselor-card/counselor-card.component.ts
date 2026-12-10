@@ -59,6 +59,10 @@ export class CounselorCardComponent implements OnChanges, OnDestroy {
   }
 
   /** Presentation only: reuse the existing category/option label resolver. */
+  trackEducationRow(index: number): number {
+    return index;
+  }
+
   get educationRows(): { label: string; value: string; icon: string }[] {
     if (!this.education) return [
       { label: 'Specialization', value: this.getSpecializationLabel(this.counselor), icon: 'specialization' },

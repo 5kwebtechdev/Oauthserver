@@ -12,6 +12,19 @@ const CURRENT_LOCATION_OPTION = '__current_location__';
 
 @Injectable({ providedIn: 'root' })
 export class EduHubCityService {
+  private homePreview = false;
+
+  static forHomePreview(): EduHubCityService {
+    const service = new EduHubCityService();
+    service.homePreview = true;
+    service.automaticCity = '';
+    service.automaticSource = null;
+    service.citySubject.next('');
+    service.stateSubject.next('');
+    service.countrySubject.next('IN');
+    return service;
+  }
+
   private automaticCity = this.readAutomaticLocation()?.city || '';
   private automaticSource: 'device' | 'ip' | 'default' | null = this.readAutomaticLocation()?.source || null;
   private readonly citySubject = new BehaviorSubject<string>(this.readCity());
@@ -52,6 +65,9 @@ export class EduHubCityService {
   get isAutomaticLocation(): boolean { return this.automaticSource !== null; }
 
   get filter(): { city?: string; state?: string } {
+    if (this.homePreview && this.automaticCity) {
+      return { city: this.automaticCity, ...(this.state ? { state: this.state } : {}) };
+    }
     return this.state
       ? { state: this.state, ...(this.isAutomaticLocation && this.automaticCity ? { city: this.automaticCity } : {}) }
       : this.city ? { city: this.city } : {};
@@ -96,6 +112,15 @@ export class EduHubCityService {
   }
 
   applyResolvedLocation(location: { city: string; state: string; source: 'device' | 'ip' | 'default'; country?: string }): void {
+    if (this.homePreview) {
+      if (location.source === 'default' || !location.city?.trim()) return;
+      this.automaticCity = location.city.trim();
+      this.automaticSource = location.source;
+      this.stateSubject.next(location.state.trim());
+      if (location.country && /^[A-Z]{2}$/.test(location.country)) this.countrySubject.next(location.country);
+      this.locationSubject.next();
+      return;
+    }
     if (location.country && /^[A-Z]{2}$/.test(location.country)) {
       this.countrySubject.next(location.country);
       try { localStorage.setItem('superme_eduhub_country', location.country); } catch {}

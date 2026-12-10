@@ -28,7 +28,7 @@ export interface ReelPreviewItem {
 export class ReelPreviewSectionComponent implements OnInit {
   private readonly fallbackThumbnailUrl = 'assets/figma/reels/reel-volcano.webp';
 
-  @Input() title = 'Made by Kids, for Kids!';
+  @Input() title = 'By Creators, For You!';
   @Input() subtitle = 'Watch reels • Create • Get Inspired';
   @Input() maxItems = 6;
 

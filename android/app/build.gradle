@@ -35,8 +35,8 @@ android {
         applicationId = "com.superme.app"
         minSdk = 26
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = 68
-        versionName = "0.1.36"
+        versionCode = 70
+        versionName = "0.1.38"
         manifestPlaceholders = [    
             deeplinkHost: envOrProp('DEEPLINK_HOST') ?: 'supermeapp.com',
             deeplinkScheme: envOrProp('DEEPLINK_SCHEME') ?: 'superme'
@@ -60,6 +60,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            versionNameSuffix "-admob-test"
+        }
         release {
             minifyEnabled = true
             shrinkResources = true
@@ -222,7 +225,8 @@ dependencies {
     implementation 'com.google.firebase:firebase-appcheck-playintegrity'
     implementation 'com.google.firebase:firebase-messaging'
     debugImplementation 'com.google.firebase:firebase-appcheck-debug'
-    debugImplementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
     // Official Google Play API used to compare the installed build with the
     // newest build available to this user on the Play Store.

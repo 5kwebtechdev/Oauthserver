@@ -156,7 +156,7 @@ export function initHomeHero(host: HTMLElement): () => void {
       var bulb = el.querySelector('.hv-bulb'), glass = bulb.querySelector('.hv-glass'), rays = bulb.querySelector('.hv-rays');
       var DUR = 1250;
       show(run, el);
-      run.anim(txt, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], { duration: DUR, easing: WRITE });
+      run.anim(txt, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% -0.15em -20% -0.15em)' }], { duration: DUR, easing: WRITE });
       run.anim(pencil, [
         { opacity: 0, transform: 'translate(0, 0) rotate(0deg)' },
         { opacity: 1, transform: 'translate(' + w * 0.08 + 'px, -0.08em) rotate(-6deg)', offset: 0.08 },
@@ -286,7 +286,10 @@ export function initHomeHero(host: HTMLElement): () => void {
   })();
 
   // wait for the heading fonts so the merge measures the real word widths
-  (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+  const fontsReady = document.fonts
+    ? Promise.allSettled([document.fonts.ready, document.fonts.load('700 1em Caveat', 'Learning')])
+    : Promise.resolve();
+  fontsReady.then(function () {
     if (!scope.alive) return;
     (function () {
       var stage = host.querySelector('.v1-stage');

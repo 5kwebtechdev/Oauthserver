@@ -288,7 +288,7 @@ export class JournalInputComponent implements OnInit, OnDestroy {
     if (this.text.length > this.noteMaxLength) this.text = this.text.slice(0, this.noteMaxLength);
   }
 
-  async submit(): Promise<void> {
+  async submit(originElement = this.rewardElement.nativeElement): Promise<void> {
     if (this.submitting) return;
     if (this.uploadedImages.some(({ file }) => file && file.size > JournalInputComponent.MAX_IMAGE_BYTES)) {
       this.imageUploadError = 'Each image must be 2 MB or less.';
@@ -330,7 +330,7 @@ export class JournalInputComponent implements OnInit, OnDestroy {
     this.submitting = true;
     const user = this.authService.getUserData();
     const isNewEntry = this.editingEntryId == null;
-    const origin = this.rewardElement.nativeElement.getBoundingClientRect();
+    const origin = originElement.getBoundingClientRect();
     if (isNewEntry) this.microReward.unlockSound();
     const request = this.editingEntryId != null
       ? this.http.put(`${environment.apiUrl}/journal/${encodeURIComponent(String(this.editingEntryId))}`, formData, this.authHeaders())
@@ -342,10 +342,12 @@ export class JournalInputComponent implements OnInit, OnDestroy {
         this.save.emit(this.text);
         this.resetForm();
         this.submitting = false;
-        void this.router.navigate(['/journal-output']).then(navigated => {
-          if (!navigated || !isNewEntry) return;
+        const coins = Number(response?.data?.coinsAwarded ?? response?.data?.coinsEarned
+          ?? response?.coinsAwarded ?? response?.coinsEarned ?? 0);
+        void this.router.navigate(['/journal-output']).then(() => {
+          if (!isNewEntry || !Number.isFinite(coins) || coins <= 0) return;
           return this.microReward.celebrate({
-            from: origin, coins: Number(response?.coinsAwarded ?? response?.coinsEarned ?? 0),
+            from: origin, coins,
             balance: Number(user?.coins) || 0, pill: 'floating', confetti: false,
           });
         }).catch(() => undefined);

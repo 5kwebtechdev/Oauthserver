@@ -1,3 +1,5 @@
+import { AdMobAds, canShowAndroidAds } from '../../learning-section/android-ad.component';
+import { AuthService } from '../../../services/auth.service';
 import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
@@ -29,12 +31,16 @@ export class OurPoliciesComponent implements OnInit, OnDestroy {
   ];
   selectedTab: PolicyTab = 'terms';
   showFullPolicy = false;
+  showAdPrivacyOptions = false;
   get policyContent(): string { return POLICY_CONTENT[this.selectedTab]; }
   get policyTitle(): string { return this.tabs.find(tab => tab.id === this.selectedTab)!.title; }
 
-  constructor(private route: ActivatedRoute, private router: Router) { }
+  constructor(private route: ActivatedRoute, private router: Router, private auth: AuthService) { }
 
   ngOnInit() {
+    if (canShowAndroidAds(this.auth)) {
+      void AdMobAds.privacyStatus().then(({ required }) => { this.showAdPrivacyOptions = required; }).catch(() => undefined);
+    }
     if (this.router.url.split('?')[0].endsWith('/privacy-policy')) {
       this.canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
       if (!this.canonicalLink) {
@@ -69,6 +75,10 @@ export class OurPoliciesComponent implements OnInit, OnDestroy {
       return;
     }
     this.router.navigate(['/our-policies'], { queryParams: { tab } });
+  }
+
+  openAdPrivacyOptions(): void {
+    void AdMobAds.showPrivacyOptions().catch(() => undefined);
   }
 
   onContactSupport(): void {

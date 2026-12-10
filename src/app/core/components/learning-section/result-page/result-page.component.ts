@@ -1,3 +1,4 @@
+import { AdMobAds, canShowAndroidAds } from '../android-ad.component';
 import { quizReturnUrl } from '../quiz-return-url';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
@@ -16,6 +17,7 @@ import { ChallengeSubmissionResponse, Challenge } from 'src/app/core/models/lear
 import { BadgePopupService } from 'src/app/core/services/badge-popup.service';
 import { ScoreStatusComponent } from './score-status.component';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { CoinService } from 'src/app/core/services/coin.service';
 import { UserService } from 'src/app/core/services/user.service';
 import { BadgeApi } from 'src/app/core/api/badge.api';
 import { BadgeCard, mapBadgeResponse } from '../../badge-section/badge-view-model';
@@ -81,6 +83,7 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
   challengeCompleted = false;
   hasSubmissionResult = false;
 
+  private leavingThroughContinue = false;
   private backButtonSub?: Subscription;
   private badgeProgressSub?: Subscription;
 
@@ -97,7 +100,8 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     private readonly microReward?: MicroRewardService,
     private readonly element?: ElementRef<HTMLElement>,
     private readonly userService?: UserService,
-    private readonly haptics?: InteractionHapticsService
+    private readonly haptics?: InteractionHapticsService,
+    private readonly coins?: CoinService
   ) {
     // Get data from router state
     const navigation = this.router.getCurrentNavigation();
@@ -148,6 +152,7 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Intercept Android/Capacitor hardware back button with higher priority
     // than the global AppComponent handler (which uses priority 10).
+    if (this.submissionResult && canShowAndroidAds(this.authService)) void AdMobAds.prepareQuiz().catch(() => undefined);
     this.backButtonSub = this.platform.backButton.subscribeWithPriority(20, () => {
       this.goToContent();
     });
@@ -177,11 +182,26 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!from) return;
     this.rewardTimer = setTimeout(async () => {
       if (!from.isConnected) return;
-      const stats = this.userService
-        ? await firstValueFrom(this.userService.refreshStats().pipe(timeout(3000))).catch(() => null)
-        : null;
-      if (!from.isConnected) return;
-      const total = stats?.coins ?? this.totalCoins;
+      const accountId = this.authService?.getUserId?.();
+      const isParent = this.authService?.isParentUser?.() === true;
+      let total: number;
+      if (isParent) {
+        if (!accountId || !this.coins) return;
+        // The selected child's stats are still active behind Parent Learning.
+        // The account wallet bypasses that selection and updates the parent header.
+        const wallet = await firstValueFrom(this.coins.loadAccountCoinHistory().pipe(timeout(3000)))
+          .catch(() => null);
+        const balance = wallet?.totalCoins;
+        total = typeof balance === 'number' || (typeof balance === 'string' && balance.trim())
+          ? Number(balance)
+          : NaN;
+      } else {
+        const stats = this.userService
+          ? await firstValueFrom(this.userService.refreshStats().pipe(timeout(3000))).catch(() => null)
+          : null;
+        total = stats?.coins ?? this.totalCoins;
+      }
+      if (!from.isConnected || accountId !== this.authService?.getUserId?.()) return;
       if (!Number.isFinite(total) || total < this.coinsEarned) return;
       void this.microReward?.celebrate({
         from, coins: this.coinsEarned, balance: total - this.coinsEarned,
@@ -362,7 +382,10 @@ export class ResultPageComponent implements OnInit, OnDestroy, AfterViewInit {
     console.log('Pet clicked!');
   }
 
-  onContinue(): void {
+  async onContinue(): Promise<void> {
+    if (this.leavingThroughContinue) return;
+    this.leavingThroughContinue = true;
+    if (this.submissionResult && canShowAndroidAds(this.authService)) await AdMobAds.showQuiz().catch(() => undefined);
     this.returnToUpdatedLearningList();
   }
 

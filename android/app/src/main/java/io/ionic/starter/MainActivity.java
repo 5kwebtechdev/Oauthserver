@@ -117,7 +117,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InstallReferrerPlugin.class);
         registerPlugin(NativeCredentialsPlugin.class);
         registerPlugin(PlayStoreUpdatePlugin.class);
-        registerPlugin(io.ionic.starter.plugins.TestAdsPlugin.class);
+        io.ionic.starter.plugins.VariantPlugins.register(this);
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new io.ionic.starter.media.OptimizedMediaWebViewClient(getBridge()));
         getBridge().getWebView().setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);

@@ -23,7 +23,7 @@ button {
   width: min(100%, 393px);
   min-height: 100%;
   margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));
+  padding: max(8px, env(safe-area-inset-top)) 0 calc(96px + env(safe-area-inset-bottom, 0px));
   background: #ffffff;
   color: #282527;
   overflow: hidden;
@@ -70,30 +70,16 @@ button {
     font-size: 20px;
     font-weight: 500;
     line-height: 1.2;
-    white-space: nowrap;
   }
 }
 
 .reels-tagline {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
+  margin: 2px 0 0;
   color: #282527;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.4;
   opacity: 0.7;
-  white-space: nowrap;
-
-  i {
-    display: block;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: #282527;
-    flex: 0 0 4px;
-  }
 }
 
 .header-actions {
@@ -399,10 +385,6 @@ button {
 
 .card-bookmark--saved {
   background: #f2d7e3;
-
-  img {
-    filter: invert(20%) sepia(27%) saturate(2536%) hue-rotate(286deg) brightness(88%);
-  }
 }
 
 .card-play {
@@ -506,7 +488,7 @@ button {
   justify-content: center;
   width: 64px;
   height: 64px;
-  margin: 24px 16px 0 auto;
+  inset: auto max(16px, calc((100% - 393px) / 2 + 16px)) calc(16px + env(safe-area-inset-bottom, 0px)) auto;
   padding: 13px;
   border: 1px solid #432477;
   border-radius: 20px;
@@ -523,6 +505,10 @@ button {
   &:active {
     transform: scale(0.96);
   }
+}
+
+:host-context(.reel-expanded) .add-reel {
+  display: none;
 }
 
 .empty-reels {
