@@ -1,3 +1,4 @@
+import { ClaimActionComponent } from '../../claim-listing/claim-action.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,7 +11,7 @@ import { EDUHUB_FAQS } from '../eduhub-faqs';
 
 @Component({
   selector: 'app-pg-hostel-details', standalone: true,
-  imports: [CommonModule, IonicModule, ProfileImageComponent],
+  imports: [ClaimActionComponent, CommonModule, IonicModule, ProfileImageComponent],
   templateUrl: './pg-hostel-details.component.html',
   styleUrls: ['./pg-hostel-details.component.scss']
 })

@@ -228,3 +228,162 @@
     padding-right: 10px;
   }
 }
+
+:host-context(html:not(.plt-capacitor)) {
+  .notes-new-page {
+    --note-editor-width: 760px;
+    --note-editor-gutter: clamp(12px, 3vw, 28px);
+    gap: clamp(12px, 2vw, 20px);
+    padding: clamp(16px, 3vw, 32px) var(--note-editor-gutter) 24px;
+    overflow-y: auto;
+  }
+
+  .notes-new__topbar,
+  .note-new-container,
+  .notes-new__footer {
+    width: 100%;
+    max-width: var(--note-editor-width);
+    margin-inline: auto;
+    padding: 0;
+  }
+
+  .notes-new__topbar {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+    min-height: 48px;
+  }
+
+  .notes-new__nav {
+    width: 44px;
+    min-width: 44px;
+  }
+
+  .title-input,
+  .notes-textarea {
+    box-sizing: border-box;
+    border: 1px solid #ded6e7;
+    border-radius: 12px;
+    background: #fdfbff;
+    color: #282527;
+
+    &::placeholder {
+      color: #6b656a;
+    }
+
+    &:focus {
+      border-color: #7341a7;
+      box-shadow: 0 0 0 2px #7341a725;
+    }
+  }
+
+  .title-input {
+    min-height: 48px;
+    padding: 8px 14px;
+    font-size: clamp(18px, 2vw, 22px);
+    font-weight: 700;
+  }
+
+  .note-new-container {
+    flex: 0 0 auto;
+    gap: clamp(12px, 2vw, 20px);
+    overflow: visible;
+  }
+
+  .notes-section {
+    flex: 0 0 auto;
+  }
+
+  .notes-textarea {
+    display: block;
+    height: clamp(160px, 34vh, 280px);
+    min-height: 144px;
+    padding: clamp(12px, 2vw, 20px);
+    resize: vertical;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+
+  .notes-new__footer {
+    display: flex;
+    justify-content: flex-end;
+    box-shadow: none;
+
+    superme-button {
+      display: block;
+      width: min(100%, 176px);
+    }
+  }
+
+  ::ng-deep {
+    .notes-tags-shell .tags-row {
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .notes-tags-shell .tags-slider {
+      box-sizing: border-box;
+      flex-wrap: wrap;
+      max-height: 148px;
+      overflow: auto;
+      scrollbar-width: thin;
+      scroll-snap-type: none;
+      padding: 2px;
+    }
+
+    .notes-tags-shell .tag-wrapper,
+    .notes-tags-shell .badge {
+      max-width: 100%;
+    }
+
+    .notes-tags-shell .badge {
+      min-height: 42px;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    .notes-tags-shell .tags-add-inline {
+      margin: 2px 0 0;
+    }
+
+    .notes-tags-shell .tag-input-inner {
+      // Override the trigger coordinates so the dialog fits short viewports.
+      left: 50% !important;
+      top: 50% !important;
+      width: min(320px, 100% - 32px);
+      transform: translate(-50%, -50%);
+
+      input {
+        min-width: 0;
+        font-size: 16px;
+      }
+    }
+
+    .notes-new__footer .button {
+      min-height: 48px;
+      border-radius: 12px;
+    }
+
+    .notes-new__footer .button:focus-visible {
+      outline: 2px solid #7341a7;
+      outline-offset: 2px;
+    }
+  }
+}
+
+@media (max-width: 540px) {
+  :host-context(html:not(.plt-capacitor)) {
+    .notes-new__footer superme-button {
+      width: 100%;
+    }
+
+    ::ng-deep .notes-tags-shell .tags-row {
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    ::ng-deep .notes-tags-shell .tags-slider {
+      width: 100%;
+    }
+  }
+}

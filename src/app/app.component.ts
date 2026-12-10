@@ -211,17 +211,8 @@ export class AppComponent implements OnInit, OnDestroy {
       if (event instanceof NavigationStart) {
         const routePath = event.url.split('?')[0];
 
-        // The persistent website-shell nav (web-nav, inside AuthenticatedComponent)
-        // needs to span the full viewport width on every authenticated page, not
-        // only on whichever child page happens to opt its own inner layout into a
-        // wide desktop view (see body.dashboard-web-view below) — otherwise the
-        // shared nav gets squeezed by whatever narrower cap the *current* child
-        // page's own .ion-page/ion-router-outlet has. Toggled on the outer/app
-        // level here, ahead of the route even resolving, so there's no flash of
-        // the narrow layout while navigating into the authenticated app.
         const isAuthenticatedPath = routePath.startsWith('/app') || routePath.startsWith('/authed')
           || routePath === '/parent-account' || routePath.startsWith('/parent-account/');
-        document.body.classList.toggle('authed-shell-active', isAuthenticatedPath);
 
         // Authenticated screens render their own skeleton/empty/error states.
         // A second, full-screen navigation loader blocks the whole Android UI

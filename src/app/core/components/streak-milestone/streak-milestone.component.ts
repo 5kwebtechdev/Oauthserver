@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, OnChanges, OnDestroy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, AfterViewInit, OnChanges, OnDestroy } from '@angular/core';
+import { InteractionHapticsService } from '../../services/interaction-haptics.service';
+import { AuthService } from '../../services/auth.service';
 import { streakMilestoneWindow } from './streak-milestones';
 
 @Component({
@@ -9,11 +11,12 @@ import { streakMilestoneWindow } from './streak-milestones';
   templateUrl: './streak-milestone.component.html',
   styleUrls: ['./streak-milestone.component.scss'],
 })
-export class StreakMilestoneComponent implements OnChanges, OnDestroy {
+export class StreakMilestoneComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() days = 0;
   @Input() dailyCoins = 5;
   @Input() milestoneCoins: number | null = null;
   @Input() celebrateProgress = false;
+  @Input() celebrateOnOpen = false;
   @Input() restoreMode = false;
   @Input() restoreCost = 5;
   @Input() restoreDisabled = false;
@@ -27,6 +30,14 @@ export class StreakMilestoneComponent implements OnChanges, OnDestroy {
   private lastDays: number | null = null;
   private timers: ReturnType<typeof setTimeout>[] = [];
   get milestones() { return streakMilestoneWindow(this.displayedDays); }
+
+  constructor(private readonly haptics: InteractionHapticsService, private readonly auth: AuthService) {}
+
+  ngAfterViewInit(): void {
+    if (this.celebrateOnOpen && !this.restoreMode && this.auth.getUserRelationship() === 'CHILD') {
+      this.haptics.play('celebrate');
+    }
+  }
 
   ngOnChanges(): void {
     const next = streakMilestoneWindow(Number(this.days)).completedDays;

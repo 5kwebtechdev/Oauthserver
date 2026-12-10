@@ -1,6 +1,6 @@
 import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
 import { inject } from '@angular/core';
-import { CanActivateChildFn, CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, CanMatchFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { OnboardingStateService } from '../services/onboarding-state.service';
 
@@ -73,6 +73,9 @@ export const retiredChildInstructionsGuard: CanActivateFn = () => {
         }
     });
 };
+
+// Signed-in visits use the Tutor route inside the authenticated shell.
+export const publicTutorDirectoryCanMatch: CanMatchFn = () => !inject(AuthService).isLoggedIn();
 
 /**
  * Authentication guard to protect routes

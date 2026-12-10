@@ -40,7 +40,7 @@
 
   <!-- Notes Section -->
   <div class="notes-section">
-    <textarea class="notes-textarea" placeholder="Notes here...." [value]="text" (input)="text = ($any($event.target).value); saveDraft()"></textarea>
+    <textarea class="notes-textarea" aria-label="Note text" placeholder="Notes here...." [value]="text" (input)="text = ($any($event.target).value); saveDraft()"></textarea>
   </div>
   </main>
 

@@ -19,7 +19,8 @@
     </header>
 
     <video *ngIf="videoPreviewUrl" [src]="videoPreviewUrl" controls playsinline preload="metadata"
-      class="reel-preview" aria-label="Selected reel preview"></video>
+      class="reel-preview" aria-label="Selected reel preview" (error)="onPreviewError()"></video>
+    <p *ngIf="!videoPreviewUrl" role="status">Preview unavailable. You can still submit the selected video.</p>
 
     <form class="upload-form" (ngSubmit)="onRequestPublish()">
       <fieldset [disabled]="isUploading">
@@ -72,9 +73,9 @@
         </details>
       </fieldset>
 
-      <div class="upload-progress" *ngIf="isCompressing || isUploading" role="status">
-        <ion-progress-bar [value]="(isUploading ? uploadProgress.percentage : compressionProgress.percentage) / 100"></ion-progress-bar>
-        <p>{{ isUploading ? uploadProgress.status : compressionProgress.status }}</p>
+      <div class="upload-progress" *ngIf="isUploading" role="status">
+        <ion-progress-bar [value]="uploadProgress.percentage / 100"></ion-progress-bar>
+        <p>{{ uploadProgress.status }}</p>
       </div>
 
       <button type="submit" class="upload-primary" [disabled]="!canSubmit">

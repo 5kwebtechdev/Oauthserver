@@ -1,4 +1,5 @@
 import { NgModule } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 import { AuthenticatedComponent } from "./authenticated.component";
 import { UserDashboardComponent } from "./user-dashboard/user-dashboard.component";
@@ -14,6 +15,10 @@ const routes: Routes = [
     path: '',
     component: AuthenticatedComponent,
     children: [
+      {
+        path: 'claim-listing/:kind/:id',
+        loadComponent: () => import('../core/components/claim-listing/claim-listing.component').then(m => m.ClaimListingComponent)
+      },
       {
         path: '',
         component: UserDashboardComponent,
@@ -51,7 +56,9 @@ const routes: Routes = [
         loadComponent: () => import('../core/components/journals/journal-output/journal-output.component').then(m => m.JournalOutputComponent)
       }, {
         path: 'productivity-calendar',
-        loadComponent: () => import('../core/components/activity-section/activity-calendar/activity-calendar.component').then(m => m.ActivityCalendarComponent)
+        loadComponent: () => Capacitor.isNativePlatform()
+          ? import('../core/components/activity-section/activity-calendar/activity-calendar.component').then(m => m.ActivityCalendarComponent)
+          : import('../core/components/activity-section/activity-page/activity-page.component').then(m => m.ActivityPageComponent)
       }, {
         path: 'find-a-tutor',
         loadComponent: () => import('../core/components/education-section/counselor-directory/counselor-directory.component').then(m => m.CounselorDirectoryComponent),

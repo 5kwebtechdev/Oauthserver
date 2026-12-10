@@ -412,3 +412,51 @@ body.reel-expanded [class*='bottom-nav'] {
 
   button { pointer-events: auto; }
 }
+
+// Keep YouTube metadata and captions clear of the app controls.
+.expanded-player:has(.reel-youtube-player) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.expanded-player:has(.reel-youtube-player)::before,
+.expanded-player:has(.reel-youtube-player)::after,
+.expanded-player:has(.reel-youtube-player) .viewer-header h2,
+.expanded-player:has(.reel-youtube-player) .viewer-copy,
+.expanded-player:has(.reel-youtube-player) .video-progress-bottom {
+  display: none;
+}
+.expanded-player:has(.reel-youtube-player) .media-wrap {
+  position: relative;
+  inset: auto;
+  grid-row: 2;
+  min-height: 0;
+}
+.expanded-player:has(.reel-youtube-player) > .viewer-back {
+  position: relative;
+  inset: auto;
+  grid-row: 1;
+  justify-self: start;
+  margin: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
+}
+.expanded-player:has(.reel-youtube-player) .viewer-actions {
+  position: relative;
+  inset: auto;
+  grid-row: 3;
+  flex-direction: row;
+  justify-content: center;
+  gap: clamp(20px, 8vw, 38px);
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: #282527;
+}
+.expanded-player:has(.reel-youtube-player) .viewer-action-button {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+}
+.expanded-player:has(.reel-youtube-player) .viewer-action-button img {
+  width: 22px;
+  height: 22px;
+}
+.expanded-player:has(.reel-youtube-player) .viewer-action {
+  font-size: 12px;
+}

@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="88" height="88" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Success tick" clip-path="url(#clip0_0_13)">
+<path id="Vector" d="M84.6154 44C84.6154 66.4313 66.4313 84.6154 44 84.6154C21.5687 84.6154 3.38461 66.4313 3.38461 44C3.38461 21.5687 21.5687 3.38461 44 3.38461C66.4313 3.38461 84.6154 21.5687 84.6154 44Z" stroke-width="5.07692" stroke="#4CAF50"/>
+<path id="Vector_2" d="M25.3846 45.6923L38.9231 59.2308L64.3077 32.1538" stroke-width="5.92308" stroke-linecap="round" stroke-linejoin="round" stroke="#4CAF50"/>
+</g>
+<defs>
+<clipPath id="clip0_0_13">
+<rect width="88" height="88" fill="white"/>
+</clipPath>
+</defs>
+</svg>

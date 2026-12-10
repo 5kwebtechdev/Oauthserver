@@ -1,3 +1,4 @@
+import { AdMobAds, canShowAndroidAds } from '../learning-section/android-ad.component';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -43,6 +44,10 @@ export class CoinSectionComponent implements OnInit, OnDestroy, ViewWillEnter {
     coinItems: CoinItem[] = [];
     isLoading = false;
     isParent: boolean = false;
+    readonly rewardedTestCoins = 20;
+    showRewardedTest = false;
+    rewardedTestBusy = false;
+    rewardedTestMessage = '';
     readonly digitRange = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     private animTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -78,6 +83,28 @@ export class CoinSectionComponent implements OnInit, OnDestroy, ViewWillEnter {
 
     ionViewWillEnter() {
         this.fetchHistory();
+        this.showRewardedTest = false;
+        if (canShowAndroidAds(this.authService)) {
+            void AdMobAds.rewardedTestAvailable().then(({ available }) => {
+                this.showRewardedTest = available && canShowAndroidAds(this.authService);
+            }).catch(() => undefined);
+        }
+    }
+
+    async watchRewardedTest(): Promise<void> {
+        if (!this.showRewardedTest || this.rewardedTestBusy || !canShowAndroidAds(this.authService)) return;
+        this.rewardedTestBusy = true;
+        this.rewardedTestMessage = '';
+        try {
+            const { earned } = await AdMobAds.showRewarded({});
+            this.rewardedTestMessage = earned
+                ? `Test reward earned: ${this.rewardedTestCoins} coins. Your wallet balance is unchanged.`
+                : 'Ad closed before the test reward was earned.';
+        } catch {
+            this.rewardedTestMessage = 'The test ad is unavailable. Try again shortly.';
+        } finally {
+            this.rewardedTestBusy = false;
+        }
     }
 
     ngOnDestroy() {

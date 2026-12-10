@@ -182,9 +182,9 @@ export class SchoolStoreComponent implements AfterViewInit, OnInit, OnDestroy {
 
 	openCategory(cat: StoreCategory, replaceUrl = false): void {
 		if (cat.requiresSchoolClass) {
-			this.router.navigateByUrl(`/authed/school-store/institute-detail?categoryId=${cat.id}`, { replaceUrl }).catch(() => {});
+			this.router.navigateByUrl(`/school-store/institute-detail?categoryId=${cat.id}`, { replaceUrl }).catch(() => {});
 		} else {
-			this.router.navigateByUrl(`/authed/school-store/product?category=${cat.id}`, { replaceUrl }).catch(() => {});
+			this.router.navigateByUrl(`/school-store/product?category=${cat.id}`, { replaceUrl }).catch(() => {});
 		}
 	}
 
@@ -199,11 +199,11 @@ export class SchoolStoreComponent implements AfterViewInit, OnInit, OnDestroy {
 			const action = ev && (ev as any).action;
 			if (!action) return;
 			if (action.type === 'cart') {
-				try { this.router.navigateByUrl('/authed/cart'); } catch (e) { console.log('Open cart', action); }
+				try { this.router.navigateByUrl('/cart'); } catch (e) { console.log('Open cart', action); }
 				return;
 			}
 			if (action.type === 'package') {
-				try { this.router.navigateByUrl('/authed/school-store/my-orders'); } catch (e) { console.log('Open packages', action); }
+				try { this.router.navigateByUrl('/school-store/my-orders'); } catch (e) { console.log('Open packages', action); }
 				return;
 			}
 		} catch (e) { }
@@ -243,7 +243,7 @@ export class SchoolStoreComponent implements AfterViewInit, OnInit, OnDestroy {
 
 	openAddressInput(): void {
 		this.closeAddressPopup();
-		this.router.navigateByUrl('/authed/school-store/address-input').catch(() => {});
+		this.router.navigateByUrl('/school-store/address-input').catch(() => {});
 	}
 
 
@@ -313,6 +313,7 @@ export class SchoolStoreComponent implements AfterViewInit, OnInit, OnDestroy {
 	}
 
 	goBack(): void {
-		this.router.navigateByUrl('/home').catch(() => { this.router.navigate(['/home']); });
+		const dashboard = this.authService.isParentUser() ? '/parent-account' : '/home';
+		void this.router.navigateByUrl(dashboard);
 	}
 }

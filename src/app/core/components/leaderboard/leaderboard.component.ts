@@ -37,6 +37,12 @@ export class LeaderboardComponent implements OnInit, OnDestroy, ViewWillEnter, V
   private requestVersion = 0;
   private loadedOnce = false;
   private active = true;
+  readonly podiumBackgrounds: Readonly<Record<number, string>> = {
+    1: 'url("assets/figma/leaderboard/podium-gold.png")',
+    2: 'url("assets/figma/leaderboard/podium-silver.png")',
+    3: 'url("assets/figma/leaderboard/podium-bronze.png")'
+  };
+
   private readonly failedAvatars = new Set<string>();
   private defaultAvatarFailed = false;
   private readonly refreshIfVisible = () => { if (this.active && !document.hidden) this.load(); };

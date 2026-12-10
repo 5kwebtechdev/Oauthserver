@@ -449,6 +449,14 @@ button {
   padding-bottom: 32px;
 }
 
+.product-list-ad {
+  grid-column: 1 / -1;
+
+  &:empty {
+    display: none;
+  }
+}
+
 .product-card {
   display: flex;
   min-width: 0;

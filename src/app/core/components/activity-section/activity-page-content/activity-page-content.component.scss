@@ -1449,3 +1449,60 @@
   cursor: pointer;
   &:focus-visible { outline: 2px solid #432477; outline-offset: 3px; border-radius: 8px; }
 }
+
+@media (min-width: 769px) {
+    :host-context(html:not(.plt-capacitor)) {
+        .child-activity-header {
+            padding-inline-end: 64px;
+        }
+    }
+}
+
+@media (min-width: 960px) {
+    :host-context(html:not(.plt-capacitor)) {
+        .child-activity-design {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+            gap: 20px;
+            align-content: start;
+        }
+
+        .child-activity-header,
+        .child-event-cards,
+        .child-calendar-content {
+            grid-column: 1 / -1;
+            margin-block: 0;
+            min-width: 0;
+        }
+
+        .child-week-card {
+            justify-content: center;
+        }
+
+        .child-day-pulse {
+            margin-top: 0;
+            padding: 14px;
+        }
+
+        .child-pulse-heading {
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-right: 0;
+        }
+
+        .child-pulse-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .child-pulse-item {
+            min-height: 88px;
+            padding: 6px;
+        }
+
+        .child-pulse-ring {
+            width: 46px;
+            height: 46px;
+        }
+    }
+}

@@ -1,0 +1,333 @@
+<main class="claim-shell" [attr.aria-busy]="busy" [class.crop-shell]="screen === 'crop'">
+  @if (screen !== 'listing') {
+    <header class="claim-header">
+      @if (screen !== 'submitted' && screen !== 'crop') {
+        <button type="button" class="icon-button" aria-label="Back" [disabled]="busy" (click)="back()"><img src="assets/eduhub-landing/claim-listing/back.svg" alt="" width="9" height="16"></button>
+      }
+      <span>{{ screen === 'crop' ? 'Fit your photo' : isEditing ? 'Edit your listing' : 'Claim your listing' }}</span>
+      @if (screen !== 'submitted') {
+        <button type="button" class="icon-button close" aria-label="Close" [disabled]="busy" (click)="screen === 'crop' ? back() : exit()"><img src="assets/eduhub-landing/claim-listing/close.svg" alt="" width="14" height="14"></button>
+      }
+    </header>
+    @if (progress) {
+      <div class="progress-track" aria-hidden="true"><div [style.width.%]="progress"></div></div>
+    }
+  }
+  <section class="screen" [class.confirmation]="screen === 'submitted'">
+    @switch (screen) {
+      @case ('listing') {
+        <button class="return" [disabled]="busy" (click)="exit()">Back to listings</button>
+        <div class="listing-banner">
+          <h1 #screenHeading tabindex="-1">{{ name }}</h1>
+          @if (listingPhoto) { <img [src]="listingPhoto" alt="" width="64" height="64"> }
+          @if (target) { <p>Listing #{{ target.id }}</p> }
+          @if (unavailable) {
+            <p role="status">{{ unavailable }}</p>
+          } @else if (pendingReview) {
+            <p role="status">A claim for this listing is pending review.</p>
+          } @else if (ownedByAnotherUser) {
+            <p>This listing has already been claimed.</p>
+          } @else if (statusReady) {
+            <button class="outline" (click)="open(claimed ? 'edit' : 'verify')">
+              {{ claimed ? 'Edit your listing' : 'Claim this listing' }}
+            </button>
+          } @else if (busy) {
+            <p role="status">Checking listing status…</p>
+          } @else if (target) {
+            <button class="outline" type="button" (click)="loadListing()">Retry loading the listing</button>
+          }
+        </div>
+        @if (listing?.city || listing?.state || listing?.description || listing?.bio) {
+          <h2>Other details</h2>
+          <div class="box">
+            @if (listing?.city || listing?.state) { <p>{{ listing?.city }}{{ listing?.city && listing?.state ? ', ' : '' }}{{ listing?.state }}</p> }
+            @if (listing?.description || listing?.bio) { <p>{{ listing?.description || listing?.bio }}</p> }
+          </div>
+        }
+      }
+      @case ('verify') {
+        <h1 #screenHeading tabindex="-1">Verify it's you</h1>
+        @if (methods.length) {
+          <p>We'll send a one-time code to the contact on this listing, so only its real owner can claim it.</p>
+          @for (method of methods; track method.channel) {
+            <label class="option claim-destination" [class.selected]="selectedMethod === method">
+
+              <img [src]="method.channel === 'EMAIL' ? 'assets/eduhub-landing/claim-listing/verification-email.svg' : 'assets/eduhub-landing/claim-listing/verification-phone.svg'" alt="" width="20" height="20">
+              <span>{{ method.channel === 'EMAIL' ? 'Email' : 'WhatsApp' }} <strong>{{ method.maskedContact }}</strong></span>
+              <input type="radio" name="verificationChannel" [checked]="selectedMethod === method"
+                [disabled]="busy" (change)="selectedMethod = method">
+            </label>
+          }
+          <button class="primary send" type="button" [disabled]="busy || !!otpWait(selectedMethod)" (click)="sendCode()">{{ otpWait(selectedMethod) ? 'Resend code in ' + otpWait(selectedMethod) + 's' : 'Send OTP' }}</button>
+          <div class="separator">or</div>
+        } @else {
+          <p>This listing has no contact available for verification.</p>
+        }
+        <button class="alternative" type="button" [disabled]="busy" (click)="open('upload')">
+          <img src="assets/eduhub-landing/claim-listing/claim-id.png" alt="" width="41" height="30">
+          <span>Number or email wrong or no longer yours?
+            <strong>{{ category === 'tutor' || category === 'counselor' ? 'Verify with a government ID instead' : guide.heading }}</strong>
+          </span>
+          <img src="assets/eduhub-landing/claim-listing/claim-chevron.svg" alt="" width="20" height="20">
+        </button>
+        <hr>
+        <aside class="benefits" style="--bubble:url(assets/eduhub-landing/claim-listing/claim-bubble.svg); --large-bubble:url(assets/eduhub-landing/claim-listing/claim-bubble-small.svg); --underline:url(assets/eduhub-landing/claim-listing/claim-underline.svg)">
+          <h2>Why <em>claim your listing?</em></h2>
+          @for (benefit of benefits; track benefit[0]) {
+            <div><img [src]="'assets/eduhub-landing/claim-listing/claim-' + benefit[0] + '.png'" width="28" height="28" alt="">{{ benefit[1] }}</div>
+          }
+        </aside>
+      }
+      @case ('code') {
+        <h1 #screenHeading tabindex="-1">Enter the code</h1>
+        <p>We sent a 6-digit code to <strong>{{ challengeMethod?.maskedContact }}</strong>. <button type="button" class="link" [disabled]="busy" (click)="back()">Change</button></p>
+        <form class="stack code-form" (ngSubmit)="verifyCode()">
+          <label class="digits">
+            <input name="otp" aria-label="Verification code" [ngModel]="otp" (ngModelChange)="setOtp($event)"
+              autocomplete="one-time-code" inputmode="numeric" maxlength="6" [disabled]="busy">
+            @for (index of [0,1,2,3,4,5]; track index) {
+              <span aria-hidden="true" [class.current]="otp.length === index">{{ otp[index] }}</span>
+            }
+          </label>
+          <button class="primary" [disabled]="busy || !validOtp || !!otpWait(challengeMethod, true)">Verify</button>
+        </form>
+        <button class="link" type="button" [disabled]="busy || !!otpWait(challengeMethod)" (click)="sendCode()">
+          {{ otpWait(challengeMethod) ? 'Resend code in ' + otpWait(challengeMethod) + 's' : 'Resend code' }}
+        </button>
+        <button class="alternative" type="button" [disabled]="busy" (click)="open('upload')">
+          <span>Not getting the code?<strong>{{ guide.heading }}</strong></span>
+        </button>
+        @if (otpWait(challengeMethod, true); as seconds) {
+          <p role="status">Too many incorrect attempts. Try again in {{ seconds }} seconds.</p>
+        }
+      }
+      @case ('verified') {
+        <img class="document-uploaded" src="assets/eduhub-landing/claim-listing/claim-tick.svg" alt="" width="88" height="88">
+        <h1 #screenHeading tabindex="-1">Your verification is complete</h1>
+        <p>Next, check your profile details to finish claiming your listing.</p>
+        <button class="primary" type="button" (click)="open('edit')">Continue</button>
+      }
+      @case ('upload') {
+        <h1 #screenHeading tabindex="-1">{{ guide.heading }}</h1>
+        <p>{{ category === 'tutor' ? 'It should show the name on this listing: ' + name + '.' : guide.intro }}</p>
+        @if (category !== 'event') {
+          <label>Country *
+            <select [ngModel]="country" (ngModelChange)="selectCountry($event)" [disabled]="busy">
+              <option value="">Choose your country</option>
+              @for (value of countries; track value) { <option>{{ value }}</option> }
+            </select>
+          </label>
+        }
+        <fieldset aria-label="Document type">
+          @for (document of documents; track document) {
+            <label class="option" [class.selected]="documentType === document">
+              {{ document }} <input type="radio" name="document" [disabled]="busy" [value]="document" [(ngModel)]="documentType">
+            </label>
+          }
+        </fieldset>
+        <label class="upload"><img src="assets/eduhub-landing/claim-listing/upload.svg" alt="" width="14" height="16">
+          <strong>{{ documentName || guide.upload }}</strong><small>JPG, PNG or PDF up to 5MB</small>
+          <input type="file" accept="image/jpeg,image/png,application/pdf" [disabled]="busy || !documentType" (change)="selectDocument($event)">
+        </label>
+        <aside class="notice document-safety">
+          <img src="assets/eduhub-landing/claim-listing/document-safety.svg" alt="" width="15" height="19">
+            <div><strong>{{ guide.notice }}</strong><p>{{ guide.description }}</p></div>
+
+        </aside>
+        <button class="primary" [disabled]="!documentName || busy"
+          (click)="target?.kind === 'TUTOR' ? submitDocument() : open('identity')">
+          {{ target?.kind === 'TUTOR' ? 'Submit for review' : 'Continue' }}
+        </button>
+      }
+      @case ('identity') {
+        <h1 #screenHeading tabindex="-1">Your details</h1>
+        <p>We'll use these to match your ID and to contact you once it’s verified.</p>
+        <form class="stack" #identityForm="ngForm" (ngSubmit)="submitDocument()">
+          <label>Your name <span class="required">*</span><input name="name" [(ngModel)]="identity.name" autocomplete="off" required></label>
+          <small>Enter it as it appears on your ID, even if the listing has a different name, like your classes’ name.</small>
+          <label for="identity-phone">Your phone number <span class="required">*</span></label>
+          <div class="phone-input">
+            <select aria-label="Calling code" name="dialCode" [(ngModel)]="identity.dialCode">
+              @for (code of codes; track code) { <option>{{ code }}</option> }
+            </select>
+            <input id="identity-phone" type="tel" pattern="[0-9]{6,15}" name="phone" placeholder="Mobile number" [(ngModel)]="identity.phone" required>
+          </div>
+          <label>Your email <span class="required">*</span><input name="email" type="email" email placeholder="Enter Email" [(ngModel)]="identity.email" required></label>
+          <small>Enter your correct email and phone number for us to contact.</small>
+          @if (identityForm.touched && identityForm.invalid) {
+            <p class="error" role="alert">Enter your name, a valid mobile number and a valid email.</p>
+          }
+          <button class="primary bottom" [disabled]="identityForm.invalid || busy">Submit for review</button>
+        </form>
+      }
+      @case ('submitted') {
+        <img class="document-uploaded" src="assets/eduhub-landing/claim-listing/document-uploaded.svg" alt="" width="88" height="88">
+        <h1 #screenHeading tabindex="-1">Your document is uploaded</h1>
+        <p>We'll review your document and email you an update.</p>
+        <button class="primary" (click)="exit()">Back to listing</button>
+      }
+      @case ('details') {
+        <h1 #screenHeading tabindex="-1">Basic Details</h1>
+        <form class="stack" #detailsForm="ngForm" (ngSubmit)="saveProfile()">
+          <label>Name *<input required name="name" [(ngModel)]="profile.name"></label>
+          <label>Phone<input type="tel" name="phone" [(ngModel)]="profile.phone"></label>
+          <label>Email<input type="email" email name="email" #contactEmail="ngModel" [(ngModel)]="profile.email"></label>
+          @if (contactEmail.invalid && contactEmail.touched) {
+            <p class="error" role="alert">Enter a valid email address.</p>
+          } @else if (profile.email.trim() && profile.email.trim() !== verifiedEmail) {
+            <button type="button" class="outline" (click)="emailChallenge = profile.email.trim()">Get OTP</button>
+          }
+          @if (target?.kind === 'TUTOR') {
+          <label>Qualification<input name="qualification" [(ngModel)]="profile.qualification"></label>
+          @if (specializations) {
+            <label>Specialization
+              <select name="specialization" [(ngModel)]="profile.specialization">
+                <option value="">Keep current specialization</option>
+                @for (specialization of specializations; track specialization) {
+                  <option [value]="specialization">{{ specialization }}</option>
+                }
+              </select>
+            </label>
+          } @else if (!busy) {
+            <button class="outline" type="button" (click)="loadSpecializations()">Retry loading specializations</button>
+          }
+          <label>Experience<input name="experience" [(ngModel)]="profile.experience"></label>
+          }
+          @for (field of listingFields; track field.key) {
+            <label>{{ field.label }}
+              <input [name]="field.key" [(ngModel)]="additionalFields[field.key]">
+            </label>
+          }
+          @if (target?.kind === 'TUTOR' || category === 'event') {
+          <label>Fees<input type="number" min="0" name="fee" [(ngModel)]="profile.fee"></label>
+          }
+          @if (target?.kind === 'TUTOR') {
+            @if (editingTutorLocation) {
+              <label>Country<input required name="country" [(ngModel)]="tutorLocation.country"
+                (ngModelChange)="tutorLocation.state = ''; tutorLocation.city = ''"></label>
+              <label>State / Union territory<input required name="state" [(ngModel)]="tutorLocation.state"
+                (ngModelChange)="tutorLocation.city = ''"></label>
+              <label>City<input required name="city" [(ngModel)]="tutorLocation.city"></label>
+            } @else if (profile.city) {
+              <p>Current location: {{ profile.city }}{{ listing?.state ? ', ' + listing?.state : '' }}{{ listing?.country ? ', ' + listing?.country : '' }}</p>
+            }
+            <button class="outline" type="button" [disabled]="busy" (click)="changeTutorLocation()">
+              {{ editingTutorLocation ? 'Keep current location' : 'Change location' }}
+            </button>
+          } @else {
+            <label>City<input name="city" [(ngModel)]="profile.city"></label>
+          }
+          <button class="primary bottom" [disabled]="detailsForm.invalid || busy">Continue</button>
+        </form>
+      }
+      @case ('photo') {
+        <h1 #screenHeading tabindex="-1">Photo</h1>
+        <p>Choose a photo that will help learners build trust and get to know you.</p>
+        <h2>Your Photo *</h2>
+        <p>This is how your listing’s profile card will look on the homescreen.</p>
+        <div class="photo-card box">
+          @if (photo) { <span class="photo-thumbnail"><img [src]="photo" alt="Listing photo preview" [style.transform]="photoTransform"></span> }
+          @else if (listingPhoto) { <span class="photo-thumbnail"><img [src]="listingPhoto" alt="Current listing photo"></span> }
+          @else { <span class="thumb"><i class="fa-solid fa-camera" aria-hidden="true"></i> Add photo</span> }
+          <div><strong>{{ profile.name || name }}</strong><p>{{ profile.city || listing?.city }}</p></div>
+        </div>
+        <label class="outline file-button">Upload Photo<input type="file" accept="image/jpeg,image/png" (change)="selectPhoto($event)"></label>
+        <p>JPG or PNG, up to 5MB.</p>
+        <h2>What your photo needs</h2>
+        <ul class="guidelines">
+          <li>Face forward, centered, head and shoulders in frame</li><li>Face and eyes visible</li>
+          <li>Just you – no other people, logos, or contact info</li>
+          <li>Use a clear colour photo, with no filters</li><li>Avoid blurry, dark, or low-quality images</li>
+        </ul>
+        @if (!target || target.kind === 'TUTOR') { <label>Write a brief catchy headline ({{ profile.headline.length }}/50)<input maxlength="50" [(ngModel)]="profile.headline"></label> }
+        <button class="primary bottom" [disabled]="!photo || busy" (click)="savePhoto()">Done</button>
+      }
+      @case ('crop') {
+        <h1 #screenHeading tabindex="-1" class="sr-only">Fit your photo</h1>
+        <div class="crop-area">
+          <div class="crop-frame" #frame (pointerdown)="startDrag($event, frame)" (pointermove)="dragPhoto($event)"
+            (pointerup)="endDrag()" (pointercancel)="endDrag()">
+            <img [src]="photo" alt="Photo to fit" [style.transform]="photoTransform" draggable="false">
+          </div>
+        </div>
+        <p>Drag to move your photo. Use the slider to zoom. What's inside the frame shows on your card.</p>
+        <input aria-label="Photo zoom" type="range" min="1" max="3" step=".01" [ngModel]="zoom" (ngModelChange)="setZoom($event)">
+        <button class="primary bottom" (click)="back()">Use this photo</button>
+      }
+      @case ('edit') {
+        <h1 #screenHeading tabindex="-1">Edit your listing</h1>
+        <button class="menu-row" (click)="open('details')">Basic Details <span>›</span></button>
+        <button class="menu-row" (click)="open('photo')">Photo <span>›</span></button>
+        @if (target?.kind !== 'EDUHUB') {
+          <button class="menu-row" [disabled]="busy" (click)="openCertificate()">Verified certificate <span>›</span></button>
+        }
+        <button class="menu-row" (click)="open('payment')">Payment <span>›</span></button>
+        <button class="menu-row" [disabled]="removalRequested" (click)="open('remove')">
+          {{ removalRequested ? 'Removal requested' : 'Request removal' }} <span>›</span>
+        </button>
+      }
+      @case ('certificate') {
+        <h1 #screenHeading tabindex="-1">Verified certificate</h1>
+          <p>{{ certificate?.isVerified ? 'This listing is verified.' : 'This listing has not been verified.' }}</p>
+          @if (certificate?.verifiedDate) { <p>Verified on {{ certificate?.verifiedDate }}</p> }
+        @if (certificate?.isVerified && certificate?.certificateUrl) {
+          <a class="outline" [href]="certificate?.certificateUrl" target="_blank" rel="noopener noreferrer">View certificate</a>
+        }
+        <button class="outline" (click)="back()">Back to listing</button>
+      }
+      @case ('payment') {
+        <h1 #screenHeading tabindex="-1">Payment</h1>
+        @if (paid) {
+          <p role="status">Payment verified.</p>
+          <button class="primary" type="button" (click)="back()">Continue</button>
+        } @else {
+          <form class="stack" #paymentForm="ngForm" (ngSubmit)="completePayment()">
+            <label>Listing email<input type="email" email name="email" [(ngModel)]="profile.email" required></label>
+            @if (checkout && checkoutEmail === profile.email.trim()) {
+              <aside class="notice">
+                <strong>Due today {{ amount(checkout.amount, checkout.currency) }}</strong>
+                <p>Then {{ amount(checkout.nextChargeAmount, checkout.currency) }} monthly from {{ renewalDate(checkout.nextChargeAt) }}.</p>
+              </aside>
+              <button class="primary" [disabled]="paymentForm.invalid || busy">Continue to payment</button>
+            } @else {
+              <button class="primary" [disabled]="paymentForm.invalid || busy">Review payment</button>
+            }
+          </form>
+        }
+      }
+      @case ('remove') {
+        <h1 #screenHeading tabindex="-1">Request removal</h1>
+        <form class="stack" (ngSubmit)="open('confirm')">
+          <label>Reason *<input name="reason" [(ngModel)]="reason" required></label>
+          <label>Note<textarea name="note" [(ngModel)]="note"></textarea></label>
+          <button class="primary bottom" [disabled]="!reason.trim()">Continue</button>
+        </form>
+      }
+      @case ('confirm') {
+        <h1 #screenHeading tabindex="-1">Confirm removal</h1>
+        @if (paid) {
+          <aside class="notice">You have an active payment for this listing.</aside>
+          <p>Submit your removal request for review.</p>
+          <button class="primary" [disabled]="busy" (click)="requestRemoval()">Request removal</button>
+        } @else {
+          <p>Removal requires a verified payment for this listing.</p>
+          <button class="primary" [disabled]="busy" (click)="open('payment')">Continue to payment</button>
+        }
+        <button class="outline" (click)="back()">Cancel</button>
+      }
+      @case ('removed') {
+        <span class="success" aria-hidden="true">✓</span>
+        <h1 #screenHeading tabindex="-1">Removal request submitted</h1>
+        <button class="primary" (click)="exit()">Back to listing</button>
+      }
+    }
+    @if (feedback) { <p role="status">{{ feedback }}</p> }
+    @if (busy) { <div class="working" role="status">Please wait…</div> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+  </section>
+</main>
+
+@if (emailChallenge) {
+  <app-email-otp-modal [email]="emailChallenge" (closed)="emailChallenge = ''"
+    (verified)="verifiedEmail = emailChallenge; emailChallenge = ''"></app-email-otp-modal>
+}

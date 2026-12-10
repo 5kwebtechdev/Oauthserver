@@ -36,9 +36,8 @@
 .podium-entry--you .podium-avatar { outline: 3px solid #48257c; outline-offset: 2px; }
 .podium-avatar .podium-crown { position: absolute; z-index: 2; top: -31px; left: 50%; width: 42px; height: 31px; border-radius: 0; transform: translateX(-50%); object-fit: fill; }
 .podium-plinth { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; aspect-ratio: 382 / 290; padding: 0 5px; justify-content: flex-end; padding-bottom: 10px; text-align: center; background-repeat: no-repeat; background-size: contain; }
-.podium-entry--first .podium-plinth { aspect-ratio: 382 / 362; padding-bottom: 24px; background-image: url('../../../../assets/figma/leaderboard/podium-gold.png'); }
-.podium-entry--second .podium-plinth { background-image: url('../../../../assets/figma/leaderboard/podium-silver.png'); }
-.podium-entry--third .podium-plinth { aspect-ratio: 382 / 272; background-image: url('../../../../assets/figma/leaderboard/podium-bronze.png'); }
+.podium-entry--first .podium-plinth { aspect-ratio: 382 / 362; padding-bottom: 24px; }
+.podium-entry--third .podium-plinth { aspect-ratio: 382 / 272; }
 .podium-medal { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 18px; }
 .podium-coins { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-weight: 700; white-space: nowrap; }
@@ -89,4 +88,159 @@ button:focus-visible { outline: 2px solid #4b237d; outline-offset: 2px; }
 @media (min-width: 768px) {
   .leaderboard-page { max-width: 650px; box-shadow: 0 0 30px #20162c18; }
   .hero-art { right: 36px; }
+}
+
+:host-context(html:not(.plt-capacitor)) {
+  .back-button,
+  .share-rank__button,
+  .scope-tabs button {
+    min-height: 44px;
+  }
+
+  .back-button {
+    width: 44px;
+    flex: none;
+    border-radius: 12px;
+  }
+
+  .scope-tabs button {
+    padding-block: 6px;
+    white-space: normal;
+  }
+
+  .hero-copy {
+    max-width: calc(100% - 94px);
+  }
+
+  .ranking-heading,
+  .ranking-row {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ranking-heading span:last-child,
+  .ranking-coins {
+    justify-content: flex-end;
+    padding-right: 12px;
+    text-align: right;
+  }
+
+  .rank-share-options textarea {
+    box-sizing: border-box;
+  }
+
+  .rank-share-options__actions a:focus-visible {
+    outline: 2px solid #4b237d;
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 480px) {
+  :host-context(html:not(.plt-capacitor)) {
+    .ranking-heading,
+    .ranking-row {
+      grid-template-columns: 38px minmax(0, 1fr) 98px;
+    }
+
+    .rank-share-options {
+      flex-wrap: wrap;
+    }
+
+    .rank-share-options__content {
+      flex-basis: 100%;
+    }
+  }
+}
+
+@media (min-width: 700px) {
+  :host-context(html:not(.plt-capacitor)) {
+    .leaderboard-content { --background: #faf8fc; }
+
+    .leaderboard-page {
+      width: min(calc(100% - 48px), 1080px);
+      max-width: none;
+      min-height: 0;
+      margin: 24px auto 40px;
+      border: 1px solid #eee8f3;
+      border-radius: 24px;
+      box-shadow: 0 8px 30px #20162c0d;
+      box-sizing: border-box;
+    }
+
+    .leaderboard-hero {
+      min-height: 190px;
+      padding: 16px 28px 18px;
+      box-sizing: border-box;
+    }
+
+    .hero-copy h1 {
+      font-size: clamp(28px, 3vw, 36px);
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .hero-art {
+      right: 32px;
+      width: 122px;
+      height: 122px;
+    }
+
+    .leaderboard-body {
+      max-width: none;
+      padding: 4px 24px 24px;
+    }
+
+    .scope-tabs {
+      max-width: 580px;
+    }
+
+    .scope-tabs button {
+      padding-inline: 14px;
+      font-size: 14px;
+    }
+
+    .ranking-heading,
+    .ranking-row {
+      grid-template-columns: 56px minmax(0, 1fr) 108px;
+    }
+
+    .ranking-heading span:last-child,
+    .ranking-coins {
+      padding-right: 16px;
+    }
+
+    .rank-share-options > img {
+      width: min(26%, 132px);
+    }
+  }
+}
+
+@media (min-width: 960px) {
+  :host-context(html:not(.plt-capacitor)) {
+    .leaderboard-body:has(> .podium > .podium-entry):has(> .ranking-list) {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+      align-items: start;
+      gap: 20px;
+    }
+
+    .leaderboard-body > :not(.podium, .ranking-list) {
+      grid-column: 1 / -1;
+    }
+
+    .leaderboard-body > .podium:has(> .podium-entry) {
+      min-width: 0;
+      min-height: 238px;
+      margin-top: 0;
+      padding: 12px 8px 8px;
+      border: 1px solid #f0e9f5;
+      border-radius: 20px;
+      background: #fdfaff;
+      box-sizing: border-box;
+    }
+
+    .leaderboard-body:has(> .podium > .podium-entry) > .ranking-list {
+      min-width: 0;
+      margin-top: 0;
+    }
+  }
 }

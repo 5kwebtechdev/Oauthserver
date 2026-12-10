@@ -17,7 +17,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.3 12.4 2.3 2.3 5.2-5.4" /></svg>
           </span>
         </div>
-        <div class="profile-copy"><h1>{{ item.name }}</h1><p>{{ categoryLabel }}</p></div>
+        <div class="profile-copy"><h1>{{ item.name }}</h1><p>{{ categoryLabel }}</p>
+          <app-claim-action kind="EDUHUB" [id]="item.id" category="store"></app-claim-action></div>
         <div class="profile-stats shop-profile-location" *ngIf="item.publicLocation">
           <div class="stat"><img src="assets/Icons-Neutral/Tutor-Location.webp" alt=""><span>{{ item.publicLocation }}</span></div>
         </div>

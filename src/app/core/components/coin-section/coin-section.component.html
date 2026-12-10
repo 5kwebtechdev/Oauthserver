@@ -51,6 +51,16 @@
             </button>
         </section>
 
+        <section class="coin-list-section" *ngIf="showRewardedTest">
+            <h2>Rewarded ad test</h2>
+            <p>Finish the ad to preview a {{ rewardedTestCoins }}-coin reward.</p>
+            <button class="vault-action" type="button" [disabled]="rewardedTestBusy"
+                (click)="watchRewardedTest()">
+                {{ rewardedTestBusy ? 'Loading ad…' : 'Watch ad for ' + rewardedTestCoins + ' test coins' }}
+            </button>
+            <p *ngIf="rewardedTestMessage" role="status">{{ rewardedTestMessage }}</p>
+        </section>
+
         <!-- ── History Section ── -->
         <div class="coin-list-section">
             <h2>{{ isParent ? 'Spending & Top-Up History' : 'Spent Smart, Spent Fun!' }}</h2>

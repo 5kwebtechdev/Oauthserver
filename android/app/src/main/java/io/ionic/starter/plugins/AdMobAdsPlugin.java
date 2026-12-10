@@ -30,16 +30,20 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdView;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions;
 
 import java.util.HashMap;
 import java.util.Map;
+
 
 @CapacitorPlugin(name = "AdMobAds")
 public class AdMobAdsPlugin extends Plugin {
     private static String unitFor(String placement) {
         return switch (placement) {
             case "article" -> "ca-app-pub-5862040486310386/6764440543";
-            case "learning" -> "ca-app-pub-5862040486310386/980895170";
+            case "learning" -> "ca-app-pub-5862040486310386/9808959170";
             case "masterclass" -> "ca-app-pub-5862040486310386/8908121645";
             case "eduhub" -> "ca-app-pub-5862040486310386/2476902674";
             case "shop" -> "ca-app-pub-5862040486310386/1620658564";
@@ -59,6 +63,7 @@ public class AdMobAdsPlugin extends Plugin {
     private long quizLoadedAt;
     private boolean loadingQuiz;
     private long lastQuizShown = -1;
+    private boolean rewardedInProgress;
     private final Map<String, Slot> slots = new HashMap<>();
 
     private static class Slot {
@@ -148,6 +153,72 @@ public class AdMobAdsPlugin extends Plugin {
             });
             ad.show(getActivity());
         });
+    }
+
+    @PluginMethod
+    public void rewardedTestAvailable(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("available", isDebug());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void showRewarded(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            String claimToken = call.getString("claimToken", "");
+            if (!isDebug() && claimToken.isBlank()) {
+                call.reject("A reward claim is required.");
+                return;
+            }
+            if (rewardedInProgress) {
+                call.reject("A rewarded ad is already in progress.");
+                return;
+            }
+            rewardedInProgress = true;
+            whenConsented(() -> {
+                String unit = isDebug() ? "ca-app-pub-3940256099942544/5224354917"
+                    : "ca-app-pub-5862040486310386/1408879922";
+                RewardedAd.load(getContext(), unit, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+                    @Override public void onAdLoaded(RewardedAd ad) {
+                        if (!UserMessagingPlatform.getConsentInformation(getContext()).canRequestAds()
+                                || !getActivity().hasWindowFocus()) {
+                            rejectRewarded(call, "The ad cannot open right now.");
+                            return;
+                        }
+                        if (!claimToken.isBlank()) {
+                            ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder()
+                                .setCustomData(claimToken).build());
+                        }
+                        showLoadedRewarded(call, ad);
+                    }
+
+                    @Override public void onAdFailedToLoad(LoadAdError error) {
+                        rejectRewarded(call, "No rewarded ad is available right now.");
+                    }
+                });
+            }, () -> rejectRewarded(call, "Ads are unavailable with the current privacy settings."));
+        });
+    }
+
+    private void showLoadedRewarded(PluginCall call, RewardedAd ad) {
+        JSObject result = new JSObject();
+        result.put("earned", false);
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override public void onAdDismissedFullScreenContent() {
+                rewardedInProgress = false;
+                call.resolve(result);
+            }
+
+            @Override public void onAdFailedToShowFullScreenContent(AdError error) {
+                rejectRewarded(call, "The ad could not be shown.");
+            }
+        });
+        ad.show(getActivity(), reward -> result.put("earned", true));
+    }
+
+    private void rejectRewarded(PluginCall call, String message) {
+        rewardedInProgress = false;
+        call.reject(message);
     }
 
     @PluginMethod

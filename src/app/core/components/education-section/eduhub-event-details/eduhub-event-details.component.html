@@ -31,6 +31,7 @@
         </div>
         <div class="event-detail-intro__copy">
           <h1>{{ displayName }}</h1>
+          <app-claim-action kind="EDUHUB" [id]="item.id" category="event"></app-claim-action>
           <p><span class="detail-likes-heart" aria-hidden="true">♡</span> {{ item.champsLiked || 0 }} likes</p>
         </div>
       </div>

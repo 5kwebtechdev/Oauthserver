@@ -44,7 +44,7 @@
      class="streak-milestone-overlay" role="dialog" aria-modal="true" aria-label="Streak Day"
      (keydown.escape)="dismissDailyStreakPopup()">
   <app-streak-milestone [days]="loginStreakDays ?? userStreaks" [celebrateProgress]="!canRestoreStreak"
-    [restoreMode]="canRestoreStreak" [restoreCost]="restoreCost" [restoreDisabled]="isStreakRestoring"
+    [celebrateOnOpen]="activeOverlay === 'streak-milestone'" [restoreMode]="canRestoreStreak" [restoreCost]="restoreCost" [restoreDisabled]="isStreakRestoring"
     [restoring]="isStreakRestoring" (restore)="restoreStreakFromPopup()"
     (continue)="dismissDailyStreakPopup()"></app-streak-milestone>
 </div>

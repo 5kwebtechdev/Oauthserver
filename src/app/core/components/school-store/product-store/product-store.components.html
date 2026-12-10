@@ -115,44 +115,46 @@
                             <ng-container *ngIf="!productsError; else productsErrorState">
                                 <ng-container *ngIf="visibleProducts && visibleProducts.length; else emptyState">
                                     <div class="product-list-card">
-                                        <article class="product-card" *ngFor="let p of visibleProducts"
-                                            [class.product-card--disabled]="p.outOfStock"
-                                            (click)="!p.outOfStock && openProduct(p)">
-                                            <div class="product-image-wrap">
-                                                <img [src]="p.img" [alt]="p.title">
-                                                <h3 class="product-badge" *ngIf="getBadge(p) as badge">{{ badge }}</h3>
-                                                <div class="oos-overlay" *ngIf="p.outOfStock">
-                                                    <div class="oos-text">Out of stock</div>
-                                                    <superme-button type="magenta" text="Notify"
-                                                        (click)="notifyMe(p); $event.stopPropagation()"></superme-button>
-                                                </div>
-                                            </div>
-
-                                            <div class="product-info">
-                                                <div class="product-copy">
-                                                    <h3 class="product-tag" *ngIf="p.tag">{{ p.tag }}</h3>
-                                                    <h3 class="product-title">{{ p.title }}</h3>
-                                                    <h3 class="product-subtitle" *ngIf="p.subtitle">{{ p.subtitle }}</h3>
-                                                </div>
-                                                <div class="product-card__footer">
-                                                    <div class="product-prices">
-                                                        <div class="price-discount">{{ p.price }}</div>
-                                                        <div class="price-mrp" *ngIf="p.mrp">{{ p.mrp }}</div>
+                                        <ng-container *ngFor="let p of visibleProducts; index as i; last as last">
+                                            <article class="product-card"
+                                                [class.product-card--disabled]="p.outOfStock"
+                                                (click)="!p.outOfStock && openProduct(p)">
+                                                <div class="product-image-wrap">
+                                                    <img [src]="p.img" [alt]="p.title">
+                                                    <h3 class="product-badge" *ngIf="getBadge(p) as badge">{{ badge }}</h3>
+                                                    <div class="oos-overlay" *ngIf="p.outOfStock">
+                                                        <div class="oos-text">Out of stock</div>
+                                                        <superme-button type="magenta" text="Notify"
+                                                            (click)="notifyMe(p); $event.stopPropagation()"></superme-button>
                                                     </div>
-
-                                                    <superme-button *ngIf="isTextbooksSelected"
-                                                        [type]="addedToBagIds.has(p.id) ? 'green' : 'magenta'"
-                                                        [text]="addingToBagIds.has(p.id) ? 'Adding…' : addedToBagIds.has(p.id) ? '✓ Added' : 'Add To Bag'"
-                                                        [disabled]="addingToBagIds.has(p.id)"
-                                                        (click)="addToBag(p); $event.stopPropagation()">
-                                                    </superme-button>
                                                 </div>
-                                            </div>
-                                        </article>
+
+                                                <div class="product-info">
+                                                    <div class="product-copy">
+                                                        <h3 class="product-tag" *ngIf="p.tag">{{ p.tag }}</h3>
+                                                        <h3 class="product-title">{{ p.title }}</h3>
+                                                        <h3 class="product-subtitle" *ngIf="p.subtitle">{{ p.subtitle }}</h3>
+                                                    </div>
+                                                    <div class="product-card__footer">
+                                                        <div class="product-prices">
+                                                            <div class="price-discount">{{ p.price }}</div>
+                                                            <div class="price-mrp" *ngIf="p.mrp">{{ p.mrp }}</div>
+                                                        </div>
+
+                                                        <superme-button *ngIf="isTextbooksSelected"
+                                                            [type]="addedToBagIds.has(p.id) ? 'green' : 'magenta'"
+                                                            [text]="addingToBagIds.has(p.id) ? 'Adding…' : addedToBagIds.has(p.id) ? '✓ Added' : 'Add To Bag'"
+                                                            [disabled]="addingToBagIds.has(p.id)"
+                                                            (click)="addToBag(p); $event.stopPropagation()">
+                                                        </superme-button>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                            <app-android-ad *ngIf="i === 3 || (last && i < 3)"
+                                                class="product-list-ad" placement="shop"></app-android-ad>
+                                        </ng-container>
                                     </div>
                                 </ng-container>
-
-                                <app-android-ad *ngIf="visibleProducts.length > 0" placement="shop"></app-android-ad>
 
                                 <ng-template #emptyState>
                                     <div class="product-pane-empty">

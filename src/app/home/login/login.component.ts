@@ -13,6 +13,7 @@ import { Subscription } from 'rxjs';
 import { CredentialSaverService, SavedCredentials } from '../../core/services/credential-saver.service';
 import { OnboardingStateService } from '../../core/services/onboarding-state.service';
 import { SocialMediaComponent } from '../../core/components/social-media/social-media.component';
+import { InteractionHapticsService } from '../../core/services/interaction-haptics.service';
 import { AuthBackButtonComponent } from '../../core/components/auth-back-button/auth-back-button.component';
 
 @Component({
@@ -55,7 +56,8 @@ export class LoginComponent implements OnInit, OnDestroy {
     private onboardingState: OnboardingStateService,
     @Optional() private platform?: Platform,
     @Optional() private router?: Router,
-    @Optional() private ngZone?: NgZone
+    @Optional() private ngZone?: NgZone,
+    @Optional() private readonly haptics?: InteractionHapticsService
   ) {
     this.signInForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -183,6 +185,7 @@ export class LoginComponent implements OnInit, OnDestroy {
           } else {
             this.loginError = 'Something went wrong (status ' + error.status + '). Please try again.';
           }
+          this.haptics?.play('error');
         }
       });
     }

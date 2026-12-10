@@ -1,12 +1,17 @@
 import { Component, Input } from '@angular/core';
 
-export type LearningEmptyState = 'quizzes' | 'masterclass' | 'pending' | 'completed';
+export type LearningEmptyState = 'quizzes' | 'quiz-category' | 'masterclass' | 'pending' | 'completed';
 
 const states = {
   quizzes: {
     artwork: 'all-quizzes-conquered.png',
     title: 'All Quizzes Conquered!',
     message: "New quizzes will appear here once they're uploaded."
+  },
+  'quiz-category': {
+    artwork: 'all-quizzes-conquered.png',
+    title: 'No quizzes match',
+    message: 'Try another category or progress filter.'
   },
   masterclass: {
     artwork: 'all-skills-mastered.png',
@@ -58,5 +63,5 @@ export class LearningEmptyStateComponent {
   @Input({ required: true }) variant!: LearningEmptyState;
 
   get state() { return states[this.variant]; }
-  get compact(): boolean { return this.variant === 'quizzes' || this.variant === 'masterclass'; }
+  get compact(): boolean { return this.variant === 'quizzes' || this.variant === 'quiz-category' || this.variant === 'masterclass'; }
 }

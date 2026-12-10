@@ -3,11 +3,13 @@ import { Capacitor } from '@capacitor/core';
 import { environment } from '../environments/environment';
 import { PkceEntryComponent } from './core/components/pkce-entry.component';
 import { HandoffLandingComponent } from './core/components/handoff-landing.component';
-import { ActivatedRouteSnapshot, PreloadAllModules, RouterModule, RouterStateSnapshot, Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/authe-guard/authe-guard';
+import { ActivatedRouteSnapshot, CanMatchFn, PreloadAllModules, RouterModule, RouterStateSnapshot, Routes } from '@angular/router';
+import { authGuard, guestGuard, publicTutorDirectoryCanMatch } from './core/authe-guard/authe-guard';
 import { DashboardRedirectGuard } from './core/guards/dashboard-redirect.guard';
 import { legacyAuthedRedirectGuard } from './core/authe-guard/authe-guard';
 import { OurPoliciesComponent } from './core/components/user-profile/our-policies/our-policies.component';
+
+const matchLegacyHomeChild: CanMatchFn = (_route, segments) => segments.length > 1;
 
 const routes: Routes = [
   ...(Capacitor.getPlatform() === 'android' && (environment as any).androidOAuth?.enabled === true ? [
@@ -29,10 +31,11 @@ const routes: Routes = [
     loadChildren: () => import('./home/home.module').then(m => m.HomePageModule),
     pathMatch: 'full'
   },
-  // Public discovery pages keep their logged-out preview experience. The
-  // signed-in equivalents remain available under /app/ with the auth guard.
+  // Match the preview for guests. The authenticated shell owns the same URL
+  // for signed-in users so the navigation bar stays mounted.
   {
     path: 'find-a-tutor',
+    canMatch: [publicTutorDirectoryCanMatch],
     loadComponent: () => import('./core/components/education-section/counselor-directory/counselor-directory.component').then(m => m.CounselorDirectoryComponent),
     data: { entityType: 'INDIVIDUAL', title: 'Tutors', singularTitle: 'Tutor' }
   },
@@ -103,24 +106,13 @@ const routes: Routes = [
     path: 'home/scan-qr',
     loadComponent: () => import('./home/scan-qr/scan-qr.component').then(m => m.ScanQrComponent),
   },
-  {
+  // The native shortcut keeps its legacy route tree. Web Home is a child
+  // of the same authenticated outlet as the other tabs.
+  ...(Capacitor.isNativePlatform() ? [{
     path: 'home',
     loadChildren: () => import('./authenticated/authenticated.module').then(m => m.AuthenticatedModule),
     canActivate: [authGuard],
-  },
-  {
-    path: 'parent-account',
-    // Mount the same authenticated shell as /home so web-nav is present on
-    // fresh login, reload, and direct Parent dashboard links.
-    loadComponent: () => import('./authenticated/authenticated.component').then(m => m.AuthenticatedComponent),
-    canActivate: [authGuard],
-    children: [{
-      path: '',
-      loadComponent: () => import('./authenticated/parent-account/parent-account.component').then(m => m.ParentAccountComponent),
-      canActivate: [DashboardRedirectGuard],
-      data: { allowedRoles: ['PARENT'] }
-    }],
-  },
+  }] : []),
   {
     path: 'events-list',
     loadComponent: () => import('./authenticated/authenticated.component').then(m => m.AuthenticatedComponent),
@@ -132,6 +124,8 @@ const routes: Routes = [
   },
   {
     path: 'home',
+    // Keep legacy URLs such as /home/sign-up without taking over bare /home.
+    canMatch: [matchLegacyHomeChild],
     loadChildren: () => import('./home/home.module').then(m => m.HomePageModule)
   },
   // The production document base is already /app/. Strip the legacy extra

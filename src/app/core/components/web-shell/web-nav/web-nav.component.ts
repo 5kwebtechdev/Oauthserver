@@ -175,16 +175,15 @@ export class WebNavComponent implements OnInit {
     return this.isParent ? '/parent-account' : '/home';
   }
 
-  goHome(event: Event): void {
-    event.preventDefault();
+  goHome(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     this.closeMobileMenu();
     this.closeMenu();
 
-    // A reel preview can be opened from the dashboard itself. Navigating to
-    // the same dashboard URL is ignored by Angular, so explicitly close the
-    // active full-screen player before leaving or returning home.
-    window.dispatchEvent(new Event('closeReelExpanded'));
-    void this.router.navigateByUrl(this.dashboardLink);
+    // RouterLink owns navigation. Close an open reel even on a same-URL click.
+    if (document.body.classList.contains('reel-expanded')) {
+      window.dispatchEvent(new Event('closeReelExpanded'));
+    }
   }
 
   openMenuOn(label: string): void {

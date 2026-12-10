@@ -585,3 +585,130 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+:host-context(html:not(.plt-capacitor)) {
+  .reels-shell {
+    width: min(100%, 640px);
+  }
+
+  .reel-author img {
+    flex: none;
+  }
+
+  .reel-author span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reel-card-copy h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .header-action:focus-visible,
+  .category-chip:focus-visible,
+  .card-bookmark:focus-visible,
+  .add-reel:focus-visible {
+    outline: 2px solid #432477;
+    outline-offset: 2px;
+  }
+
+  .reel-card:focus-visible {
+    outline: 3px solid #d6c6fb;
+    outline-offset: -4px;
+  }
+}
+
+@media (max-width: 768px) {
+  :host-context(html:not(.plt-capacitor)) .add-reel {
+    inset-block-end: calc(80px + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: max(16px, calc((100% - 640px) / 2 + 16px));
+  }
+}
+
+@media (min-width: 700px) {
+  :host-context(html:not(.plt-capacitor)) {
+    .reels-shell {
+      width: min(100%, 1120px);
+      padding: 24px clamp(20px, 3vw, 40px) calc(96px + env(safe-area-inset-bottom, 0px));
+      overflow: visible;
+    }
+
+    .reels-header {
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 12px;
+      padding: 0;
+    }
+
+    .reels-heading h1 {
+      font-size: clamp(22px, 2.5vw, 30px);
+    }
+
+    .header-actions {
+      width: auto;
+      gap: 16px;
+    }
+
+    .header-action-icon {
+      width: 44px;
+      height: 44px;
+    }
+
+    .reel-search {
+      width: min(100%, 640px);
+      height: 48px;
+      margin: 16px 0;
+    }
+
+    .category-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0;
+    }
+
+    .category-chip {
+      min-height: 40px;
+      padding-inline: 12px;
+      font-size: 14px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .reels-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px 0 0;
+    }
+
+    .reel-card {
+      border-radius: 18px;
+    }
+
+    .reel-card-copy {
+      inset-inline: 12px;
+      bottom: 12px;
+    }
+
+    .card-bookmark {
+      width: 40px;
+      height: 40px;
+    }
+
+    .empty-reels {
+      margin: 24px 0 0;
+    }
+
+    .add-reel {
+      inset-inline-end: max(24px, calc((100% - 1040px) / 2));
+    }
+  }
+}
+
+@media (min-width: 1050px) {
+  :host-context(html:not(.plt-capacitor)) .reels-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

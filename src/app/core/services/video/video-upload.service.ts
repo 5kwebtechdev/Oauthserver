@@ -92,7 +92,8 @@ export class VideoUploadService {
         const formData = new FormData();
 
         // Add video file
-        formData.append('video', request.videoBlob, 'video.mp4');
+        const videoName = request.videoBlob instanceof File ? request.videoBlob.name : 'video.mp4';
+        formData.append('video', request.videoBlob, videoName);
 
         // Add thumbnail if provided
         if (request.thumbnailBlob) {

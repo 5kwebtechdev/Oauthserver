@@ -53,14 +53,7 @@ export class InteractionHapticsService {
     this.document.addEventListener('click', event => {
       if (!event.isTrusted || !(event.target instanceof Element)) return;
       const tab = event.target.closest('[role="tab"][aria-selected="false"]:not(ion-segment-button)');
-      const navLink = event.target.closest(
-        '.web-header__brand, .web-header__nav-link[href]:not(.active), .web-header__dropdown-link, .mobile-web-tabs a:not([aria-current="page"])'
-      );
-      if (navLink instanceof HTMLAnchorElement && !event.ctrlKey && !event.metaKey
-        && !event.shiftKey && !event.altKey
-        && navLink.pathname + navLink.search !== location.pathname + location.search) {
-        this.play('tick');
-      } else if (tab && !tab.matches(':disabled, [aria-disabled="true"]')) {
+      if (tab && !tab.matches(':disabled, [aria-disabled="true"]')) {
         this.play('tick');
       }
     }, options);

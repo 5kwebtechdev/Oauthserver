@@ -76,7 +76,7 @@
                   <ng-template #initialsAvatar><span>{{ initials(user) }}</span></ng-template>
                   <img *ngIf="rank === 1" class="podium-crown" src="assets/figma/leaderboard/crown.png" alt="" aria-hidden="true">
                 </div>
-                <div class="podium-plinth">
+                <div class="podium-plinth" [style.background-image]="podiumBackgrounds[rank]">
                   <span class="podium-medal">{{ rank }}</span>
                   <strong class="podium-name">{{ user.displayName }}</strong>
                   <span class="podium-coins"><img src="assets/icons/superme-coin.webp" alt="">{{ user.coins | number }}</span>

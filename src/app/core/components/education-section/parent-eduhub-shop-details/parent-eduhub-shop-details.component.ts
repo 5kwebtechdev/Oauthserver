@@ -1,3 +1,4 @@
+import { ClaimActionComponent } from '../../claim-listing/claim-action.component';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
@@ -26,7 +27,7 @@ interface ShopListing {
 @Component({
   selector: 'app-parent-eduhub-shop-details',
   standalone: true,
-  imports: [CommonModule, IonicModule, FooterComponent, ProfileImageComponent, ProfileFactsComponent],
+  imports: [ClaimActionComponent, CommonModule, IonicModule, FooterComponent, ProfileImageComponent, ProfileFactsComponent],
   templateUrl: './parent-eduhub-shop-details.component.html',
   styleUrls: ['./parent-eduhub-shop-details.component.scss']
 })

@@ -73,7 +73,7 @@ display: block; position: absolute; inset: 0;
 
 /* highlights (website style): colour on the important words, the brush under them */
 .sp-hl { position: relative; display: inline-block; white-space: nowrap; color: var(--sp-hl, var(--sm-v1-accentnew2)); }
-.sp-brush { position: absolute; left: -1%; width: 102%; top: 1.02em; height: 0.2em; overflow: visible; fill: var(--sp-brush, currentColor); clip-path: inset(0 100% 0 0); }
+.sp-brush { position: absolute; left: -1%; width: 102%; top: 1.12em; height: 0.2em; overflow: visible; fill: var(--sp-brush, currentColor); clip-path: inset(0 100% 0 0); }
 .sp-title .sm-theme-habit, .sp-title .sm-theme-task, .sp-title .sm-theme-time-management { --sp-hl: var(--sm-v1-800); --sp-brush: var(--sm-v1-500main); }
 [data-key='learn'] .sp-hl { --sp-hl: var(--sm-v1-accent300); }
 [data-key='eduhub'] .sp-hl { --sp-hl: var(--sm-v1-tutor400); }

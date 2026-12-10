@@ -1,3 +1,4 @@
+import { ClaimActionComponent } from '../../claim-listing/claim-action.component';
 import { CommonModule, Location } from '@angular/common';
 import { Component, HostListener, Input, OnDestroy, OnInit, Optional } from '@angular/core';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
@@ -35,7 +36,7 @@ type ContactMethod = 'call' | 'email' | 'whatsapp';
 @Component({
   selector: 'tutor-profile',
   standalone: true,
-  imports: [CommonModule, IonicModule, ProfileFactsComponent, ProfileImageComponent],
+  imports: [ClaimActionComponent, CommonModule, IonicModule, ProfileFactsComponent, ProfileImageComponent],
   templateUrl: './tutor-profile.component.html',
   styleUrls: ['./tutor-profile.component.scss']
 })

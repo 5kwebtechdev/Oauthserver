@@ -33,7 +33,7 @@ import { Platform } from '@ionic/angular';
         [event]="referralEvent" [busy]="busy" [notice]="notice" (dismiss)="dismiss()"></app-referral-test-popup>
       <ng-template #existingOverlay>
       <app-streak-milestone *ngIf="isReward; else prompt" [days]="days" [celebrateProgress]="true"
-        [dailyCoins]="rewardDailyCoins" [milestoneCoins]="rewardMilestoneCoins"
+        [celebrateOnOpen]="active === 'STREAK_MILESTONE'" [dailyCoins]="rewardDailyCoins" [milestoneCoins]="rewardMilestoneCoins"
         [restoreMode]="canRestore" [restoreCost]="restoreCost" [restoreDisabled]="busy" [restoring]="busy"
         [notice]="notice" (restore)="restore()"
         (continue)="dismiss()"></app-streak-milestone>

@@ -1,5 +1,5 @@
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
-import { Injectable } from '@angular/core';
+import { Inject, Injectable, InjectionToken } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, Subject, catchError, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -32,26 +32,36 @@ export interface ArticleAnswerResult {
     answers: { questionId: number; selectedOptionId: number; correct: boolean; coinsAwarded: number }[];
 }
 
+// Learning pages have their own service instances and caches, but completion
+// must reach every mounted article list in the current session.
+const createArticleReadState = () => ({
+    changes: new Subject<string>(),
+    byUser: new Map<string, Set<number>>()
+});
+const ARTICLE_READ_STATE = new InjectionToken('Article read state', {
+    providedIn: 'root',
+    factory: createArticleReadState
+});
+
 @Injectable({
     providedIn: 'root'
 })
 export class LearningService {
-    private readonly articleRead = new Subject<string>();
-    readonly articleRead$ = this.articleRead.asObservable();
-    private readonly completedArticlesByUser = new Map<string, Set<number>>();
+    readonly articleRead$ = this.articleReadState.changes.asObservable();
 
     recordArticleRead(articleId: number, userId: string | number | null = this.authService.getUserId()): void {
         if (userId == null) return;
         const key = String(userId);
-        const articles = this.completedArticlesByUser.get(key) ?? new Set<number>();
-        if (articles.has(articleId)) return;
-        articles.add(articleId);
-        this.completedArticlesByUser.set(key, articles);
-        this.articleRead.next(key);
+        const articles = this.articleReadState.byUser.get(key) ?? new Set<number>();
+        const id = Number(articleId);
+        if (articles.has(id)) return;
+        articles.add(id);
+        this.articleReadState.byUser.set(key, articles);
+        this.articleReadState.changes.next(key);
     }
 
     hasLocallyCompletedArticle(articleId: number, userId: string | number | null = this.authService.getUserId()): boolean {
-        return userId != null && this.completedArticlesByUser.get(String(userId))?.has(articleId) === true;
+        return userId != null && this.articleReadState.byUser.get(String(userId))?.has(Number(articleId)) === true;
     }
 
     submitArticleAnswers(articleId: number, questionAnswers: Record<number, number>): Observable<ArticleAnswerResult> {
@@ -97,7 +107,12 @@ export class LearningService {
     // Combined loading state
     public isLoading$ = new BehaviorSubject<boolean>(false);
 
-    constructor(private http: HttpClient, private authService: AuthService, private userService: UserService) { }
+    constructor(
+        private http: HttpClient,
+        private authService: AuthService,
+        private userService: UserService,
+        @Inject(ARTICLE_READ_STATE) private readonly articleReadState = createArticleReadState()
+    ) { }
 
     /**
      * Get HTTP headers with authorization token

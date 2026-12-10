@@ -1,6 +1,6 @@
 <div class="authed-shell" [class.authed-shell--web]="isWebBrowser">
   <web-nav *ngIf="isWebBrowser"></web-nav>
   <div class="authed-shell__outlet">
-    <ion-router-outlet></ion-router-outlet>
+    <ion-router-outlet [animated]="!isWebBrowser"></ion-router-outlet>
   </div>
 </div>

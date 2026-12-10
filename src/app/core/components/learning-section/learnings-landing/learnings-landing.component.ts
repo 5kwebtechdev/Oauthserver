@@ -117,7 +117,9 @@ export class LearningsLandingComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get emptyState(): LearningEmptyState | null {
-    if (this.query || (this.tab === 'quizzes' && this.filtered && !this.showBack)) return null;
+    if (this.query) return null;
+    if (this.tab === 'quizzes' && this.category) return 'quiz-category';
+    if (this.tab === 'quizzes' && this.progress === 'completed' && !this.showBack) return null;
     if (this.progress === 'completed') return 'completed';
     if (this.category) return this.progress === 'pending' ? 'pending' : null;
     if (this.tab === 'quizzes') return 'quizzes';

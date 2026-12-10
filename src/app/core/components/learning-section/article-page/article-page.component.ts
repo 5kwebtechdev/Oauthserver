@@ -108,6 +108,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   article: Article | null = null;
   relatedChallenges: LearningCardData[] = [];
   relatedArticles: LearningCardData[] = [];
+  relatedArticlesHeading = 'Related articles';
   primaryArticleContent = '';
   secondaryArticleContent = '';
   isLoading = true;
@@ -143,12 +144,12 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   ];
 
   // Minimum reading time gate
-  readonly minReadSeconds = 60;
+  readonly minReadSeconds = 30;
   readonly isAuthenticated: boolean;
   readonly ringRadius = 17;
   readonly ringCircumference = 2 * Math.PI * this.ringRadius;
   remainingReadSeconds = this.minReadSeconds;
-  readTimerDisplay = '01:00';
+  readTimerDisplay = '00:30';
   readTimerInterval: any;
   readTimerComplete = false;
   justUnlocked = false;
@@ -423,7 +424,13 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
           switchMap(publicArticle => publicArticle && this.isAuthenticated
             ? this.learningService.fetchArticleById(publicArticle.id, this.profileUserId)
                 .pipe(map(accountArticle => accountArticle
-                  ? { ...accountArticle, keywords: accountArticle.keywords ?? publicArticle.keywords }
+                  ? {
+                      ...accountArticle,
+                      keywords: this.normalizeArticleTopics(accountArticle.keywords).size
+                        ? accountArticle.keywords : publicArticle.keywords,
+                      tags: this.normalizeArticleTopics(accountArticle.tags).size
+                        ? accountArticle.tags : publicArticle.tags
+                    }
                   : publicArticle))
             : of(publicArticle)))
       : legacyId && this.isAuthenticated
@@ -648,7 +655,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Start the 60-second minimum reading time countdown.
+   * Start the minimum reading time countdown.
    * Skips entirely if the article is already marked as read.
    */
   private startReadingTimer(): void {
@@ -752,48 +759,65 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   private loadRelatedArticles(article: Article): void {
     this.relatedArticles = [];
     if (!this.isAuthenticated) return;
-    const keywords = this.getArticleKeywords(article);
-    if (!keywords.size) return;
-    this.learningService.fetchArticles(false, this.profileUserId).pipe(takeUntil(this.destroy$)).subscribe({
-      next: articles => {
-        if (String(this.article?.id) !== String(article.id)) return;
-        const seen = new Set<string>();
-        this.relatedArticles = articles
-          .filter(item => String(item.id) !== String(article.id)
-            && (!article.slug || item.slug !== article.slug)
-            && String(item.status).toUpperCase() !== 'DRAFT')
-          .map(item => ({
-            item,
-            matches: [...this.getArticleKeywords(item)].filter(keyword => keywords.has(keyword)).length
-          }))
-          .filter(({ matches }) => matches > 0)
-          .sort((a, b) => b.matches - a.matches)
-          .filter(({ item }) => {
+    this.learningService.fetchArticles(false, this.profileUserId, undefined, this.returnToParentArticles)
+      .pipe(takeUntil(this.destroy$)).subscribe({
+        next: articles => {
+          if (String(this.article?.id) !== String(article.id)) return;
+          const feedArticle = articles.find(item => String(item.id) === String(article.id));
+          const keywords = new Set([
+            ...this.normalizeArticleTopics(article.keywords),
+            ...this.normalizeArticleTopics(feedArticle?.keywords)
+          ]);
+          const topics = new Set([
+            ...keywords,
+            ...this.normalizeArticleTopics(article.tags),
+            ...this.normalizeArticleTopics(feedArticle?.tags)
+          ]);
+          const seen = new Set<string>();
+          const candidates = articles.filter(item => {
+            if (!item.id || !item.title?.trim() || String(item.id) === String(article.id)
+                || (article.slug && item.slug === article.slug)
+                || String(item.status).toUpperCase() === 'DRAFT') return false;
             const key = item.slug || String(item.id);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
-          })
-          .slice(0, 3)
-          .map(({ item }) => this.learningService.transformArticleToCard(item));
-      },
-      error: () => { /* Recommendations must not block reading the article. */ }
-    });
+          });
+          const matches = candidates.map(item => {
+            const itemKeywords = this.normalizeArticleTopics(item.keywords);
+            const itemTopics = new Set([...itemKeywords, ...this.normalizeArticleTopics(item.tags)]);
+            return {
+              item,
+              keywordMatches: [...itemKeywords].filter(keyword => keywords.has(keyword)).length,
+              topicMatches: [...itemTopics].filter(topic => topics.has(topic)).length
+            };
+          }).filter(result => result.topicMatches > 0)
+            .sort((a, b) => b.keywordMatches - a.keywordMatches || b.topicMatches - a.topicMatches);
+
+          this.relatedArticlesHeading = matches.length ? 'Related articles' : 'More articles';
+          this.relatedArticles = (matches.length ? matches.map(match => match.item) : candidates)
+            .slice(0, 3)
+            .map(item => this.learningService.transformArticleToCard(item));
+        },
+        error: () => { /* Recommendations must not block reading the article. */ }
+      });
   }
 
-  private getArticleKeywords(article: Article): Set<string> {
-    const keywords = Array.isArray(article.keywords) ? article.keywords
-      : typeof article.keywords === 'string' ? article.keywords.split(',') : [];
-    return new Set(keywords
-      .filter((keyword): keyword is string => typeof keyword === 'string')
-      .map(keyword => keyword.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase())
+  private normalizeArticleTopics(value: Article['keywords']): Set<string> {
+    const topics = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+    return new Set(topics
+      .filter((topic): topic is string => typeof topic === 'string')
+      .map(topic => topic.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase())
       .filter(Boolean));
   }
 
   openRelatedArticle(article: LearningCardData): void {
     void this.router.navigate(articleRoute(article), {
-      state: { source: this.router.url, ...(this.profileUserId != null
-        ? { forUserId: this.profileUserId, ownProfile: true } : {}) }
+      queryParams: this.isParentAssignment ? { parentAssign: '1', childId: this.parentAssignmentChildId } : undefined,
+      state: {
+        source: this.returnToParentArticles ? '/authed/parent-learning' : this.router.url,
+        ...(this.profileUserId != null ? { forUserId: this.profileUserId, ownProfile: true } : {})
+      }
     });
   }
 

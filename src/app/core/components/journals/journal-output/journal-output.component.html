@@ -41,10 +41,10 @@
     <section class="journal-entries">
       <div class="journal-entries__heading">
         <h2>Your Entries</h2>
-        <button *ngIf="isAtLatestMonth && !hasEntryForToday" type="button" class="journal-add"
-          aria-label="Add journal entry" (click)="onAddClick()">
+        <button *ngIf="!isAtLatestMonth || (!loading && !errorMessage && !hasEntryForToday)" type="button" class="journal-add"
+          [attr.aria-label]="isAtLatestMonth ? 'Add journal entry' : 'Go to current month to add a journal entry'" (click)="onAddClick()">
           <img src="assets/figma/journal/add.svg" alt="" aria-hidden="true" />
-          <span>Add entry</span>
+          <span>{{ isAtLatestMonth ? 'Add entry' : 'Current month' }}</span>
         </button>
         <div class="journal-month" role="group" aria-label="Journal month">
           <button type="button" aria-label="Previous month" (click)="prevMonth()">

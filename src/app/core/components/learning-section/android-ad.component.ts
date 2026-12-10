@@ -31,6 +31,8 @@ export const AdMobAds = registerPlugin<{
   showPrivacyOptions(): Promise<void>;
   prepareQuiz(): Promise<void>;
   showQuiz(): Promise<void>;
+  rewardedTestAvailable(): Promise<{ available: boolean }>;
+  showRewarded(options: { claimToken?: string }): Promise<{ earned: boolean }>;
   position(options: AdPosition): Promise<void>;
   remove(options: { id: string }): Promise<void>;
 }>('AdMobAds');

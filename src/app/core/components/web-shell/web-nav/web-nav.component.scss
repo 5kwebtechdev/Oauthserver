@@ -851,9 +851,9 @@ button {
     background:
       radial-gradient(circle at 7% 20%, rgb(143 128 212 / 10%), transparent 24%),
       radial-gradient(circle at 92% 90%, rgb(239 103 156 / 8%), transparent 22%),
-      rgb(255 255 255 / 96%);
+      rgb(255 255 255);
     box-shadow: 0 10px 30px rgb(61 39 91 / 7%);
-    backdrop-filter: blur(16px);
+    isolation: isolate;
   }
 
   .web-header__inner,
@@ -869,7 +869,7 @@ button {
     min-width: 104px;
     padding: 5px 10px;
     border-radius: 18px;
-    transition: transform 220ms cubic-bezier(.2, .8, .2, 1), background 220ms ease;
+    transition: background 150ms ease;
   }
 
   .web-header__brand::after {
@@ -888,7 +888,6 @@ button {
   .web-header__brand:hover,
   .web-header__brand:focus-visible {
     background: linear-gradient(135deg, #f7f1ff, #fff4f8);
-    transform: translateY(-3px) rotate(-1deg);
   }
 
   .web-header__brand:hover::after,
@@ -901,11 +900,6 @@ button {
     width: 82px;
     max-height: 58px;
     filter: drop-shadow(0 4px 6px rgb(66 39 93 / 12%));
-    transition: transform 260ms cubic-bezier(.2, .8, .2, 1);
-  }
-
-  .web-header__brand:hover .web-header__logo {
-    transform: scale(1.07);
   }
 
   .web-header__brand-label {
@@ -926,8 +920,7 @@ button {
       color 180ms ease,
       border-color 180ms ease,
       background 180ms ease,
-      box-shadow 180ms ease,
-      transform 180ms cubic-bezier(.2, .8, .2, 1);
+      box-shadow 180ms ease;
   }
 
   .web-header__nav-link::before {
@@ -952,7 +945,6 @@ button {
     border-color: rgb(108 54 151 / 10%);
     background: linear-gradient(135deg, rgb(242 235 255 / 92%), rgb(255 241 247 / 92%));
     box-shadow: 0 7px 18px rgb(83 48 125 / 10%);
-    transform: translateY(-3px);
   }
 
   .web-header__nav-link:hover::before,

@@ -57,7 +57,10 @@ describe('Learning landing revamp', () => {
     expect(component.searchLabel).toBe('Quiz');
     expect(component.loadingLabel).toBe('Loading Quiz');
     expect(component.noResultsLabel).toBe('No quizzes match');
-    expect(component.emptyState).toBeNull();
+    expect(component.emptyState).toBe('quizzes');
+    component.category = 'Education';
+    expect(component.emptyState).toBe('quiz-category');
+    component.category = '';
     for (const [tab, label, noun] of [['articles', 'Article', 'articles'], ['masterclass', 'MasterClass', 'MasterClasses']] as const) {
       component.tab = tab;
       expect(component.searchLabel).toBe(label);

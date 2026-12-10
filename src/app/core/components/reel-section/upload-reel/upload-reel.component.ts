@@ -7,7 +7,7 @@ import { banOutline, closeOutline, cloudUploadOutline, documentOutline, flameOut
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonicModule, ToastController } from '@ionic/angular';
 import { Capacitor } from '@capacitor/core';
-import { VideoCompressionService, CompressionProgress } from 'src/app/core/services/video/video-compression.service';
+import { VideoCompressionService } from 'src/app/core/services/video/video-compression.service';
 import { VideoUploadService, UploadProgress } from 'src/app/core/services/video/video-upload.service';
 import { Subscription } from 'rxjs';
 import { ActiveConfig } from 'src/app/core/config/video.config';
@@ -33,6 +33,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     rightsConfirmed = false;
     isValidatingVideo = false;
     private destroyed = false;
+    private cancelVideoValidation?: () => void;
 
     readonly icons = { banOutline, closeOutline, cloudUploadOutline, sendOutline, shieldCheckmarkOutline, starOutline };
     readonly uploadGuidelines = [
@@ -50,17 +51,8 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         { icon: megaphoneOutline, title: 'Spam or misleading content', description: 'No scams, misleading content or repetitive promotional videos.' }
     ];
 
-    // Compressed video data
-    compressedVideoBlob: Blob | null = null;
     thumbnailBlob: Blob | null = null;
 
-    // Progress tracking
-    compressionProgress: CompressionProgress = {
-        percentage: 0,
-        time: 0,
-        speed: 0,
-        status: 'Idle'
-    };
     uploadProgress: UploadProgress = {
         percentage: 0,
         loaded: 0,
@@ -69,15 +61,12 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         estimatedTimeRemaining: 0,
         status: 'Idle'
     };
-    isCompressing: boolean = false;
     isUploading: boolean = false;
 
     // Subscriptions
-    private compressionSub?: Subscription;
     private uploadSub?: Subscription;
     private thumbnailSub?: Subscription;
     private categoriesSub?: Subscription;
-    private compressionProgressSub?: Subscription;
     private uploadProgressSub?: Subscription;
 
     // Validation constants
@@ -104,11 +93,6 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         private reelService: ReelService,
         private router: Router
     ) {
-        // Subscribe to compression progress
-        this.compressionProgressSub = this.compressionService.progress$.subscribe(
-            progress => this.compressionProgress = progress
-        );
-
         // Subscribe to upload progress
         this.uploadProgressSub = this.uploadService.uploadProgress$.subscribe(
             progress => this.uploadProgress = progress
@@ -164,6 +148,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
             this.scrollToTop();
             return;
         }
+        this.cancelVideoValidation?.();
         void this.router.navigate(['/authed/reel-section'], { replaceUrl: true });
     }
 
@@ -214,7 +199,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         this.isValidatingVideo = true;
         const isValidDuration = await this.validateVideoDuration(file);
         this.isValidatingVideo = false;
-        if (this.destroyed) return;
+        if (this.destroyed || isValidDuration === null) return;
         if (!isValidDuration) {
             await this.showToast('Choose a playable video between 5 seconds and 3 minutes long', 'danger');
             return;
@@ -238,13 +223,14 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     /**
      * Validate video duration using HTML5 video element
      */
-    private validateVideoDuration(file: File): Promise<boolean> {
+    private validateVideoDuration(file: File): Promise<boolean | null> {
         return new Promise((resolve) => {
             const video = document.createElement('video');
             video.preload = 'metadata';
 
             const url = URL.createObjectURL(file);
-            const finish = (valid: boolean) => {
+            const finish = (valid: boolean | null) => {
+                this.cancelVideoValidation = undefined;
                 clearTimeout(timeout);
                 video.onloadedmetadata = null;
                 video.onerror = null;
@@ -253,6 +239,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
                 URL.revokeObjectURL(url);
                 resolve(valid);
             };
+            this.cancelVideoValidation = () => finish(null);
             const timeout = setTimeout(() => finish(false), 10_000);
             video.onloadedmetadata = () => finish(
                 video.duration >= this.MIN_VIDEO_DURATION && video.duration <= this.MAX_VIDEO_DURATION
@@ -265,7 +252,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     /**
      * Process valid video file and navigate to metadata page
      */
-    private async processVideo(file: File): Promise<void> {
+    private processVideo(file: File): void {
         // Clean up previous video preview URL if exists
         if (this.videoPreviewUrl) {
             URL.revokeObjectURL(this.videoPreviewUrl);
@@ -281,88 +268,17 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         // Scroll to top for better UX
         this.scrollToTop();
 
-        // Start video compression in background
-        this.startVideoCompression(file);
+        // Native thumbnail extraction and compression both copy the full file
+        // through the Capacitor bridge as base64. Upload the original File directly.
+        if (!Capacitor.isNativePlatform() && ActiveConfig.features.enableThumbnails) {
+            this.extractThumbnail(file);
+        }
     }
 
-    /**
-     * Start video compression
-     */
-    private startVideoCompression(file: File): void {
-        this.isCompressing = true;
-
-        // Check if we're on web platform
-        const isWeb = Capacitor.getPlatform() === 'web';
-
-        if (isWeb) {
-            console.log('Running on web platform - compression will be skipped');
-        }
-
-        this.compressionSub = this.compressionService.compressVideo(file, {
-            quality: ActiveConfig.compression.quality,
-            preset: ActiveConfig.compression.preset,
-            maxWidth: ActiveConfig.compression.maxResolution.width,
-            maxHeight: ActiveConfig.compression.maxResolution.height
-        }).subscribe({
-            next: (result) => {
-                // Enhanced logging with platform info
-                if (isWeb) {
-                    console.log('📱 WEB PLATFORM - Original file used (no compression):', {
-                        platform: 'Web Browser',
-                        fileSize: this.formatBytes(result.originalSize),
-                        compressionStatus: 'Skipped (FFmpeg not available on web)',
-                        note: 'Compression will work on Android/iOS device'
-                    });
-                } else {
-                    console.log('📱 NATIVE PLATFORM - Compression complete:', {
-                        platform: Capacitor.getPlatform(),
-                        originalSize: this.formatBytes(result.originalSize),
-                        compressedSize: this.formatBytes(result.compressedSize),
-                        reduction: ((1 - result.compressionRatio) * 100).toFixed(0) + '%',
-                        time: (result.processingTime / 1000).toFixed(1) + 's'
-                    });
-                }
-
-                this.compressedVideoBlob = result.outputBlob;
-                this.isCompressing = false;
-
-                // Extract thumbnail if enabled
-                if (ActiveConfig.features.enableThumbnails) {
-                    this.extractThumbnail(file);
-                }
-
-                // Show appropriate message based on platform
-                if (isWeb) {
-                    this.showToast(
-                        '✅ Video ready! (Compression works on mobile app)',
-                        'success'
-                    );
-                } else if (result.compressionRatio < 1.0) {
-                    this.showToast(
-                        `✅ Video compressed! Size reduced by ${((1 - result.compressionRatio) * 100).toFixed(0)}%`,
-                        'success'
-                    );
-                } else {
-                    this.showToast('✅ Video ready for upload!', 'success');
-                }
-            },
-            error: (error) => {
-                console.error('❌ Compression error:', error);
-                console.log('Platform:', Capacitor.getPlatform());
-                this.isCompressing = false;
-
-                if (isWeb) {
-                    console.log('ℹ️ Using original video (expected on web platform)');
-                    this.showToast('✅ Using original video (compression works on mobile)', 'success');
-                } else {
-                    console.error('⚠️ Native compression failed - using original file as fallback');
-                    this.showToast('⚠️ Compression failed. Using original file.', 'warning');
-                }
-
-                // Fallback: use original file as blob
-                this.compressedVideoBlob = file;
-            }
-        });
+    onPreviewError(): void {
+        if (!this.videoPreviewUrl) return;
+        URL.revokeObjectURL(this.videoPreviewUrl);
+        this.videoPreviewUrl = null;
     }
 
     /**
@@ -395,19 +311,12 @@ export class UploadReelComponent implements OnInit, OnDestroy {
             URL.revokeObjectURL(this.videoPreviewUrl);
         }
 
-        // Cancel any ongoing operations
-        if (this.isCompressing) {
-            this.compressionService.cancelCompression();
-        }
-
         // Unsubscribe from active subscriptions
-        this.compressionSub?.unsubscribe();
         this.uploadSub?.unsubscribe();
         this.thumbnailSub?.unsubscribe();
 
         this.selectedVideoFile = null;
         this.videoPreviewUrl = null;
-        this.compressedVideoBlob = null;
         this.thumbnailBlob = null;
         this.showMetaPage = false;
         this.reelTitle = '';
@@ -416,7 +325,6 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         this.reelCategory = '';
         this.aiLabel = false;
         this.rightsConfirmed = false;
-        this.isCompressing = false;
         this.isUploading = false;
     }
 
@@ -448,15 +356,12 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         return !!this.selectedVideoFile && !!this.reelTitle.trim()
             && this.reelTitle.length <= this.MAX_TITLE_LENGTH
             && this.categories.some(category => category.name === this.reelCategory)
-            && this.rightsConfirmed && !this.isCompressing && !this.isUploading;
+            && this.rightsConfirmed && !this.isUploading;
     }
 
     onRequestPublish(): void {
         const file = this.selectedVideoFile;
         if (!file || !this.canSubmit) return;
-
-        // Use compressed video if available, otherwise use original
-        const videoToUpload = this.compressedVideoBlob || file;
 
         // Start upload
         this.isUploading = true;
@@ -465,7 +370,7 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         const API_ENDPOINT = ActiveConfig.upload.apiEndpoint;
 
         this.uploadSub = this.uploadService.uploadVideo(API_ENDPOINT, {
-            videoBlob: videoToUpload,
+            videoBlob: file,
             thumbnailBlob: this.thumbnailBlob || undefined,
             title: this.reelTitle.trim(),
             hashtags: this.reelHashtags,
@@ -491,25 +396,11 @@ export class UploadReelComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Format bytes to human-readable string
-     */
-    formatBytes(bytes: number, decimals: number = 2): string {
-        if (bytes === 0) return '0 Bytes';
-
-        const k = 1024;
-        const dm = decimals < 0 ? 0 : decimals;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-    }
-
-    /**
      * Clean up on component destroy
      */
     ngOnDestroy(): void {
         this.destroyed = true;
+        this.cancelVideoValidation?.();
         this.categoriesSub?.unsubscribe();
         this.thumbnailSub?.unsubscribe();
         // Clean up blob URLs to prevent memory leaks
@@ -518,14 +409,8 @@ export class UploadReelComponent implements OnInit, OnDestroy {
         }
 
         // Unsubscribe from all subscriptions
-        this.compressionSub?.unsubscribe();
         this.uploadSub?.unsubscribe();
-        this.compressionProgressSub?.unsubscribe();
         this.uploadProgressSub?.unsubscribe();
 
-        // Cancel any ongoing operations
-        if (this.isCompressing) {
-            this.compressionService.cancelCompression();
-        }
     }
 }

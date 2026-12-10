@@ -1,3 +1,4 @@
+import { ClaimActionComponent } from '../../claim-listing/claim-action.component';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
@@ -24,7 +25,7 @@ interface EventDetailRouteData {
 @Component({
   selector: 'app-eduhub-event-details',
   standalone: true,
-  imports: [CommonModule, IonicModule, FooterComponent, ProfileImageComponent],
+  imports: [ClaimActionComponent, CommonModule, IonicModule, FooterComponent, ProfileImageComponent],
   templateUrl: './eduhub-event-details.component.html',
   styleUrls: ['./eduhub-event-details.component.scss']
 })

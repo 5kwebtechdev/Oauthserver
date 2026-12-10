@@ -189,7 +189,13 @@ export class JournalOutputComponent implements OnInit, OnDestroy, ViewWillEnter 
   }
 
   onAddClick(): void {
-    if (!this.hasEntryForToday) void this.router.navigate(['/journal-input']);
+    if (!this.isAtLatestMonth) {
+      this.selectMonth(new Date());
+      return;
+    }
+    if (!this.loading && !this.errorMessage && !this.hasEntryForToday) {
+      void this.router.navigate(['/journal-input']);
+    }
   }
 
   onEditEntry(entry: JournalOutputEntry): void {

@@ -1182,24 +1182,9 @@ body.signup-web-full-bleed {
 // .web-nav{
 //   padding-inline: 10%;
 // }
-// The persistent website-shell nav (web-nav, rendered once inside
-// AuthenticatedComponent) must span the full viewport width on *every*
-// authenticated page, not only on whichever child page happens to opt its
-// own inner layout into a wide desktop view (body.dashboard-web-view below).
-// Without this, the shared nav's own centered 1200px inner column
-// (web-nav.component.scss's bp.web-container) gets squeezed down to
-// whatever narrower cap the *current* child route's own .ion-page/
-// ion-router-outlet resolves to — so the nav's width varied page to page
-// depending on which route was active. `ion-app` and `app-authenticated`
-// are the two outer layers everything under /authed nests inside (ion-app
-// also picks up an `.ion-page` class here); AppComponent toggles this class
-// for as long as the active route is under /authed (see NavigationStart
-// above). The direct-child selector on ion-router-outlet targets only the
-// *outer*, app-level outlet — the nested one inside AuthenticatedComponent's
-// own template is untouched, so each child page still independently decides
-// whether *its own* page/outlet opts into a wide layout or stays at the
-// default readable-column width.
-body.authed-shell-active {
+// Size the web navigation from the visible shell, including during lazy
+// child-route transitions. Angular URLs are relative to the /app base href.
+html:not(.plt-capacitor) body:has(app-authenticated.ion-page:not(.ion-page-hidden)) {
   ion-app.ion-page,
   app-authenticated.ion-page {
     max-width: none !important;
@@ -1246,24 +1231,22 @@ app-authenticated
   }
 }
 
-// Some authenticated pages (eg. the user dashboard's web/tablet layout) build
-// their own wide container internally instead of the default readable-width
-// page above — same escape-hatch pattern as body.onboarding-active, but for
-// a *nested* route: the page sits behind two ion-router-outlet/.ion-page
-// layers (the top-level app shell's outlet, then the "authenticated" module's
-// own outlet), and since ion-page uses absolute positioning with left/right
-// insets, capping any ancestor in that chain caps this page's rendered width
-// too, no matter what max-width this page's own host declares. Toggled via
-// `document.body.classList.add('dashboard-web-view')` for as long as such a
-// page is active (see UserDashboardComponent).
-body.dashboard-web-view {
+// Widen only the active dashboard and its outlet on the web. Ionic
+// retains hidden dashboard pages when users visit Shop and other tools.
+html:not(.plt-capacitor) app-authenticated .authed-shell__outlet {
+  > ion-router-outlet:has(> :is(app-parent-account, app-user-dashboard).ion-page:not(.ion-page-hidden)),
+  > ion-router-outlet > :is(app-parent-account, app-user-dashboard).ion-page {
+    max-width: none !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+  }
+}
+
+html.plt-capacitor body.dashboard-web-view {
   .ion-page,
   ion-router-outlet {
     max-width: none !important;
     margin-inline: 0 !important;
-    // This page builds its own wide bp.web-container (with its own 10%
-    // inline padding) inside — without resetting this, the flat 10px
-    // gutter added above would double up against that container's edge.
     padding-inline: 0 !important;
   }
 }
