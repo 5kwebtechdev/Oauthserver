@@ -265,6 +265,35 @@ describe('Google signup request sequencing', () => {
     expect(signup.registrationInProgress).toBeFalse();
   });
 
+  it('reverifies a restored native signup before submitting the selected pet', fakeAsync(() => {
+    onboarding.saveRegistrationDraft({
+      email: identity.email, name: identity.name, socialProviderId: identity.providerId,
+      authProvider: 'google', socialOnboarding: true, socialDetailsCompleted: true,
+      nativeGoogleRegistration: true, selectedSignupRole: 'self', petName: 'Dragon'
+    }, 5, 'EMAIL');
+    let proof = '';
+    Object.assign(signup.pkceAuth, {
+      enabled: true, nativeDev: true,
+      getGoogleSignupProof: () => proof,
+      login: jasmine.createSpy().and.resolveTo()
+    });
+
+    signup.completeGoogleOnboardingFlow('self', true, true);
+    http.expectNone(request => request.url.endsWith('/register') || request.url.endsWith('/mobile-login'));
+    expect(signup.pkceAuth.login).toHaveBeenCalledOnceWith();
+    tick();
+    expect(onboarding.getRegistrationState()?.savedData.petName).toBe('Dragon');
+
+    proof = 'fresh-google-proof';
+    signup.completeGoogleOnboardingFlow('self', true, true);
+    const registration = http.expectOne(request => request.url.endsWith('/api/auth/register'));
+    expect(registration.request.body).toEqual(jasmine.objectContaining({
+      email: identity.email, googleIdToken: proof, petName: 'Dragon'
+    }));
+    registration.flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(sessionStorage.getItem('oauth_signup_id_token')).toBeNull();
+  }));
+
   it('releases Next and retains Google proof if the submission times out', fakeAsync(() => {
     sessionStorage.setItem('oauth_signup_pending_submission', 'true');
     sessionStorage.setItem('google_signup_email', identity.email);

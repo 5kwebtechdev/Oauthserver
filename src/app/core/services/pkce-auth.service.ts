@@ -340,6 +340,7 @@ export class PkceAuthService {
   private async completeNativeGoogle(): Promise<void> {
     if (!this.nativeDev || this.nativeGoogleBusy) throw new NativeGoogleSignInError('Google sign-in is already in progress.');
     this.nativeGoogleBusy = true;
+    this.clearGoogleSignupProof();
     const loading = this.injector.get(LoadingService);
     let loader: string | undefined;
     let googleIdToken = '';
@@ -400,10 +401,19 @@ export class PkceAuthService {
       }
       stillCurrent();
       if (typeof response.code !== 'string' || !response.code.trim() || !(response.expires_in > 0 && response.expires_in <= 60)) throw new NativeGoogleSignInError('Google sign-in returned an invalid response. Please try again.');
+      const resumeSignup = this.hasMatchingNativeGoogleDraft(claims.email, claims.sub);
+      if (resumeSignup) {
+        this.googleSignupProof = googleIdToken;
+        sessionStorage.setItem('pkce_social_onboarding_resume', 'true');
+      }
       // Internal callback parameters only: this URL is never opened or requested.
       await this.handleNativeCallback(this.androidConfig.redirectUri + '?' + new URLSearchParams({ code: response.code, state: context.state }));
-      if (this.error || !this.token) throw new NativeGoogleSignInError(this.error || 'Google sign-in did not finish. Please try again.');
-      this.googleSignupProof = '';
+      if (this.error || !this.token) {
+        if (resumeSignup) sessionStorage.removeItem('pkce_social_onboarding_resume');
+        this.clearGoogleSignupProof();
+        throw new NativeGoogleSignInError(this.error || 'Google sign-in did not finish. Please try again.');
+      }
+      if (!resumeSignup) this.clearGoogleSignupProof();
       completed = true;
     } catch (error: any) {
       if (error instanceof NativeGoogleSignInError) throw error;
@@ -419,9 +429,21 @@ export class PkceAuthService {
       if (loader) loading.hide(loader);
     }
   }
+  private hasMatchingNativeGoogleDraft(email: unknown, subject: unknown): boolean {
+    if (typeof email !== 'string' || !email.trim() || typeof subject !== 'string' || !subject) return false;
+    const saved = this.injector.get(OnboardingStateService).getRegistrationState();
+    const draft = saved?.savedData;
+    return draft?.authProvider === 'google'
+      && draft.nativeGoogleRegistration === true
+      && draft.socialProviderId === subject
+      && draft.email?.trim().toLowerCase() === email.trim().toLowerCase()
+      && (saved?.onboardingStep ?? 7) < 7;
+  }
+
   private async startNativeGoogleRegistration(profile: any, claims: any, token: string): Promise<void> {
     if (typeof profile.email !== 'string' || !profile.email || typeof claims.sub !== 'string' || !claims.sub) throw new NativeGoogleSignInError('Google profile information is incomplete. Please try again.');
     const onboarding = this.injector.get(OnboardingStateService);
+    const resumeDraft = this.hasMatchingNativeGoogleDraft(profile.email, claims.sub);
     const referralCode = sessionStorage.getItem('referralCode');
     for (const key of ['managed_child_signup', 'managed_child_family_code', 'managed_child_success_email', 'create_child_after_family',
       'signup_role', 'signup_profile', 'signup_avatar', 'signup_pet', 'familyCode', 'show_child_welcome_after_family',
@@ -435,14 +457,19 @@ export class PkceAuthService {
     sessionStorage.setItem('google_signup_name', typeof profile.name === 'string' ? profile.name : '');
     sessionStorage.setItem('google_signup_avatar', typeof profile.pictureUrl === 'string' ? profile.pictureUrl : '');
     sessionStorage.setItem('google_signup_provider_id', claims.sub);
-    onboarding.clearRegistrationDraft();
-    onboarding.saveRegistrationDraft({ email: profile.email, name: typeof profile.name === 'string' ? profile.name : '',
-      authProvider: 'google', socialProviderId: claims.sub, socialOnboarding: true, socialDetailsCompleted: false,
-      socialRolePending: true, nativeGoogleRegistration: true, onboardingStep: 3, ...(referralCode ? { referralCode } : {}) }, 3, 'EMAIL');
+    if (!resumeDraft) {
+      onboarding.clearRegistrationDraft();
+      onboarding.saveRegistrationDraft({ email: profile.email, name: typeof profile.name === 'string' ? profile.name : '',
+        authProvider: 'google', socialProviderId: claims.sub, socialOnboarding: true, socialDetailsCompleted: false,
+        socialRolePending: true, nativeGoogleRegistration: true, onboardingStep: 3, ...(referralCode ? { referralCode } : {}) }, 3, 'EMAIL');
+    }
+    const resume = resumeDraft ? onboarding.getResumeNavigation() : null;
     localStorage.removeItem('superme_oidc_android_pending');
     await flushSecureSession();
     this.error = '';
-    await this.injector.get(Router).navigate(['/signup'], { queryParams: { step: 1 }, replaceUrl: true });
+    await this.injector.get(Router).navigate([resume?.url ?? '/signup'], {
+      queryParams: resume?.queryParams ?? { step: 1 }, replaceUrl: true
+    });
   }
   async openNativeLogout(url: string): Promise<void> {
     try {
@@ -586,6 +613,7 @@ export class PkceAuthService {
   async prepareLogout(refreshBeforeLogout = true): Promise<string | null> {
     if (!this.enabled) return null;
     this.loggingOut = true;
+    this.clearGoogleSignupProof();
     this.oauth.stopAutomaticRefresh();
     if (this.nativeDev) {
       try {

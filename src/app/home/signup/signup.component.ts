@@ -3842,7 +3842,22 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       && this.pkceAuth.enabled
       && savedSignupDraft.socialFamilyCompleted === true
       && (!savedSignupDraft.socialProviderId || savedSignupDraft.socialProviderId === providerId);
-    if ((pendingGoogleSignup || completedGoogleParentSignup) && (!idToken || !providerId || !email)) {
+    const nativeGoogleSignup = provider === 'google'
+      && this.pkceAuth.nativeDev
+      && (pendingGoogleSignup || savedSignupDraft.nativeGoogleRegistration === true);
+    if (nativeGoogleSignup && !idToken) {
+      // Native proof stays in memory. After a WebView restart, obtain a new
+      // credential through the existing secure Google flow and keep the draft.
+      this.loadingService.forceHide();
+      this.errorMessage = 'Choose the same Google account to continue your saved sign-up.';
+      void this.pkceAuth.login().catch(() => {
+        this.errorMessage = 'Could not open Google sign-in. Tap Next to try again.';
+      }).finally(() => {
+        this.registrationInProgress = false;
+      });
+      return;
+    }
+    if ((pendingGoogleSignup || completedGoogleParentSignup || nativeGoogleSignup) && (!idToken || !providerId || !email)) {
       this.registrationInProgress = false;
       this.loadingService.forceHide();
       // Name the missing piece. This guard fires at the end of the wizard, after
@@ -3869,7 +3884,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     // onboarding updates. Legacy provider flows keep their existing handler.
     const authServerGoogleRegistration = provider === 'google'
       && this.pkceAuth.enabled
-      && (pendingGoogleSignup || completedGoogleParentSignup);
+      && (pendingGoogleSignup || completedGoogleParentSignup || nativeGoogleSignup);
     const onboardingRequest = authServerGoogleRegistration
       ? this.authService.registerGoogleSignup(googlePayload)
       : this.authService.googleOAuthLogin(googlePayload);
@@ -4031,7 +4046,13 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
         const serverMsg = err?.name === 'TimeoutError'
           ? 'Google sign-up is taking too long. Please check your connection and tap Next again.'
           : err?.error?.message || 'Sign-up failed. Please try again.';
-        this.errorMessage = serverMsg;
+        if (nativeGoogleSignup && /google (?:id )?token (?:is |has )?(?:missing|expired)|(?:expired|invalid) google (?:id )?token/i.test(serverMsg)) {
+          this.pkceAuth.clearGoogleSignupProof();
+          sessionStorage.removeItem('oauth_signup_id_token');
+          this.errorMessage = 'Tap Next to verify the same Google account and continue your saved sign-up.';
+        } else {
+          this.errorMessage = serverMsg;
+        }
         this.handleRecoverableFamilyJoinError(serverMsg);
         try { this.core.triggerToasrt(this.errorMessage!); } catch (e) {}
       }
@@ -4105,7 +4126,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       || ''
   ): void {
     if (this.googleSessionInProgress) return;
-    if (!idToken) {
+    if (!idToken && !this.pkceAuth.nativeDev) {
       this.registrationInProgress = false;
       this.loadingService.forceHide();
       this.errorMessage = 'Your account is saved. Please sign in with Google again to finish signing in.';

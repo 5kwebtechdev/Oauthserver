@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { Router } from '@angular/router';
+import { OnboardingStateService } from './onboarding-state.service';
 import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { sessionStorageAdapter as nativeStorage } from '../storage/session-storage';
 import { BadgeSocketService } from './badge-socket.service';
@@ -31,6 +33,28 @@ describe('PKCE session bridge', () => {
     spyOn(service as any, 'withRefreshLock').and.callFake((exchange: () => Promise<void>) => exchange());
   });
   afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
+  it('only resumes a native signup draft for the same Google subject and email', async () => {
+    const onboarding = new OnboardingStateService();
+    const router = { navigate: jasmine.createSpy().and.resolveTo(true) };
+    service = new PkceAuthService(oauth, { get: (type: unknown) => type === Router ? router : onboarding } as any);
+    onboarding.saveRegistrationDraft({
+      authProvider: 'google', email: 'first@example.test', socialProviderId: 'first-sub',
+      nativeGoogleRegistration: true, socialOnboarding: true, socialDetailsCompleted: true,
+      selectedSignupRole: 'self', username: 'chosenname', petName: 'Panda'
+    }, 5, 'EMAIL');
+
+    await (service as any).startNativeGoogleRegistration({ email: 'FIRST@example.test' }, { sub: 'first-sub' }, 'fresh-proof');
+    expect(router.navigate).toHaveBeenCalledWith(['/signup'], { queryParams: { step: 4, role: 'self' }, replaceUrl: true });
+    expect(onboarding.getRegistrationState()?.savedData.petName).toBe('Panda');
+    expect(service.getGoogleSignupProof()).toBe('fresh-proof');
+
+    await (service as any).startNativeGoogleRegistration({ email: 'second@example.test' }, { sub: 'second-sub' }, 'other-proof');
+    expect(router.navigate).toHaveBeenCalledWith(['/signup'], { queryParams: { step: 1 }, replaceUrl: true });
+    expect(onboarding.getRegistrationState()?.savedData.username).toBeUndefined();
+    expect(onboarding.getRegistrationState()?.savedData.petName).toBeUndefined();
+    expect(sessionStorage.getItem('oauth_signup_id_token')).toBeNull();
+  });
+
   it('preserves newly received OAuth tokens through account-switch cleanup', async () => {
     await service.init();
     expect(auth.setSession).toHaveBeenCalledWith({ token: 'new-access', userId: 7, user: { id: 7, relationship: 'PARENT' } });
