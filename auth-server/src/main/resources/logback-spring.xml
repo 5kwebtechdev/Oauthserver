@@ -8,17 +8,34 @@
         </encoder>
     </appender>
 
-    <!-- Plain append-only file, no rotation - matches the dev auth-server's one real log file
-         before this ran in Docker (systemd's StandardOutput=append:/root/Auth2.0/auth-server.log,
-         same simple behavior prod's own systemd unit already uses). Relative to the process's
-         own working directory - /app/logs/auth-server.log in the real container (WORKDIR /app,
-         see the Dockerfile), bind-mounted there to that exact host file (see the Docker deploy
-         step) - not an absolute path: mvn's test JVM runs with a different, non-root working
-         directory that can't write to an arbitrary absolute path, which broke every test's
-         Spring context on startup when this was hardcoded to /applogs/auth-server.log. -->
-    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-        <file>logs/auth-server.log</file>
-        <append>true</append>
+    <!-- Full application log, rotated daily, kept for 15 days - same standard as the main
+         backend's own logging config. Relative to the process's own working directory -
+         /app/logs/application.log in the real container (WORKDIR /app, see the Dockerfile),
+         bind-mounted there to the host (see the Docker deploy step). -->
+    <appender name="APP_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/application.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/application.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>15</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ERROR-only log (auth failures / 500s), rotated daily, kept for 30 days - same standard
+         as the main backend's own logging config. -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/error.log</file>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>ERROR</level>
+        </filter>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/error.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
+        </rollingPolicy>
         <encoder>
             <pattern>${FILE_LOG_PATTERN}</pattern>
         </encoder>
@@ -26,6 +43,7 @@
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="FILE"/>
+        <appender-ref ref="APP_FILE"/>
+        <appender-ref ref="ERROR_FILE"/>
     </root>
 </configuration>

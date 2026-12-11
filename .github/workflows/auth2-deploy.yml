@@ -115,9 +115,11 @@ jobs:
           [ -r /root/privateKey.pem ] || { echo 'Missing /root/privateKey.pem'; exit 1; }
           [ -r /root/publicKey.pem ] || { echo 'Missing /root/publicKey.pem'; exit 1; }
 
-          # Bind-mounted below to the app's fixed in-container log path - must exist first,
-          # or Docker creates it as a directory instead of a file.
-          touch "$deploy_dir/auth-server.log"
+          # Mounted as a directory now, not a single file - logback-spring.xml writes rotated
+          # application.%d{yyyy-MM-dd}.log / error.%d{yyyy-MM-dd}.log pairs here (15/30-day
+          # history, 3GB cap each - same standard as the main backend's own logging config),
+          # not one unrotated auth-server.log.
+          mkdir -p "$deploy_dir/logs"
 
           # Google signup registration runs on Auth2.0; enforce the intended
           # account-write setting before starting the container.
@@ -148,7 +150,7 @@ jobs:
             --env-file "$deploy_dir/auth.docker.env" \
             -v /root/privateKey.pem:/root/privateKey.pem:ro \
             -v /root/publicKey.pem:/root/publicKey.pem:ro \
-            -v "$deploy_dir/auth-server.log:/app/logs/auth-server.log" \
+            -v "$deploy_dir/logs:/app/logs" \
             auth-dev:latest
 
           healthy=false
@@ -177,7 +179,7 @@ jobs:
                 --env-file "$deploy_dir/auth.docker.env" \
                 -v /root/privateKey.pem:/root/privateKey.pem:ro \
                 -v /root/publicKey.pem:/root/publicKey.pem:ro \
-                -v "$deploy_dir/auth-server.log:/app/logs/auth-server.log" \
+                -v "$deploy_dir/logs:/app/logs" \
                 auth-dev:latest
               echo "Rollback completed"
             fi
