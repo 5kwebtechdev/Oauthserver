@@ -112,8 +112,11 @@ jobs:
           ssh_opts=(-i ~/.ssh/auth2prod_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/auth2prod_known_hosts -o ConnectTimeout=15)
 
           build_dir=/root/auth-prod-docker-build
-          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir/target"
-          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/target/"
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir"
+          # Flat, not target/ - this branch's own Dockerfile says "COPY auth-server.jar app.jar",
+          # unlike main's "COPY target/auth-server.jar app.jar" - confirmed live, uploading into
+          # a target/ subdirectory here broke the build with "auth-server.jar: not found".
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/auth-server.jar"
           scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/Dockerfile" "$SERVER_USER@$SERVER_HOST:$build_dir/Dockerfile"
 
           ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" bash -s <<'REMOTE'
