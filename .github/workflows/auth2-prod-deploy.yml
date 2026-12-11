@@ -1,12 +1,22 @@
 name: Auth2.0 PROD CI/CD
 
 # Deploys ONLY to the isolated prod auth stack (authprod.supermeapp.com, port
-# 9001, systemd service auth2-auth-prod, /root/Auth2.0-prod). Completely
+# 9001, Docker container auth2-auth-prod, /root/Auth2.0-prod). Completely
 # separate from auth2-deploy.yml, which still owns the dev stack (main/
-# Auth2.0 branches, port 9000, auth2-auth, /root/Auth2.0) — pushing here never
+# Auth2.0 branches, port 9000, auth-dev, /root/Auth2.0) — pushing here never
 # touches dev's services, and vice versa. Reuses the same repo secrets
 # (SERVER_HOST/SERVER_USER/SERVER_SSH_KEY) since both stacks live on the same
 # server. resource-server is not built or deployed by this workflow.
+#
+# Deploys via Docker, not systemd - the live auth2-auth-prod service was
+# manually cut over to a Docker container (same container name, same port)
+# at some point after this workflow was first written, but this workflow
+# itself was never updated to match: it kept deploying a jar to a disabled,
+# dead systemd unit while the real container ran whatever was last built by
+# hand. Confirmed live: the running container's jar had no logback config at
+# all, meaning no prod auth deploy through this workflow had actually reached
+# it in a long time. This workflow now deploys to the container that's
+# actually serving traffic.
 on:
   push:
     branches: [authprod]
@@ -48,7 +58,6 @@ jobs:
           fi
           backend=$(dirname "$(dirname "${candidates[0]}")")
           test -f "$backend/pom.xml"
-          test -f "$backend/deploy/auth2-prod/deploy-prod.sh"
           echo "BACKEND_DIR=$backend" >> "$GITHUB_ENV"
 
       - name: Generate temporary test signing keys
@@ -57,16 +66,17 @@ jobs:
           set -euo pipefail
           umask 077
           auth_keys="$BACKEND_DIR/auth-server/src/test/resources/test-keys"
-          resource_keys="$BACKEND_DIR/resource-server/src/test/resources/test-keys"
-          mkdir -p "$auth_keys" "$resource_keys"
+          mkdir -p "$auth_keys"
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$auth_keys/private_key.pem"
           openssl pkey -in "$auth_keys/private_key.pem" -pubout -out "$auth_keys/public_key.pem"
-          cp "$auth_keys/public_key.pem" "$resource_keys/public_key.pem"
 
-      - name: Build and test (whole multi-module project, same gate as dev)
-        run: mvn -B -f "$BACKEND_DIR/pom.xml" clean verify
+      # resource-server is retired (see main branch) and was never deployed by this workflow
+      # anyway. -pl/-am limits the reactor build to just auth-server; the full test suite still
+      # runs (clean verify, not skipTests) - same stricter gate prod has always had.
+      - name: Build and test auth-server
+        run: mvn -B -f "$BACKEND_DIR/pom.xml" -pl auth-server -am clean verify
 
-      - name: Verify executable jar and prepare deployment bundle (auth-server only)
+      - name: Verify executable jar
         shell: bash
         run: |
           set -euo pipefail
@@ -80,13 +90,13 @@ jobs:
               assert 'BOOT-INF/classes/application-prod.yml' in jar.namelist()
               assert not any(p.endswith('.pem') or p.endswith('/.env') for p in jar.namelist())
           PY
-          mkdir bundle
-          cp "$BACKEND_DIR/auth-server/target/auth-server.jar" bundle/
-          cp "$BACKEND_DIR/auth-server/Dockerfile" bundle/
-          cp "$BACKEND_DIR"/deploy/auth2-prod/* bundle/
-          tar -czf auth2-prod-deploy.tar.gz -C bundle .
 
-      - name: Deploy over SSH
+      # Mirrors auth2-deploy.yml's dev Docker deploy step - same pattern (build image, tag
+      # current as :backup, swap, health-check, auto-rollback), different container name/port/
+      # directory/keys. --network host is required: AUTH_DB_URL and the management port both
+      # resolve to 127.0.0.1 inside auth.env, which a bridge network + published port can't
+      # reach from the host (confirmed on the dev side during its own cutover).
+      - name: Deploy auth-server (Docker)
         shell: bash
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
@@ -94,30 +104,88 @@ jobs:
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
         run: |
           set -euo pipefail
-          : "${SERVER_HOST:?Missing SERVER_HOST secret}"
-          : "${SERVER_USER:?Missing SERVER_USER secret}"
-          : "${SERVER_SSH_KEY:?Missing SERVER_SSH_KEY secret}"
           install -d -m 700 ~/.ssh
           printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/auth2prod_key
           chmod 600 ~/.ssh/auth2prod_key
           trap 'rm -f ~/.ssh/auth2prod_key' EXIT
           ssh-keyscan -H "$SERVER_HOST" > ~/.ssh/auth2prod_known_hosts
           ssh_opts=(-i ~/.ssh/auth2prod_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/auth2prod_known_hosts -o ConnectTimeout=15)
-          release="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          remote_dir=$(ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" 'mktemp -d /tmp/auth2-prod-deploy.XXXXXXXX')
-          scp "${ssh_opts[@]}" auth2-prod-deploy.tar.gz "$SERVER_USER@$SERVER_HOST:$remote_dir/bundle.tar.gz"
-          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "bash -s -- '$remote_dir' '$release'" <<'REMOTE'
+
+          build_dir=/root/auth-prod-docker-build
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir/target"
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/target/"
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/Dockerfile" "$SERVER_USER@$SERVER_HOST:$build_dir/Dockerfile"
+
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" bash -s <<'REMOTE'
           set -euo pipefail
-          stage=$1
-          release=$2
-          trap 'rm -rf "$stage"' EXIT
-          tar -xzf "$stage/bundle.tar.gz" -C "$stage"
-          if [ "$(id -u)" -eq 0 ]; then
-            bash "$stage/deploy-prod.sh" "$stage" "$release"
+          deploy_dir=/root/Auth2.0-prod
+          build_dir=/root/auth-prod-docker-build
+
+          [ -f "$deploy_dir/auth.env" ] || { echo "Missing $deploy_dir/auth.env"; exit 1; }
+          [ -r /root/prod-privateKey.pem ] || { echo 'Missing /root/prod-privateKey.pem'; exit 1; }
+          [ -r /root/prod-publicKey.pem ] || { echo 'Missing /root/prod-publicKey.pem'; exit 1; }
+
+          # Mounted as a directory - logback-spring.xml writes rotated application.%d{yyyy-MM-dd}.log
+          # / error.%d{yyyy-MM-dd}.log pairs here (15/30-day history, 3GB cap each).
+          mkdir -p "$deploy_dir/logs"
+
+          # docker --env-file does not strip surrounding quotes; auth.env quotes its JDBC URLs
+          # for systemd's EnvironmentFile, which does strip them (confirmed on the dev side).
+          sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)="(.*)"$/\1=\2/' "$deploy_dir/auth.env" > "$deploy_dir/auth.docker.env"
+          chmod 600 "$deploy_dir/auth.docker.env"
+
+          sudo docker build -t auth2-auth-prod:new "$build_dir"
+
+          if sudo docker inspect auth2-auth-prod:latest >/dev/null 2>&1; then
+            sudo docker tag auth2-auth-prod:latest auth2-auth-prod:backup
+          fi
+
+          sudo docker stop auth2-auth-prod >/dev/null 2>&1 || true
+          sudo docker rm auth2-auth-prod >/dev/null 2>&1 || true
+          sudo docker tag auth2-auth-prod:new auth2-auth-prod:latest
+
+          sudo docker run -d --name auth2-auth-prod \
+            --restart unless-stopped \
+            --network host \
+            --env-file "$deploy_dir/auth.docker.env" \
+            -v /root/prod-privateKey.pem:/root/prod-privateKey.pem:ro \
+            -v /root/prod-publicKey.pem:/root/prod-publicKey.pem:ro \
+            -v "$deploy_dir/logs:/app/logs" \
+            auth2-auth-prod:latest
+
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://127.0.0.1:9001/.well-known/openid-configuration >/dev/null && \
+               curl -fsS --max-time 3 http://127.0.0.1:9001/oauth2/jwks >/dev/null; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$healthy" = true ]; then
+            echo "=== auth2-auth-prod deployment successful ==="
           else
-            sudo -n bash "$stage/deploy-prod.sh" "$stage" "$release"
+            echo "=== auth2-auth-prod failed to become healthy ==="
+            sudo docker logs auth2-auth-prod --tail 150 || true
+            if sudo docker inspect auth2-auth-prod:backup >/dev/null 2>&1; then
+              echo "Rolling back to previous image..."
+              sudo docker stop auth2-auth-prod >/dev/null 2>&1 || true
+              sudo docker rm auth2-auth-prod >/dev/null 2>&1 || true
+              sudo docker tag auth2-auth-prod:backup auth2-auth-prod:latest
+              sudo docker run -d --name auth2-auth-prod \
+                --restart unless-stopped \
+                --network host \
+                --env-file "$deploy_dir/auth.docker.env" \
+                -v /root/prod-privateKey.pem:/root/prod-privateKey.pem:ro \
+                -v /root/prod-publicKey.pem:/root/prod-publicKey.pem:ro \
+                -v "$deploy_dir/logs:/app/logs" \
+                auth2-auth-prod:latest
+              echo "Rollback completed"
+            fi
+            exit 1
           fi
           REMOTE
 
       - name: Deployment complete
-        run: echo 'Auth2.0 PROD auth-server deployed to /root/Auth2.0-prod (authprod.supermeapp.com).'
+        run: echo 'Auth2.0 PROD auth-server (Docker) deployed to /root/Auth2.0-prod (authprod.supermeapp.com).'
