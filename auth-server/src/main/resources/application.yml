@@ -18,6 +18,16 @@ server:
 spring:
   application:
     name: auth-server
+  cloud:
+    # Disabled: Spring Cloud Commons registers a RefreshScope bean-factory post-processor by
+    # default, which can wrap @ConfigurationProperties-bound beans - confirmed live, this broke
+    # adminDataSource() (AdminDataSourceConfig, bound via @ConfigurationProperties(prefix =
+    # "spring.admin.datasource")) with "dataSource or jdbcUrl is required" even though
+    # DB_ADMIN_URL was set correctly, the first time Eureka was added here. This app has no
+    # @RefreshScope beans and never calls /actuator/refresh, so there's nothing to lose by
+    # turning it off.
+    refresh:
+      enabled: false
   datasource:
     # SuperMeBE's own schema: this server authenticates the real SuperMeApp accounts in
     # superapp_db.User / superapp_db.UserPassword rather than keeping a user table of its
@@ -87,6 +97,17 @@ spring:
           starttls:
             enable: true
             required: true
+
+eureka:
+  # Registers this service with the dev Eureka registry (service-registry-dev, port 8761) so the
+  # gateway can route to it by service name instead of a hardcoded host:port - same as the admin
+  # service's own registration. Defaults assume the registry on the same box as this service.
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
 
 management:
   health:
