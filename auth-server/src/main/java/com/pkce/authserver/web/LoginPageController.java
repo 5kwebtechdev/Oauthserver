@@ -898,13 +898,7 @@ public class LoginPageController {
                               </div>
                             </aside>
                             <div class="auth-card" id="signin-pane">
-                              <!-- Directory-relative, not "/login": this page can be served at
-                                   /login, /apklogin, /adminlogin or (behind the gateway)
-                                   /auth/login etc - a relative "login" always resolves to
-                                   "<same directory>/login", landing on the one real POST /login
-                                   handler regardless of prefix, with no server-side forwarded-
-                                   header handling required. -->
-                              <form class="form-signin" method="post" action="login">
+                              <form class="form-signin" method="post" action="/login">
                             %s
                             %s
                             %s
@@ -975,8 +969,7 @@ public class LoginPageController {
                           }
 
                           function onGoogleCredential(response) {
-                            // Directory-relative, same reasoning as the form action above.
-                            fetch('api/auth/google-login', {
+                            fetch('/api/auth/google-login', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ idToken: response.credential })
@@ -1108,22 +1101,8 @@ public class LoginPageController {
                 .map(name -> name + "=" + java.net.URLEncoder.encode(
                         request.getParameter(name), java.nio.charset.StandardCharsets.UTF_8))
                 .toList();
-        String relativeTarget = request.getContextPath() + path
+        String target = request.getContextPath() + path
                 + (status.isEmpty() ? "" : "?" + String.join("&", status));
-        // A server-root-relative Location (no scheme/host) leaves the browser to resolve it
-        // against the current page's own scheme+host, so this doesn't actually need
-        // request.getScheme()/getServerName() to be forwarded-header-aware at all - confirmed
-        // live, this was still coming back as http:// even though other redirects elsewhere in
-        // this app (built the same relative way) were correctly https://, which pointed at
-        // something specific to this one code path rather than ForwardedHeaderFilter itself.
-        // Building the absolute URL explicitly from X-Forwarded-Proto/Host removes the
-        // uncertainty either way, behind a proxy; falls back to the relative form (unaffected)
-        // when accessed directly, with no proxy in front.
-        String forwardedProto = request.getHeader("X-Forwarded-Proto");
-        String forwardedHost = request.getHeader("X-Forwarded-Host");
-        String target = (forwardedProto != null && forwardedHost != null)
-                ? forwardedProto + "://" + forwardedHost + relativeTarget
-                : relativeTarget;
         response.sendRedirect(response.encodeRedirectURL(target));
     }
 
@@ -1217,11 +1196,7 @@ public class LoginPageController {
                           %s
                           %s
                           <div id="role-banner" class="role-banner"></div>
-                          <!-- Directory-relative, not "/login" - this page is served at
-                               /adminlogin (or /auth/adminlogin behind the gateway); relative
-                               "login" resolves to "<same directory>/login", landing on the one
-                               real POST /login handler regardless of prefix. -->
-                          <form method="post" action="login">
+                          <form method="post" action="/login">
                             <input type="hidden" name="%s" value="%s">
                             <div class="field">
                               <label for="username">Email</label>
