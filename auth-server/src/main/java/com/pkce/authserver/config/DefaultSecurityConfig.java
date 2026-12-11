@@ -181,7 +181,7 @@ public class DefaultSecurityConfig {
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                                 new AntPathRequestMatcher("/v1/**"))
                         .defaultAuthenticationEntryPointFor(
-                                forwardedAwareLoginEntryPoint(),
+                                new LoginUrlAuthenticationEntryPoint("/login"),
                                 AnyRequestMatcher.INSTANCE))
                 // ----- RATE LIMITING CODE: wired in before Turnstile -----
                 // Cheapest check first: in-memory rate limit before the Turnstile filter's
@@ -195,25 +195,6 @@ public class DefaultSecurityConfig {
                 .addFilterBefore(adminLoginContextFilter, RateLimitFilter.class);
 
         return http.build();
-    }
-
-    // Replaces plain "new LoginUrlAuthenticationEntryPoint("/login")": that class builds its
-    // redirect via the servlet container's own scheme/host resolution, which is supposed to be
-    // forwarded-header-aware via server.forward-headers-strategy=framework but confirmed live
-    // still came back as http:// on /oauth2/authorize behind the gateway, while an explicit
-    // X-Forwarded-Proto/Host build (same approach LoginPageController.redirectToLoginPage uses)
-    // was correctly https://. Falls back to a plain context-relative redirect when accessed
-    // directly, with no proxy in front - unaffected either way.
-    private org.springframework.security.web.AuthenticationEntryPoint forwardedAwareLoginEntryPoint() {
-        return (request, response, authException) -> {
-            String relativeTarget = request.getContextPath() + "/login";
-            String forwardedProto = request.getHeader("X-Forwarded-Proto");
-            String forwardedHost = request.getHeader("X-Forwarded-Host");
-            String target = (forwardedProto != null && forwardedHost != null)
-                    ? forwardedProto + "://" + forwardedHost + relativeTarget
-                    : relativeTarget;
-            response.sendRedirect(response.encodeRedirectURL(target));
-        };
     }
 
     private CorsConfigurationSource corsConfigurationSource() {
