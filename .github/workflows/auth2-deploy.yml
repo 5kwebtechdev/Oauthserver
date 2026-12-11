@@ -42,8 +42,6 @@ jobs:
           fi
           backend=$(dirname "$(dirname "${candidates[0]}")")
           test -f "$backend/pom.xml"
-          test -f "$backend/resource-server/pom.xml"
-          test -f "$backend/deploy/auth2/deploy.sh"
           echo "BACKEND_DIR=$backend" >> "$GITHUB_ENV"
 
       - name: Generate temporary test signing keys
@@ -52,16 +50,19 @@ jobs:
           set -euo pipefail
           umask 077
           auth_keys="$BACKEND_DIR/auth-server/src/test/resources/test-keys"
-          resource_keys="$BACKEND_DIR/resource-server/src/test/resources/test-keys"
-          mkdir -p "$auth_keys" "$resource_keys"
+          mkdir -p "$auth_keys"
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$auth_keys/private_key.pem"
           openssl pkey -in "$auth_keys/private_key.pem" -pubout -out "$auth_keys/public_key.pem"
-          cp "$auth_keys/public_key.pem" "$resource_keys/public_key.pem"
 
-      - name: Build and test both applications
-        run: mvn -B -f "$BACKEND_DIR/pom.xml" clean verify
+      # resource-server is retired (no dev or prod nginx route, no traffic in its own logs,
+      # and auth-server's own AdminApiSecurityConfig validates the "pkce-resource-server"
+      # audience claim locally rather than calling it over the network) - only auth-server
+      # builds/tests/deploys now. -pl/-am limits the reactor build to just that module
+      # instead of wasting CI time compiling a module nothing deploys any more.
+      - name: Build and test auth-server
+        run: mvn -B -f "$BACKEND_DIR/pom.xml" -pl auth-server -am clean verify
 
-      - name: Verify executable JARs and prepare deployment bundle
+      - name: Verify executable jar
         shell: bash
         run: |
           set -euo pipefail
@@ -70,51 +71,11 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
           backend = Path(os.environ['BACKEND_DIR'])
-          for app in ('auth-server', 'resource-server'):
-              with ZipFile(backend / app / 'target' / f'{app}.jar') as jar:
-                  assert 'Main-Class: org.springframework.boot.loader.launch.JarLauncher' in jar.read('META-INF/MANIFEST.MF').decode()
-                  assert 'BOOT-INF/classes/application-prod.yml' in jar.namelist()
-                  assert not any(p.endswith('.pem') or p.endswith('/.env') for p in jar.namelist())
+          with ZipFile(backend / 'auth-server' / 'target' / 'auth-server.jar') as jar:
+              assert 'Main-Class: org.springframework.boot.loader.launch.JarLauncher' in jar.read('META-INF/MANIFEST.MF').decode()
+              assert 'BOOT-INF/classes/application-prod.yml' in jar.namelist()
+              assert not any(p.endswith('.pem') or p.endswith('/.env') for p in jar.namelist())
           PY
-          # auth-server.jar is shipped separately for the Docker deploy step below,
-          # not through this systemd bundle (which now only manages resource-server).
-          mkdir bundle
-          cp "$BACKEND_DIR/resource-server/target/resource-server.jar" bundle/
-          cp "$BACKEND_DIR"/deploy/auth2/* bundle/
-          tar -czf auth2-deploy.tar.gz -C bundle .
-
-      - name: Deploy resource-server over SSH
-        shell: bash
-        env:
-          SERVER_HOST: ${{ secrets.SERVER_HOST }}
-          SERVER_USER: ${{ secrets.SERVER_USER }}
-          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          : "${SERVER_HOST:?Missing SERVER_HOST secret}"
-          : "${SERVER_USER:?Missing SERVER_USER secret}"
-          : "${SERVER_SSH_KEY:?Missing SERVER_SSH_KEY secret}"
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/auth2_key
-          chmod 600 ~/.ssh/auth2_key
-          trap 'rm -f ~/.ssh/auth2_key' EXIT
-          ssh-keyscan -H "$SERVER_HOST" > ~/.ssh/auth2_known_hosts
-          ssh_opts=(-i ~/.ssh/auth2_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/auth2_known_hosts -o ConnectTimeout=15)
-          release="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          remote_dir=$(ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" 'mktemp -d /tmp/auth2-deploy.XXXXXXXX')
-          scp "${ssh_opts[@]}" auth2-deploy.tar.gz "$SERVER_USER@$SERVER_HOST:$remote_dir/bundle.tar.gz"
-          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "bash -s -- '$remote_dir' '$release'" <<'REMOTE'
-          set -euo pipefail
-          stage=$1
-          release=$2
-          trap 'rm -rf "$stage"' EXIT
-          tar -xzf "$stage/bundle.tar.gz" -C "$stage"
-          if [ "$(id -u)" -eq 0 ]; then
-            bash "$stage/deploy.sh" "$stage" "$release"
-          else
-            sudo -n bash "$stage/deploy.sh" "$stage" "$release"
-          fi
-          REMOTE
 
       # auth-server runs as a Docker container (auth-dev, --network host) rather
       # than a systemd-run jar - see deploy/auth2/deploy.sh's header comment for
@@ -225,4 +186,4 @@ jobs:
           REMOTE
 
       - name: Deployment complete
-        run: echo 'Auth2.0 auth-server (Docker) and resource-server (systemd) deployed.'
+        run: echo 'Auth2.0 auth-server (Docker) deployed. resource-server retired, no longer built or deployed.'
