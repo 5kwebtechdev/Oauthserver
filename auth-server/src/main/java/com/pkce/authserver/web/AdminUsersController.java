@@ -35,7 +35,12 @@ public class AdminUsersController {
     public Map<String, Object> listUsers(@RequestParam(name = "page", defaultValue = "0") int page,
                                          @RequestParam(name = "size", defaultValue = "50") int size) {
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        var result = userRepository.findAll(org.springframework.data.domain.PageRequest.of(Math.max(page, 0), pageSize));
+        // Newest first, by id - without an explicit sort, findAll(Pageable) has no defined order
+        // at all, so which page a given row lands on is undefined once the table has more rows
+        // than one page (it already does, ~458 users). A stable sort is the only way "page 0" is
+        // a repeatable answer rather than whatever the DB happens to return that call.
+        var result = userRepository.findAll(org.springframework.data.domain.PageRequest.of(Math.max(page, 0), pageSize,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id")));
 
         List<AdminUserResponse> users = result.getContent().stream()
                 .map(AdminUserResponse::from)
