@@ -1,7 +1,14 @@
+import { Capacitor } from '@capacitor/core';
+
 // DEV Android uses its own OAuth client and application API host.
 export const environment = {
   androidOAuth: { enabled: true, googleTurnstileSiteKey: '0x4AAAAAAFy7PP8fwWp7IphF', turnstileSiteKey: '0x4AAAAAAFx5F-tnu3JbBf9n', clientId: 'supermeapp-dev-android', redirectUri: 'superme://oauth/dev/callback', logoutRedirectUri: 'superme://oauth/dev/logout' },
-  oauth: { enabled: true, issuer: 'https://auth.supermeapp.com', clientId: 'supermeapp-dev-web' },
+  oauth: {
+    enabled: true,
+    // Browser discovery validates against the issuer advertised by the dev gateway.
+    issuer: Capacitor.isNativePlatform() ? 'https://auth.supermeapp.com' : 'https://devapis.supermeapp.com/auth',
+    clientId: 'supermeapp-dev-web'
+  },
   production: false,
   apiUrl: 'https://new.supermeapp.com/v1',
   publicWebUrl: 'https://devapk.supermeapp.com',
