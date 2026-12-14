@@ -134,10 +134,11 @@
         </div>
 
         <div class="hero-mood-anchor">
-          <app-home-mood-header [mood]="homeHeaderMood" [period]="homeTimePeriod" [birthday]="birthdayToday"
+          <app-home-mood-header [mood]="todaysHeaderMood" [period]="homeTimePeriod" [birthday]="birthdayToday"
             [streaks]="userStreaks" [badges]="userBadges" [leaderboardRank]="homeLeaderboardRank"
             [canEditMood]="!homeMoodSelector.dailyLimitReached"
-            [moodPickerOpen]="homeMoodSelector.dialogOpen"
+            [moodPickerOpen]="homeMoodSelector.dialogOpen" [userId]="headerMoodUserId"
+            [homeOverlayOpen]="showBirthdayDialog || showFamilyAck || showDailyStreakPopup || !!activeOverlay"
             (moodEdit)="editHeaderMood()"></app-home-mood-header>
           <mood-selector #homeMoodSelector class="hero-mood-picker" presentation="dropdown" [value]="selectedMood"
             (valueChange)="onMoodChange($event)" (confirmedMoodChange)="onConfirmedHomeMood($event)"></mood-selector>

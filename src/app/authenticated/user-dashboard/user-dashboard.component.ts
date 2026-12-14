@@ -147,7 +147,8 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   private birthdayUserId = '';
   private birthdayDateTimer: ReturnType<typeof setTimeout> | null = null;
   @ViewChild('homeMoodSelector') private homeMoodSelector?: MoodSelectorComponent;
-  private headerMoodUserId = '';
+  protected headerMoodUserId = '';
+  private headerMoodDate = '';
   // Pet message and mood
   public currentPetMessage: PetMessage | undefined = undefined;
   public petMood: PetMood | 'anger' = 'happy';
@@ -574,8 +575,9 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
         if (moodUserId !== this.headerMoodUserId) {
           this.headerMoodUserId = moodUserId;
           this.homeHeaderMood = null;
+          this.headerMoodDate = this.getLocalDateKey(new Date());
           try {
-            if (moodUserId) this.homeHeaderMood = normalizeHomeMood(localStorage.getItem(`home_last_mood_${moodUserId}_${this.getLocalDateKey(new Date())}`));
+            if (moodUserId) this.homeHeaderMood = normalizeHomeMood(localStorage.getItem(`home_last_mood_${moodUserId}_${this.headerMoodDate}`));
           } catch { /* The API still supplies mood when storage is unavailable. */ }
         }
         if (userData) {
@@ -1263,12 +1265,17 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
     console.log('mood changed to', mood);
   }
 
+  protected get todaysHeaderMood(): HomeMood | null {
+    return this.headerMoodDate === this.getLocalDateKey(new Date()) ? this.homeHeaderMood : null;
+  }
+
   onConfirmedHomeMood(mood: string | null): void {
     const normalized = normalizeHomeMood(mood);
     this.homeHeaderMood = normalized;
+    this.headerMoodDate = this.getLocalDateKey(new Date());
     try {
       if (this.headerMoodUserId && normalized) {
-        localStorage.setItem(`home_last_mood_${this.headerMoodUserId}_${this.getLocalDateKey(new Date())}`, normalized);
+        localStorage.setItem(`home_last_mood_${this.headerMoodUserId}_${this.headerMoodDate}`, normalized);
       }
     } catch { /* Keep the current mood in memory when storage is unavailable. */ }
   }

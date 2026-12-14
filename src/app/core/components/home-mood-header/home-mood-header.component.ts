@@ -4,6 +4,7 @@ import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angu
 import { RouterModule } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { PetAgeService, PetMood } from '../../services/pet-age.service';
+import { ChristmasHeaderComponent, Mood } from './christmas-header/christmas-header.component';
 import { HalloweenBackgroundComponent } from './halloween-background.component';
 
 // 31 October 2026, midnight through midnight in the app's India time zone.
@@ -12,6 +13,11 @@ const HALLOWEEN_END = Date.UTC(2026, 9, 31, 18, 30);
 
 export function isHalloweenHeaderTime(now: number): boolean {
   return now >= HALLOWEEN_START && now < HALLOWEEN_END;
+}
+
+export function isChristmasHeaderTime(now: number): boolean {
+  const date = new Date(now);
+  return date.getMonth() === 11 && date.getDate() === 25;
 }
 
 export type HomeMood = 'happy' | 'excited' | 'anxious' | 'sad' | 'frustrated' | 'calm';
@@ -41,13 +47,15 @@ export function homeLeaderboardRankLabel(rank: number | null | undefined): strin
 
 @Component({
   selector: 'app-home-mood-header', standalone: true,
-  imports: [CommonModule, RouterModule, HalloweenBackgroundComponent],
+  imports: [CommonModule, RouterModule, HalloweenBackgroundComponent, ChristmasHeaderComponent],
   templateUrl: './home-mood-header.component.html', styleUrls: ['./home-mood-header.component.scss']
 })
 export class HomeMoodHeaderComponent implements OnInit, OnDestroy {
   showHalloween = isHalloweenHeaderTime(Date.now());
-  private halloweenTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly refreshHalloween = () => this.scheduleHalloweenWindow();
+  readonly christmasPreview = typeof location !== 'undefined' && location.hostname === 'devapk.supermeapp.com';
+  showChristmas = this.christmasPreview || isChristmasHeaderTime(Date.now());
+  private seasonalTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly refreshSeasonalHeader = () => this.scheduleSeasonalHeader();
   readonly isNativeIos = Capacitor.getPlatform() === 'ios';
   @Input() mood: HomeMood | null = null;
   @Input() birthday = false;
@@ -58,31 +66,37 @@ export class HomeMoodHeaderComponent implements OnInit, OnDestroy {
   @Input() leaderboardRank: number | null = null;
   @Input() canEditMood = true;
   @Input() moodPickerOpen = false;
+  @Input() homeOverlayOpen = false;
+  @Input() userId = '';
   @Output() moodEdit = new EventEmitter<void>();
   constructor(private readonly pets: PetAgeService) {}
   ngOnInit(): void {
-    this.scheduleHalloweenWindow();
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.refreshHalloween);
+    this.scheduleSeasonalHeader();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.refreshSeasonalHeader);
   }
   ngOnDestroy(): void {
-    if (this.halloweenTimer) clearTimeout(this.halloweenTimer);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.refreshHalloween);
+    if (this.seasonalTimer) clearTimeout(this.seasonalTimer);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.refreshSeasonalHeader);
   }
-  private scheduleHalloweenWindow(): void {
-    if (this.halloweenTimer) clearTimeout(this.halloweenTimer);
+  private scheduleSeasonalHeader(): void {
+    if (this.seasonalTimer) clearTimeout(this.seasonalTimer);
     const now = Date.now();
     this.showHalloween = isHalloweenHeaderTime(now);
-    const nextBoundary = now < HALLOWEEN_START ? HALLOWEEN_START : now < HALLOWEEN_END ? HALLOWEEN_END : null;
-    if (nextBoundary !== null) {
-      this.halloweenTimer = setTimeout(this.refreshHalloween, Math.min(nextBoundary - now, 24 * 60 * 60 * 1000));
-    }
+    this.showChristmas = this.christmasPreview || isChristmasHeaderTime(now);
+    const date = new Date(now);
+    const tomorrow = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+    const halloweenBoundary = now < HALLOWEEN_START ? HALLOWEEN_START : now < HALLOWEEN_END ? HALLOWEEN_END : tomorrow;
+    this.seasonalTimer = setTimeout(this.refreshSeasonalHeader, Math.min(tomorrow, halloweenBoundary) - now);
   }
   get state(): MoodPresentation {
     if (!this.birthday) return STATES[this.mood ?? 'default'];
     const birthdayState = this.mood === 'sad' || this.mood === 'anxious' || this.mood === 'frustrated' ? BIRTHDAY_NEGATIVE : BIRTHDAY_POSITIVE;
     return { ...birthdayState, label: STATES[this.mood ?? 'default'].label };
   }
-  get pet(): string { return this.pets.getCurrentPetType() || 'panda'; }
+  get christmasMood(): Mood | null {
+    return this.mood ? this.state.label as Mood : null;
+  }
+  get pet() { return this.pets.getCurrentPetType() || 'panda'; }
   get petMoodImage(): string {
     if (this.birthday) {
       return `assets/figma/home-birthday/pets-${this.birthdayNegative && this.pet !== 'panda' ? 'negative' : 'positive'}.png`;

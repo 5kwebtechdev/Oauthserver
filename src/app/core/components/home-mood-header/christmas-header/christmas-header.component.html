@@ -1,0 +1,151 @@
+<section class="hero">
+  <div class="stage" aria-hidden="true">
+    <img class="sky" [src]="assets() + '/sky.webp'" alt="" />
+    <span class="dusk"></span>
+
+    @for (s of stars; track $index) {
+      <svg class="twinkle" viewBox="-5 -5 10 10" [style.left.%]="s.left" [style.top.px]="s.top" [style.--dur]="s.dur + 's'" [style.--delay]="s.delay + 's'">
+        <path d="M0-5L1-1L5 0L1 1L0 5L-1 1L-5 0L-1-1Z" />
+      </svg>
+    }
+
+    <div class="bank bank-back"><img [src]="assets() + '/snow.webp'" alt="" /></div>
+
+    @for (t of trees; track $index) {
+      <img class="tree" [src]="assets() + '/tree.webp'" alt="" [style.left.%]="t.left" [style.bottom.px]="t.bottom" [style.width.px]="t.width" [style.--delay]="t.delay + 's'" />
+    }
+
+    <!-- Fairy lights -->
+    <div class="garland">
+      <svg class="wire" viewBox="0 0 300 24" preserveAspectRatio="none">
+        <path d="M0 2Q50 20 100 2Q150 20 200 2Q250 20 300 2" />
+      </svg>
+      @for (b of bulbs; track $index) {
+        <span class="bulb" [class]="'bulb-' + b.colour" [style.left.%]="b.left" [style.top.px]="b.top" [style.--on]="b.on + 's'" [style.--i]="$index"></span>
+      }
+    </div>
+
+    @if (phase() === 'intro') {
+      <!-- Ornaments on strings -->
+      @for (o of ornaments; track o.id) {
+        <div class="hang" [style.left.%]="o.left" [style.--drop]="o.drop + 's'" [style.--up]="o.up + 's'">
+          <div class="swing" [style.--period]="period(o) + 's'" [style.--drop]="o.drop + 's'" [style.--gust]="o.gust + 's'">
+            <span class="string" [style.height.px]="o.string"></span>
+            <img [src]="assets() + '/' + o.id + '.webp'" alt="" [style.width.px]="o.width" />
+          </div>
+        </div>
+      }
+
+      <!-- Sleigh: seat, gifts and pet, then the near side of the sleigh over them -->
+      <div class="ride">
+        <span class="ride-shadow"></span>
+        <div class="reindeer-shadow"></div>
+        @for (n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; track n) {
+          <span class="spray" [style.--n]="n"><i></i></span>
+        }
+        <div class="sleigh">
+          <img class="sleigh-layer" [src]="assets() + '/sleigh.webp'" alt="" />
+          <img class="sleigh-gifts" [src]="assets() + '/gifts.webp'" alt="" />
+          <img class="sleigh-pet" [src]="sleighPet()" alt="" />
+          <img class="sleigh-layer" [src]="assets() + '/sleigh-front.webp'" alt="" />
+        </div>
+        <svg class="reins" viewBox="0 0 84 20">
+          <path d="M2 4Q42 14 82 3" />
+          <path d="M2 10Q42 19 82 9" />
+        </svg>
+        <img class="reindeer" [src]="assets() + '/reindeer.webp'" alt="" />
+      </div>
+    }
+
+    <div class="bank bank-front"><img [src]="assets() + '/snow.webp'" alt="" /></div>
+    <img class="gifts" [src]="assets() + '/gifts.webp'" alt="" />
+
+    <div class="snowfall">
+      @for (f of flakes; track $index) {
+        <span class="flake" [style.left.%]="f.left" [style.--size]="f.size + 'px'" [style.--dur]="f.dur + 's'" [style.--delay]="f.delay + 's'" [style.opacity]="f.opacity"></span>
+      }
+    </div>
+
+    @if (phase() === 'intro') {
+      <span class="dim"></span>
+      @for (side of ['left', 'right']; track side) {
+        <div class="hang bells" [class]="'bells-' + side">
+          <div class="swing">
+            <span class="rope" [style.background-image]="'url(' + assets() + '/rope.webp)'"></span>
+            <img [src]="assets() + '/bells.webp'" alt="" />
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  @if (phase() === 'intro') {
+    <div class="title" role="img" aria-label="Merry Christmas">
+      @for (word of title; track $index; let line = $index) {
+        <div class="title-line" [class.title-big]="line === 1" aria-hidden="true">
+          @for (letter of word; track $index) {
+            <span class="letter" [attr.data-char]="letter" [style.--i]="line * 5 + $index">{{ letter }}</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Streak / leaderboard rank / badges + pet -->
+  <div class="row">
+    <div class="stats">
+      <a class="stat" style="--i: 0" routerLink="/streaks" [attr.aria-label]="'Streak: ' + streak()">
+        <span class="sprite streak"><img [src]="assets() + '/streak.webp'" alt="" /></span>
+        <span class="stat-value stat-value-lg">{{ streak() }}</span>
+      </a>
+      <img class="divider" [src]="assets() + '/divider.svg'" alt="" />
+      <a class="stat" style="--i: 1" routerLink="/leaderboard" [attr.aria-label]="'Open Leaderboard' + (rank() === 'Leaderboard' ? '' : ', your rank ' + rank())">
+        <span class="sprite leaderboard"><img [src]="assets() + '/leaderboard.webp'" alt="" /></span>
+        <span class="stat-value stat-value-wide">{{ rank() }}</span>
+      </a>
+      <img class="divider" [src]="assets() + '/divider.svg'" alt="" />
+      <a class="stat" style="--i: 2" routerLink="/badges" [attr.aria-label]="'Badges: ' + badges()">
+        <span class="sprite badge"><img [src]="assets() + '/badge.webp'" alt="" /></span>
+        <span class="stat-value">{{ badges() }}</span>
+      </a>
+    </div>
+
+    <div class="pet-wrap">
+      <div class="pet">
+        <span class="pet-shadow"></span>
+        <div class="pet-hop">
+          <img class="pet-img" [src]="headerPet()" alt="" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Speech bubble -->
+  <div class="bubble">
+    <img class="bubble-shape" [src]="assets() + '/bubble.svg'" alt="" />
+    <p class="bubble-text" aria-live="polite">
+      {{ message() }}
+      <strong>{{ highlight() }}</strong>
+      {{ emoji() }}
+    </p>
+  </div>
+
+  <!-- Mood chip -->
+  <button
+    class="mood"
+    type="button"
+    [class.mood--choose]="!mood() && !screenCovered()"
+    [disabled]="!canEditMood() || screenCovered() || phase() === 'intro'"
+    [attr.aria-label]="mood() ? 'Current mood: ' + mood() + (canEditMood() ? '. Change mood' : '') : 'Choose your mood'"
+    (click)="moodClick.emit()"
+    (animationend)="finishIntro()"
+  >
+    @if (mood()) {
+      <span class="sprite mood-sprite"><img [src]="moodIcon()" alt="" /></span>
+    }
+    <span class="mood-label">{{ mood() ?? 'Set mood' }}</span>
+    @if (canEditMood()) {
+      <img class="mood-chevron" [src]="assets() + '/chevron.svg'" alt="" />
+    }
+  </button>
+</section>

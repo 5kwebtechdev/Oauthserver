@@ -22,6 +22,7 @@ import { Platform } from '@ionic/angular';
 /** One owner for entry overlays, independent of the destination route. */
 @Component({
   selector: 'app-daily-entry', standalone: true,
+  host: { '[attr.aria-busy]': 'busy ? "true" : null' },
   imports: [CommonModule, StreakMilestoneComponent, MoodSelectorComponent, ReferralTestPopupComponent],
   template: `
     <div *ngIf="active && !blocked && !destinationOpening" class="entry-backdrop"

@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="245" height="74" viewBox="0 0 245 74" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Union">
+<use xlink:href="#stroke0_0_7" fill="#EBE6F5"/>
+<mask id="stroke1_0_7" fill="white">
+<use xlink:href="#stroke0_0_7"/>
+</mask>
+<path d="M199 0C212.255 2.44818e-06 223 10.7452 223 24V49.2373C223 52.4715 222.358 55.5554 221.198 58.3711C228.216 65.5718 230.715 64.9788 245 74L212.707 68.9385C208.821 71.6473 204.096 73.2373 199 73.2373H24C10.7452 73.2373 0.000103121 62.492 0 49.2373V24C9.47107e-06 10.7452 10.7452 0 24 0H199Z" stroke-width="2" stroke="#432477" mask="url(#stroke1_0_7)"/>
+</g>
+<defs>
+<path id="stroke0_0_7" d="M199 0C212.255 2.44818e-06 223 10.7452 223 24V49.2373C223 52.4715 222.358 55.5554 221.198 58.3711C228.216 65.5718 230.715 64.9788 245 74L212.707 68.9385C208.821 71.6473 204.096 73.2373 199 73.2373H24C10.7452 73.2373 0.000103121 62.4921 0 49.2373V24C9.47107e-06 10.7452 10.7452 0 24 0H199Z"/>
+</defs>
+</svg>

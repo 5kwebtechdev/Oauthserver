@@ -1,3 +1,10 @@
+<app-christmas-header *ngIf="showChristmas; else normalHeader"
+  [pet]="pet" [mood]="christmasMood" [overlayOpen]="moodPickerOpen || homeOverlayOpen"
+  [message]="state.before" [highlight]="state.emphasis" [emoji]="messageEnding" [moodIcon]="emojiImage"
+  [streak]="streaks" [rank]="leaderboardRankLabel" [badges]="badges" [userId]="userId"
+  [canEditMood]="canEditMood" [showSceneBeforeMood]="christmasPreview" (moodClick)="moodEdit.emit()">
+</app-christmas-header>
+<ng-template #normalHeader>
 <section class="mood-header" [ngClass]="[birthday ? 'mood-header--birthday' : 'home-period-' + period, birthdayNegative ? 'mood-header--birthday-negative' : '', isNativeIos ? 'mood-header--ios-native' : '', showHalloween ? 'mood-header--halloween' : '']" [attr.data-home-period]="period" aria-label="Your mood and progress">
   <app-halloween-background *ngIf="showHalloween" aria-hidden="true"></app-halloween-background>
   <div class="mood-message">
@@ -25,3 +32,4 @@
     </a>
   </div>
 </section>
+</ng-template>
