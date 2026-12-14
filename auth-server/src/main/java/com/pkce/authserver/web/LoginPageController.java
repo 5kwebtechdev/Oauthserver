@@ -244,9 +244,17 @@ public class LoginPageController {
         // Google sign-in stays on the page but can't be clicked or focused until the
         // Turnstile check on this same page completes - manually solved or auto-passed,
         // the widget's own callback is the only thing that unlocks it (see
-        // onTurnstileVerified below). Skipped only when no site key is configured, since
-        // nothing would ever fire the callback in that case.
-        String googleLockAttr = turnstileSiteKey.isBlank() ? "" : " inert";
+        // onTurnstileVerified below). Skipped when no site key is configured (nothing would
+        // ever fire the callback) or for the Android DEV native client - its own Google flow
+        // already has the Cloudflare widget removed server-side (see
+        // AndroidDevGoogleTurnstileController's /android-dev/google-security, which now issues
+        // the handoff ticket immediately with no check), so this page's lock on the same button
+        // was a leftover gate that made the user tap Google twice (once to unlock, once to
+        // actually continue) for a check the rest of the flow had already stopped requiring.
+        // Only the Android DEV client is exempt; every other client's Google button (and the
+        // password /login form's own Turnstile check, a separate code path - TurnstileLoginFilter)
+        // is untouched.
+        String googleLockAttr = (turnstileSiteKey.isBlank() || isAndroidDev) ? "" : " inert";
 
         response.setContentType("text/html;charset=UTF-8");
         try (PrintWriter writer = response.getWriter()) {
