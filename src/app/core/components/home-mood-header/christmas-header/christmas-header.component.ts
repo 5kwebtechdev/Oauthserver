@@ -94,7 +94,7 @@ const PET_VARIANT: Record<Mood, 'positive' | 'negative'> = {
  * `intro`    mood picked and screen clear: plays once per user per year.
  * `settled`  header elements stay put; only the snow, stars and lights behind them move.
  *
- * WHICH PET PICTURE: assets/christmas-header/pets/<pet>-<positive|negative>.webp
+ * WHICH PET PICTURE: assets/christmas-header-v1/pets/<pet>-<positive|negative>.webp
  * The sleigh always shows the positive one. The pet that hops back into the header follows the mood
  * (PET_VARIANT above).
  *
@@ -137,7 +137,7 @@ export class ChristmasHeaderComponent {
   readonly moodClick = output<void>();
 
   /** Folder holding this header's images. Change it if you move the assets. */
-  readonly assets = input('assets/christmas-header');
+  readonly assets = input('assets/christmas-header-v1');
 
   protected readonly ornaments = ORNAMENTS;
   protected readonly trees = TREES;
