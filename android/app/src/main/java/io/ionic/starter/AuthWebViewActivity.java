@@ -33,7 +33,7 @@ public final class AuthWebViewActivity extends Activity {
         "www.gstatic.com", "ssl.gstatic.com"
     ));
     private static boolean secureHost(Uri uri, Set<String> hosts) {
-        return AuthWebViewPolicy.secureHost(uri.toString(), hosts);
+        return AuthWebViewPolicy.secureHost(uri.toString(), hosts) || AuthWebViewPolicy.gatewayAuth(uri.toString());
     }
     public static boolean validStart(String value) { return AuthWebViewPolicy.validStart(value); }
     private boolean callback(Uri uri) { return AuthWebViewPolicy.callback(uri.toString(), expectedCallbackPath); }
@@ -109,6 +109,12 @@ public final class AuthWebViewActivity extends Activity {
                         setResult(RESULT_OK, new Intent().putExtra("callbackUrl", uri.toString()));
                         finish();
                     }
+                    return true;
+                }
+                String secureRedirect = mainFrame ? AuthWebViewPolicy.upgradeGatewayLogin(uri.toString()) : null;
+                if (secureRedirect != null) {
+                    view.stopLoading();
+                    view.loadUrl(secureRedirect);
                     return true;
                 }
                 if (!secureHost(uri, mainFrame ? NAVIGATION_HOSTS : RESOURCE_HOSTS)) {

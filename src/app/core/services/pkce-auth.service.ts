@@ -299,7 +299,8 @@ export class PkceAuthService {
     try {
       if (typeof transaction.transactionId !== 'string' || !transaction.transactionId || !(transaction.expires_in > 0 && transaction.expires_in <= 300)) throw new Error();
       const securityUrl = new URL(transaction.securityCheckUrl);
-      if (securityUrl.origin !== environment.oauth.issuer || securityUrl.pathname !== '/android-dev/google-security'
+      const expectedSecurityUrl = new URL(environment.oauth.issuer + '/android-dev/google-security');
+      if (securityUrl.origin !== expectedSecurityUrl.origin || securityUrl.pathname !== expectedSecurityUrl.pathname
           || securityUrl.username || securityUrl.password || securityUrl.hash
           || securityUrl.searchParams.getAll('transaction').length !== 1
           || securityUrl.searchParams.get('transaction') !== transaction.transactionId) throw new Error();

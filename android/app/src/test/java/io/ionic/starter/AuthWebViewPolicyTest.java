@@ -16,6 +16,14 @@ public class AuthWebViewPolicyTest {
         assertFalse(AuthWebViewPolicy.validStart("https://auth.supermeapp.com/android-dev/google-security?transaction=tx&transaction=other"));
         assertFalse(AuthWebViewPolicy.validStart("https://evil.invalid/android-dev/google-security?transaction=tx"));
     }
+    @Test public void acceptsDevGatewayAuthAndUpgradesOnlyItsLoginRedirect() {
+        assertTrue(AuthWebViewPolicy.validStart(start.replace("auth.supermeapp.com/", "devapis.supermeapp.com/auth/")));
+        assertTrue(AuthWebViewPolicy.validStart("https://devapis.supermeapp.com/auth/android-dev/google-security?transaction=tx"));
+        assertEquals("https://devapis.supermeapp.com/auth/apklogin", AuthWebViewPolicy.upgradeGatewayLogin("http://devapis.supermeapp.com/auth/apklogin"));
+        assertNull(AuthWebViewPolicy.upgradeGatewayLogin("http://devapis.supermeapp.com/auth/apklogin-other"));
+        assertFalse(AuthWebViewPolicy.gatewayAuth("https://devapis.supermeapp.com/v1/articles"));
+        assertFalse(AuthWebViewPolicy.gatewayAuth("https://devapis.supermeapp.com/auth/../v1/articles"));
+    }
     @Test public void acceptsExactDevAuthorization() { assertTrue(AuthWebViewPolicy.validStart(start)); }
     @Test public void refusesHttpAndSpoofedHosts() {
         for (String url : new String[]{start.replace("https:", "http:"),start.replace("auth.supermeapp.com", "auth.supermeapp.com.evil.invalid"),start.replace("auth.supermeapp.com", "evil.invalid@auth.supermeapp.com"),start.replace("auth.supermeapp.com", "auth.supermeapp.com:444")}) assertFalse(AuthWebViewPolicy.validStart(url));

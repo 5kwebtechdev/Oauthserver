@@ -38,10 +38,27 @@ public final class AuthWebViewPolicy {
         } catch (Exception error) { return null; }
     }
     public static boolean googleAction(String value) { return "superme://oauth/dev/google".equals(value); }
+    private static final String DEV_GATEWAY = "devapis.supermeapp.com";
+    public static boolean gatewayAuth(String value) {
+        if (!secureHost(value, Set.of(DEV_GATEWAY))) return false;
+        URI uri = URI.create(value);
+        String path = uri.getRawPath();
+        return path != null && path.startsWith("/auth/") && path.equals(uri.normalize().getRawPath())
+            && !path.contains("%");
+    }
+    public static String upgradeGatewayLogin(String value) {
+        if (!value.startsWith("http://" + DEV_GATEWAY + "/auth/apklogin")) return null;
+        String secure = "https" + value.substring(4);
+        if (!gatewayAuth(secure)) return null;
+        URI uri = URI.create(secure);
+        return "/auth/apklogin".equals(uri.getRawPath()) && uri.getFragment() == null ? secure : null;
+    }
     public static boolean validStart(String value) {
         try {
-            if (!secureHost(value, Set.of("auth.supermeapp.com", "sso.supermeapp.com"))) return false;
+            boolean gateway = gatewayAuth(value);
+            if (!gateway && !secureHost(value, Set.of("auth.supermeapp.com", "sso.supermeapp.com"))) return false;
             URI uri = new URI(value);
+            String path = gateway ? uri.getRawPath().substring("/auth".length()) : uri.getRawPath();
             Map<String, String> params = new HashMap<>();
             for (String pair : uri.getRawQuery().split("&")) {
                 String[] parts = pair.split("=", 2);
@@ -49,9 +66,9 @@ public final class AuthWebViewPolicy {
                 String decoded = URLDecoder.decode(parts.length == 2 ? parts[1] : "", StandardCharsets.UTF_8.name());
                 if (params.put(key, decoded) != null) return false;
             }
-            if ("/android-dev/google-security".equals(uri.getRawPath())) return uri.getFragment() == null && params.size() == 1 && present(params, "transaction");
-            if ("/android-dev-logout".equals(uri.getRawPath())) return "superme://oauth/dev/logout".equals(params.get("post_logout_redirect_uri"));
-            return "/oauth2/authorize".equals(uri.getRawPath()) && "supermeapp-dev-android".equals(params.get("client_id"))
+            if ("/android-dev/google-security".equals(path)) return uri.getFragment() == null && params.size() == 1 && present(params, "transaction");
+            if ("/android-dev-logout".equals(path)) return "superme://oauth/dev/logout".equals(params.get("post_logout_redirect_uri"));
+            return "/oauth2/authorize".equals(path) && "supermeapp-dev-android".equals(params.get("client_id"))
                 && "superme://oauth/dev/callback".equals(params.get("redirect_uri")) && "code".equals(params.get("response_type"))
                 && "S256".equals(params.get("code_challenge_method")) && present(params, "code_challenge")
                 && present(params, "nonce") && present(params, "state");
