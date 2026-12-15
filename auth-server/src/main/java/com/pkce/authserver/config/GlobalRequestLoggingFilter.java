@@ -61,17 +61,44 @@ public class GlobalRequestLoggingFilter extends OncePerRequestFilter {
         boolean cacheable = isLoggableBody(request);
         HttpServletRequest requestToUse = cacheable ? new ContentCachingRequestWrapper(request) : request;
 
+        long startNanos = System.nanoTime();
+        Throwable thrown = null;
         try {
             filterChain.doFilter(requestToUse, response);
+        } catch (Throwable t) {
+            // Rethrown as-is below - caught only so the Android debugging fields (status,
+            // elapsed, headers) still get logged for a request that blew up instead of just
+            // returning a status, and so the actual exception/stack trace is visible here
+            // rather than only in whatever handles it further up (or not at all, for the
+            // "Could not open sign in" / "Unable to connect" class of client-reported failures
+            // where the client gives no detail of its own).
+            thrown = t;
+            throw t;
         } finally {
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
             String uri = request.getRequestURI();
             String query = request.getQueryString();
-            log.info("HTTP {} {}{} -> {} remoteAddr={}",
+            // User-Agent/Origin/Referer: the difference between a real Android app request (a
+            // Custom Tabs / okhttp user agent, Origin absent or the app's own scheme) and the
+            // Cloudflare-proxied browser noise that otherwise looks identical in method+URI+IP -
+            // without these there is no way to tell, from this log alone, whether a failed
+            // Android sign-in attempt ever actually reached this server or failed before that
+            // (DNS, TLS, Custom Tabs launch) with nothing to show here at all.
+            log.info("HTTP {} {}{} -> {} remoteAddr={} elapsedMs={} userAgent=\"{}\" origin=\"{}\" referer=\"{}\"{}",
                     request.getMethod(),
                     uri,
                     query != null ? "?" + redactForm(query) : "",
                     response.getStatus(),
-                    request.getRemoteAddr());
+                    request.getRemoteAddr(),
+                    elapsedMs,
+                    nullToDash(request.getHeader("User-Agent")),
+                    nullToDash(request.getHeader("Origin")),
+                    nullToDash(request.getHeader("Referer")),
+                    thrown != null ? " threw=" + thrown.getClass().getName() + ": " + thrown.getMessage() : "");
+
+            if (thrown != null) {
+                log.error("Unhandled exception while processing {} {}", request.getMethod(), uri, thrown);
+            }
 
             if (cacheable) {
                 String payload = extractPayload((ContentCachingRequestWrapper) requestToUse);
@@ -82,6 +109,10 @@ public class GlobalRequestLoggingFilter extends OncePerRequestFilter {
                 }
             }
         }
+    }
+
+    private static String nullToDash(String value) {
+        return value == null ? "-" : value;
     }
 
     private boolean isJsonBody(HttpServletRequest request) {

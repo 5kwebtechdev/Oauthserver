@@ -2,6 +2,8 @@ package com.pkce.authserver.web;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,7 @@ import java.util.Map;
 @Controller
 public class FriendlyErrorController implements ErrorController {
 
+    private static final Logger log = LoggerFactory.getLogger(FriendlyErrorController.class);
     private static final String MESSAGE = "Something went wrong. Please try again.";
 
     // Was hardcoded to the prod domain - broke the dev auth server (main branch, now the
@@ -34,6 +37,7 @@ public class FriendlyErrorController implements ErrorController {
     @ResponseBody
     public ResponseEntity<?> error(HttpServletRequest request) {
         HttpStatus status = resolveStatus(request);
+        logErrorDispatch(request, status);
         String accept = request.getHeader("Accept");
         boolean jsonRequested = accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE)
                 && !accept.contains(MediaType.TEXT_HTML_VALUE);
@@ -87,6 +91,24 @@ public class FriendlyErrorController implements ErrorController {
         }
         return path.startsWith("/oauth2/") || path.startsWith("/.well-known/")
                 || path.startsWith("/connect/") || path.startsWith("/api/") || path.startsWith("/v1/");
+    }
+
+    // This controller is the actual final destination for every error dispatch (an uncaught
+    // exception, or a non-2xx status with no handler), including the generic client-side
+    // failures an Android app reports as "Could not open sign in" / "Unable to connect to
+    // secure sign in" - without this, nothing here records which original request/exception
+    // produced the friendly message the client ends up showing.
+    private void logErrorDispatch(HttpServletRequest request, HttpStatus status) {
+        Object originalUri = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
+        Object originalMethod = request.getAttribute("jakarta.servlet.error.method");
+        Throwable exception = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
+        if (exception != null) {
+            log.error("Error dispatch: method={} originalUri={} status={} userAgent=\"{}\"",
+                    originalMethod, originalUri, status.value(), request.getHeader("User-Agent"), exception);
+        } else {
+            log.warn("Error dispatch: method={} originalUri={} status={} userAgent=\"{}\" (no exception attribute - plain non-2xx status)",
+                    originalMethod, originalUri, status.value(), request.getHeader("User-Agent"));
+        }
     }
 
     private HttpStatus resolveStatus(HttpServletRequest request) {
