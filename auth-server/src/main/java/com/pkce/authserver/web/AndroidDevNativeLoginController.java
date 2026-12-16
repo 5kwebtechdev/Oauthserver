@@ -64,8 +64,7 @@ public class AndroidDevNativeLoginController {
     @Value("${app.security.android-dev-client.id:}")
     private String androidClientId;
 
-    @Value("${app.security.issuer}")
-    private String issuer;
+    private final com.pkce.authserver.security.HostAwareIssuerResolver issuerResolver;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestParam("client_id") String clientId,
@@ -134,7 +133,7 @@ public class AndroidDevNativeLoginController {
         OAuth2AuthorizationCode code = new OAuth2AuthorizationCode(codeValue, now,
                 now.plusSeconds(CODE_LIFETIME_SECONDS));
         OAuth2AuthorizationRequest authorizationRequest = OAuth2AuthorizationRequest.authorizationCode()
-                .authorizationUri(issuer + "/oauth2/authorize")
+                .authorizationUri(issuerResolver.resolve(httpRequest) + "/oauth2/authorize")
                 .clientId(androidClientId)
                 .redirectUri(request.redirectUri())
                 .scopes(OIDC_SCOPES)

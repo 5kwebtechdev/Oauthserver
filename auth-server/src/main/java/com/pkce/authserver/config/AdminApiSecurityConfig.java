@@ -1,6 +1,8 @@
 package com.pkce.authserver.config;
 
+import com.pkce.authserver.security.HostAwareIssuerResolver;
 import com.pkce.authserver.util.RsaKeyLoader;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,7 +19,6 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -42,10 +43,10 @@ import java.util.List;
  * breaks in tests (random port) for no benefit, since the key is already in-process.
  */
 @Configuration
+@RequiredArgsConstructor
 public class AdminApiSecurityConfig {
 
-    @Value("${app.security.issuer}")
-    private String issuer;
+    private final HostAwareIssuerResolver issuerResolver;
 
     @Value("${app.security.cors.allowed-origins}")
     private String allowedOrigin;
@@ -73,11 +74,28 @@ public class AdminApiSecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(List.of(
                 new JwtTimestampValidator(),
-                new JwtIssuerValidator(issuer),
+                allowedIssuersValidator(),
                 audienceValidator()
         ));
         decoder.setJwtValidator(validator);
         return decoder;
+    }
+
+    /**
+     * JwtIssuerValidator only ever accepts one fixed issuer string. Tokens minted by this same
+     * instance now carry whichever issuer HostAwareIssuerResolver picked for the domain the
+     * caller used (auth.supermeapp.com direct, or devapis.supermeapp.com/auth via the gateway) -
+     * a single-issuer validator would reject every token minted for the non-default domain.
+     */
+    private OAuth2TokenValidator<Jwt> allowedIssuersValidator() {
+        return (jwt) -> {
+            String tokenIssuer = jwt.getIssuer() == null ? null : jwt.getIssuer().toString();
+            if (tokenIssuer != null && issuerResolver.allowedIssuers().contains(tokenIssuer)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            return OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error("invalid_token", "The iss claim is not valid", null));
+        };
     }
 
     private OAuth2TokenValidator<Jwt> audienceValidator() {

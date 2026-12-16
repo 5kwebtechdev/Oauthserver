@@ -4,7 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Resolves the OAuth2/OIDC issuer per request instead of a single fixed value, so this one
@@ -50,5 +52,18 @@ public class HostAwareIssuerResolver {
             host = host.substring(0, colon);
         }
         return ISSUER_BY_HOST.getOrDefault(host.trim(), defaultIssuer);
+    }
+
+    /**
+     * Every issuer value a token minted by this instance can carry - the allowlisted ones plus
+     * the default fallback. A single-issuer validator (e.g. JwtIssuerValidator) would reject a
+     * token minted for any domain other than its one configured value; anything that validates
+     * a token's "iss" claim against this instance's own tokens needs to accept all of these, not
+     * just the default.
+     */
+    public Set<String> allowedIssuers() {
+        Set<String> issuers = new HashSet<>(ISSUER_BY_HOST.values());
+        issuers.add(defaultIssuer);
+        return issuers;
     }
 }

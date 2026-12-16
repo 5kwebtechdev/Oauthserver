@@ -67,8 +67,7 @@ public class AndroidDevGoogleHandoffExchangeController {
     private String googleAudience;
     @Value("${app.google.android-dev-authorized-party:}")
     private String googleAuthorizedParty;
-    @Value("${app.security.issuer}")
-    private String issuer;
+    private final com.pkce.authserver.security.HostAwareIssuerResolver issuerResolver;
 
     @PostMapping("/v1/auth/android-dev/google/exchange")
     public ResponseEntity<Map<String, Object>> exchange(@Valid @RequestBody ExchangeRequest request,
@@ -152,7 +151,7 @@ public class AndroidDevGoogleHandoffExchangeController {
         OAuth2AuthorizationCode code = new OAuth2AuthorizationCode(
                 codeValue, now, now.plusSeconds(CODE_LIFETIME_SECONDS));
         OAuth2AuthorizationRequest authorizationRequest = OAuth2AuthorizationRequest.authorizationCode()
-                .authorizationUri(issuer + "/oauth2/authorize")
+                .authorizationUri(issuerResolver.resolve(httpRequest) + "/oauth2/authorize")
                 .clientId(androidClientId)
                 .redirectUri(attempt.get().redirectUri())
                 .scopes(SCOPES)

@@ -1,5 +1,6 @@
 package com.pkce.authserver.web;
 
+import com.pkce.authserver.security.HostAwareIssuerResolver;
 import com.pkce.authserver.service.AndroidDevGoogleHandoffStore;
 import com.pkce.authserver.service.TurnstileVerificationService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,13 +45,12 @@ public class AndroidDevGoogleTurnstileController {
     private final AndroidDevGoogleHandoffStore handoffs;
     private final RegisteredClientRepository clients;
     private final TurnstileVerificationService turnstile;
+    private final HostAwareIssuerResolver issuerResolver;
 
     @Value("${app.security.android-dev-client.id:}")
     private String androidClientId;
     @Value("${app.turnstile.site-key:}")
     private String turnstileSiteKey;
-    @Value("${app.security.issuer}")
-    private String issuer;
 
     /** Starts the browser-hosted check. Initiation data stays in the HTTPS request body. */
     @PostMapping("/v1/auth/android-dev/google/turnstile")
@@ -88,7 +88,7 @@ public class AndroidDevGoogleTurnstileController {
         handoffs.createTransaction(transaction, new AndroidDevGoogleHandoffStore.LoginAttempt(
                 androidClientId, request.redirectUri(), request.codeChallenge(), request.googleNonce(),
                 request.oidcNonce(), request.state()), Instant.now().plusSeconds(TRANSACTION_TTL_SECONDS));
-        String securityCheckUrl = UriComponentsBuilder.fromUriString(issuer)
+        String securityCheckUrl = UriComponentsBuilder.fromUriString(issuerResolver.resolve(httpRequest))
                 .path("/android-dev/google-security")
                 .queryParam("transaction", transaction).build().encode().toUriString();
         log.info("[google-signin][initiate][requestId={}] accepted: transaction={} expires_in={}s redirectUri='{}'",
