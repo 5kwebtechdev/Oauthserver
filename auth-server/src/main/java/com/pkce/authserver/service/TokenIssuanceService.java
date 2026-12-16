@@ -1,6 +1,8 @@
 package com.pkce.authserver.service;
 
+import com.pkce.authserver.security.HostAwareIssuerResolver;
 import com.pkce.authserver.superme.model.User;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -60,12 +62,11 @@ public class TokenIssuanceService {
     private final AuthorizationServerSettings authorizationServerSettings;
     private final AppUserDetailsService appUserDetailsService;
     private final SupermeUserInfoService userInfoService;
+    private final HostAwareIssuerResolver issuerResolver;
+    private final HttpServletRequest currentRequest;
 
     @Value("${app.security.client.id:pkce-angular-client}")
     private String clientId;
-
-    @Value("${app.security.issuer:http://localhost:9000}")
-    private String issuer;
 
     /** The same field set /oauth2/token answers with, so a caller can treat both identically. */
     public Map<String, Object> issueTokens(User user) {
@@ -91,7 +92,8 @@ public class TokenIssuanceService {
         // AuthorizationServerContext is normally populated by the authorization server's own filter
         // chain; this runs on a plain /api endpoint, so it has to be supplied here or the generator
         // has no issuer to put in the token.
-        AuthorizationServerContextHolder.setContext(new IssuerOnlyContext(issuer, authorizationServerSettings));
+        AuthorizationServerContextHolder.setContext(
+                new IssuerOnlyContext(issuerResolver.resolve(currentRequest), authorizationServerSettings));
         try {
             OAuth2Authorization.Builder authorizationBuilder = OAuth2Authorization
                     .withRegisteredClient(registeredClient)

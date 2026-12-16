@@ -10,6 +10,8 @@ import com.pkce.authserver.security.CrossClientAccountSwitchFilter;
 import com.pkce.authserver.security.RateLimitFilter;
 import com.pkce.authserver.security.AdminLogoutRevocationFilter;
 import com.pkce.authserver.security.AppLogoutLandingFilter;
+import com.pkce.authserver.security.HostAwareIssuerResolver;
+import com.pkce.authserver.security.IssuerOverrideFilter;
 import com.pkce.authserver.service.AdminTokenSessionStore;
 import com.pkce.authserver.security.UserInfoAccessTokenResponseCustomizer;
 import com.pkce.authserver.service.ReuseDetectingAuthorizationService;
@@ -105,7 +107,8 @@ public class AuthorizationServerConfig {
                                                                         RegisteredClientRepository registeredClientRepository,
                                                                         OAuth2AuthorizationService authorizationService,
                                                                         UserInfoAccessTokenResponseCustomizer userInfoAccessTokenResponseCustomizer,
-                                                                        AdminTokenSessionStore adminTokenSessions)
+                                                                        AdminTokenSessionStore adminTokenSessions,
+                                                                        HostAwareIssuerResolver hostAwareIssuerResolver)
             throws Exception {
         OAuth2AuthorizationServerConfigurer authorizationServerConfigurer =
                 new OAuth2AuthorizationServerConfigurer();
@@ -154,6 +157,13 @@ public class AuthorizationServerConfig {
                 // send the user to the correct login form for the target account store.
                 .addFilterBefore(new CrossClientAccountSwitchFilter(appClientId, additionalAppClientId,
                                 apkDevClientId, androidDevClientId, adminClientId, adminDevClientId),
+                        AbstractPreAuthenticatedProcessingFilter.class)
+                // Swaps the fixed per-instance issuer (set below on authorizationServerSettings)
+                // for the one that matches whichever domain this request actually came in on -
+                // see HostAwareIssuerResolver/IssuerOverrideFilter Javadoc. Same anchor as
+                // CrossClientAccountSwitchFilter above: both depend on running after the
+                // authorization server's own context filter, which this chain already relies on.
+                .addFilterBefore(new IssuerOverrideFilter(hostAwareIssuerResolver),
                         AbstractPreAuthenticatedProcessingFilter.class)
                 // Runs ahead of the OIDC logout endpoint so an admin's access token is marked
                 // revoked as they log out - Spring's own logout never invalidates it. Placed
