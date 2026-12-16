@@ -30,10 +30,14 @@ public class HostAwareIssuerResolver {
 
     // host -> issuer. Add an entry here (and point the matching domain's nginx/gateway config
     // at this instance) whenever another domain needs to serve this same auth server with its
-    // own issuer.
+    // own issuer. Dev and prod entries both live here since this is the same compiled code
+    // deployed to both - each environment's own instance only ever receives requests for its
+    // own domains, so the other environment's entries are simply unused there, not a risk.
     private static final Map<String, String> ISSUER_BY_HOST = Map.of(
             "auth.supermeapp.com", "https://auth.supermeapp.com",
-            "devapis.supermeapp.com", "https://devapis.supermeapp.com/auth"
+            "devapis.supermeapp.com", "https://devapis.supermeapp.com/auth",
+            "sso.supermeapp.com", "https://sso.supermeapp.com",
+            "gateway.supermeapp.com", "https://gateway.supermeapp.com/auth"
     );
 
     public String resolve(HttpServletRequest request) {
