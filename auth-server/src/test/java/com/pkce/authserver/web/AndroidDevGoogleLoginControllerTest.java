@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.UUID;
 
@@ -48,12 +49,14 @@ class AndroidDevGoogleLoginControllerTest {
         clients = mock(RegisteredClientRepository.class);
         authorizations = mock(OAuth2AuthorizationService.class);
         nonceReplayGuard = mock(GoogleNonceReplayGuard.class);
+        com.pkce.authserver.security.HostAwareIssuerResolver issuerResolver =
+                new com.pkce.authserver.security.HostAwareIssuerResolver();
+        ReflectionTestUtils.setField(issuerResolver, "defaultIssuer", "https://auth.supermeapp.com");
         controller = new AndroidDevGoogleLoginController(googleLogin, userDetailsService, clients, authorizations,
-                nonceReplayGuard);
+                nonceReplayGuard, issuerResolver);
         ReflectionTestUtils.setField(controller, "androidClientId", CLIENT_ID);
         ReflectionTestUtils.setField(controller, "googleAudience", "google-server-client.apps.googleusercontent.com");
         ReflectionTestUtils.setField(controller, "googleAuthorizedParty", "google-android-client.apps.googleusercontent.com");
-        ReflectionTestUtils.setField(controller, "issuer", "https://auth.supermeapp.com");
 
         client = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(CLIENT_ID)
@@ -79,7 +82,7 @@ class AndroidDevGoogleLoginControllerTest {
 
     @Test
     void returnsOneMinuteCodeBoundToNativeClientRedirectPkceAndOidcNonce() {
-        var response = controller.exchange(request());
+        var response = controller.exchange(request(), new MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
@@ -109,7 +112,7 @@ class AndroidDevGoogleLoginControllerTest {
     void rejectsUnregisteredRedirectBeforeGoogleVerification() {
         var response = controller.exchange(new AndroidDevGoogleLoginController.GoogleRequest(
                 "google-id-token", CLIENT_ID, "superme://attacker/callback", CHALLENGE,
-                "S256", GOOGLE_NONCE, OIDC_NONCE));
+                "S256", GOOGLE_NONCE, OIDC_NONCE), new MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).containsEntry("error", "invalid_redirect_uri");
@@ -120,7 +123,7 @@ class AndroidDevGoogleLoginControllerTest {
     void rejectsReusedGoogleNonceWithoutIssuingAnotherCode() {
         when(nonceReplayGuard.claim(eq(GOOGLE_NONCE), anyString())).thenReturn(false);
 
-        var response = controller.exchange(request());
+        var response = controller.exchange(request(), new MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("error", "google_token_replayed");
@@ -133,7 +136,7 @@ class AndroidDevGoogleLoginControllerTest {
         when(googleLogin.verifyAndUpsertAndroidDev(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new GoogleLoginService.AccountNotRegisteredException(identity));
 
-        var response = controller.exchange(request());
+        var response = controller.exchange(request(), new MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).containsEntry("error", "registration_required")

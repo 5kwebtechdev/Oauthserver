@@ -38,10 +38,12 @@ class AndroidDevGoogleTurnstileControllerTest {
         handoffs = mock(AndroidDevGoogleHandoffStore.class);
         clients = mock(RegisteredClientRepository.class);
         turnstile = mock(TurnstileVerificationService.class);
-        controller = new AndroidDevGoogleTurnstileController(handoffs, clients, turnstile);
+        com.pkce.authserver.security.HostAwareIssuerResolver issuerResolver =
+                new com.pkce.authserver.security.HostAwareIssuerResolver();
+        ReflectionTestUtils.setField(issuerResolver, "defaultIssuer", "https://auth.supermeapp.com");
+        controller = new AndroidDevGoogleTurnstileController(handoffs, clients, turnstile, issuerResolver);
         ReflectionTestUtils.setField(controller, "androidClientId", CLIENT_ID);
         ReflectionTestUtils.setField(controller, "turnstileSiteKey", "public-site-key");
-        ReflectionTestUtils.setField(controller, "issuer", "https://auth.supermeapp.com");
         when(turnstile.isConfigured()).thenReturn(true);
         RegisteredClient client = RegisteredClient.withId(UUID.randomUUID().toString()).clientId(CLIENT_ID)
                 .clientAuthenticationMethod(org.springframework.security.oauth2.core.ClientAuthenticationMethod.NONE)

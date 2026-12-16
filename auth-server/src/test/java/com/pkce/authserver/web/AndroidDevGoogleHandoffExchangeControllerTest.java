@@ -56,12 +56,14 @@ class AndroidDevGoogleHandoffExchangeControllerTest {
         clients = mock(RegisteredClientRepository.class);
         authorizations = mock(OAuth2AuthorizationService.class);
         replayGuard = mock(GoogleNonceReplayGuard.class);
+        com.pkce.authserver.security.HostAwareIssuerResolver issuerResolver =
+                new com.pkce.authserver.security.HostAwareIssuerResolver();
+        ReflectionTestUtils.setField(issuerResolver, "defaultIssuer", "https://auth.supermeapp.com");
         controller = new AndroidDevGoogleHandoffExchangeController(
-                handoffs, googleLogin, users, clients, authorizations, replayGuard);
+                handoffs, googleLogin, users, clients, authorizations, replayGuard, issuerResolver);
         ReflectionTestUtils.setField(controller, "androidClientId", CLIENT_ID);
         ReflectionTestUtils.setField(controller, "googleAudience", "google-web-client.apps.googleusercontent.com");
         ReflectionTestUtils.setField(controller, "googleAuthorizedParty", "google-android-client.apps.googleusercontent.com");
-        ReflectionTestUtils.setField(controller, "issuer", "https://auth.supermeapp.com");
         client = RegisteredClient.withId(UUID.randomUUID().toString()).clientId(CLIENT_ID)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
