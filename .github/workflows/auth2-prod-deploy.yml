@@ -112,11 +112,16 @@ jobs:
           ssh_opts=(-i ~/.ssh/auth2prod_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/auth2prod_known_hosts -o ConnectTimeout=15)
 
           build_dir=/root/auth-prod-docker-build
-          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir"
-          # Flat, not target/ - this branch's own Dockerfile says "COPY auth-server.jar app.jar",
-          # unlike main's "COPY target/auth-server.jar app.jar" - confirmed live, uploading into
-          # a target/ subdirectory here broke the build with "auth-server.jar: not found".
-          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/auth-server.jar"
+          ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p $build_dir/target"
+          # target/, matching the Dockerfile's "COPY target/auth-server.jar app.jar" - this
+          # workflow used to upload flat (no target/) back when this branch's own Dockerfile
+          # said "COPY auth-server.jar app.jar" directly, before authprod was synced to match
+          # main's tree. That flat path silently left auth2-auth-prod building a years-old
+          # cached jar every deploy since the Dockerfile changed out from under it here -
+          # confirmed live: `docker build` was reusing a stale image layer instead of failing,
+          # so every "successful" deploy and passing health check was actually still serving
+          # the old jar. Matches auth2-deploy.yml's (dev's) own working target/ pattern.
+          scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/target/auth-server.jar" "$SERVER_USER@$SERVER_HOST:$build_dir/target/"
           scp "${ssh_opts[@]}" "$BACKEND_DIR/auth-server/Dockerfile" "$SERVER_USER@$SERVER_HOST:$build_dir/Dockerfile"
 
           ssh "${ssh_opts[@]}" "$SERVER_USER@$SERVER_HOST" bash -s <<'REMOTE'
