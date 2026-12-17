@@ -270,6 +270,10 @@ app:
     site-key: ${TURNSTILE_SITE_KEY:}
     secret-key: ${TURNSTILE_SECRET_KEY:}
 
+swagger:
+  username: ${SWAGGER_USERNAME:admin}
+  password: ${SWAGGER_PASSWORD:changeme}
+
 logging:
   level:
     org.springframework.security: INFO
