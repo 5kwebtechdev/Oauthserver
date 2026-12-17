@@ -165,6 +165,7 @@ jobs:
 
           if [ "$healthy" = true ]; then
             echo "=== auth-dev deployment successful ==="
+            sudo docker image prune -f --filter "label!=keep" >/dev/null 2>&1 || true
           else
             echo "=== auth-dev failed to become healthy ==="
             sudo docker logs auth-dev --tail 150 || true
