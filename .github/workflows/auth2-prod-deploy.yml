@@ -173,6 +173,7 @@ jobs:
 
           if [ "$healthy" = true ]; then
             echo "=== auth2-auth-prod deployment successful ==="
+            sudo docker image prune -f --filter "label!=keep" >/dev/null 2>&1 || true
           else
             echo "=== auth2-auth-prod failed to become healthy ==="
             sudo docker logs auth2-auth-prod --tail 150 || true
