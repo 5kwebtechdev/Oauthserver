@@ -92,6 +92,12 @@ public class DefaultSecurityConfig {
                         // landing page after another tab invalidates this browser session.
                         .requestMatchers("/", "/login").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Swagger UI/OpenAPI docs - the dedicated securityMatcher chain that used
+                        // to cover these (SwaggerSecurityConfig) was removed, so with nothing here
+                        // they fall through to this chain's formLogin and redirect to /login.
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs/**", "/v3/api-docs.yaml",
+                                "/swagger-resources/**", "/webjars/**").permitAll()
                         // Selected from the saved OAuth client by LoginPageController.
                         .requestMatchers("/apklogin", "/adminlogin").permitAll()
                         // The Android DEV Google security check is a separate hosted flow;
