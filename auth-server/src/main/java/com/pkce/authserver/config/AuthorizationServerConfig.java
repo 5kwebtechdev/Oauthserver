@@ -255,15 +255,20 @@ public class AuthorizationServerConfig {
      * ReuseDetectingAuthorizationService for rotation + reuse-detection/revocation.
      */
     @Bean
-    public OAuth2TokenGenerator<OAuth2Token> tokenGenerator(JWKSource<SecurityContext> jwkSource) {
+    public OAuth2TokenGenerator<OAuth2Token> tokenGenerator(
+            JWKSource<SecurityContext> jwkSource,
+            com.pkce.authserver.service.LastActiveTrackingService lastActiveTrackingService) {
         JwtEncoder jwtEncoder = new NimbusJwtEncoder(jwkSource);
         JwtGenerator jwtGenerator = new JwtGenerator(jwtEncoder);
         jwtGenerator.setJwtCustomizer(tokenCustomizer());
-        return new DelegatingOAuth2TokenGenerator(
+        OAuth2TokenGenerator<OAuth2Token> delegate = new DelegatingOAuth2TokenGenerator(
                 jwtGenerator,
                 new OAuth2AccessTokenGenerator(),
                 new PkceAwareRefreshTokenGenerator()
         );
+        // Touches last_active_time for the token's principal every time this composite actually
+        // hands out an access or refresh token - see LastActiveTrackingTokenGenerator's Javadoc.
+        return new com.pkce.authserver.security.LastActiveTrackingTokenGenerator(delegate, lastActiveTrackingService);
     }
 
     /**
