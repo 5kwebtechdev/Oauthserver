@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -33,6 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LastActiveTrackingService {
 
     private static final long THROTTLE_MILLIS = 60_000;
+    // SuperMeBE's own last_active_time write stamps in IST, not server-default UTC (see its
+    // LastActiveService / Article/Course/Challenge @PrePersist fixes) - this must match, or the
+    // same column gets two different clocks depending on which write path touched it last.
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
 
     private final SupermeUserLookup userLookup;
     private final JdbcTemplate jdbcTemplate;
