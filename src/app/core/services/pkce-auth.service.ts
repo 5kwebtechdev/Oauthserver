@@ -1,3 +1,4 @@
+import { loginUser } from './login-registration';
 import { App } from '@capacitor/app';
 import { Router } from '@angular/router';
 import { flushSecureSession } from '../storage/session-storage';
@@ -66,7 +67,7 @@ export class PkceAuthService {
       scope: 'openid profile notes.read notes.write', oidc: true,
       requireHttps: environment.oauth.issuer.startsWith('https://'),
       strictDiscoveryDocumentValidation: true, useSilentRefresh: false,
-      customTokenParameters: ['user'], showDebugInformation: false
+      customTokenParameters: ['user', 'registrationStatus'], showDebugInformation: false
     });
     if (this.nativeDev) {
       await App.addListener('appUrlOpen', event => { void this.handleNativeCallback(event.url); });
@@ -116,6 +117,10 @@ export class PkceAuthService {
     }
   }
   private async tryLoginOnce(): Promise<void> {
+    // Optional OAuth fields from an earlier account must not survive a new code exchange.
+    if (new URLSearchParams(window.location.search).has('code')) {
+      localStorage.removeItem('superme_oidc_registrationStatus');
+    }
     await this.oauth.loadDiscoveryDocumentAndTryLogin();
     if (new URLSearchParams(window.location.search).has('code')
         && !this.oauth.hasValidAccessToken()) {
@@ -596,7 +601,8 @@ export class PkceAuthService {
     return locks ? locks.request('superme-oidc-refresh', exchange) : exchange();
   }
   private syncSession(): void {
-    const user = this.oauth.getCustomTokenResponseProperty('user');
+    const profile = this.oauth.getCustomTokenResponseProperty('user');
+    const user = loginUser(profile, this.oauth.getCustomTokenResponseProperty('registrationStatus'));
     if (!user?.id) throw new Error('The token response did not include a user profile.');
     const auth = this.injector.get(AuthService);
     if (localStorage.getItem('user_id') === String(user.id) && localStorage.getItem('auth_token')) {

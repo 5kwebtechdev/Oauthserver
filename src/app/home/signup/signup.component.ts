@@ -662,14 +662,15 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       // render behind a background onboarding refresh; the saved draft is
       // already restored synchronously above and the refresh is not needed to
       // open or validate the referral panel.
-      if (shouldRefreshSignupOnboarding(this.step, params['reviewPrevious'] === 'true')) {
+      const loginStatus = this.authService.getUserData()?.registrationStatus;
+      if (!loginStatus && shouldRefreshSignupOnboarding(this.step, params['reviewPrevious'] === 'true')) {
         this.refreshIncompleteAuthenticatedOnboarding();
       }
 
       // OAuth users are authenticated by Apple/Google before this page is
       // opened. A stale deep link or restored query param must therefore
       // never render the email OTP or password screens.
-      if (this.isOAuthSignup && (this.step === 0.2 || this.step === 0.3)) {
+      if (loginStatus !== 'OTP_SENT' && this.isOAuthSignup && (this.step === 0.2 || this.step === 0.3)) {
         const socialRole = this.onboardingState.getSignupRole();
         this.step = 2;
         void this.router.navigate(['/signup'], {
@@ -1141,6 +1142,10 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
       || familyAcknowledgement === 'PARENT';
   }
 
+  get isResumingPetSelection(): boolean {
+    return !this.isManagedChildSignup && this.authService.getUserData()?.registrationStatus === 'REGISTERED_WITHOUT_PET';
+  }
+
   get isPostFamilyChildPetStep(): boolean {
     return this.step === 4
       && this.currentRole === 'child'
@@ -1384,8 +1389,8 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
         return;
       }
 
-      if (this.isPostFamilyChildPetStep) {
-        this.savePostFamilyChildPet(selectedPetName);
+      if (this.isPostFamilyChildPetStep || this.isResumingPetSelection) {
+        this.saveRegisteredPet(selectedPetName);
         return;
       }
 
@@ -1986,7 +1991,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     }
   }
 
-  private savePostFamilyChildPet(selectedPetName: string): void {
+  private saveRegisteredPet(selectedPetName: string): void {
     if (this.registrationInProgress) return;
 
     this.registrationInProgress = true;
@@ -1998,10 +2003,10 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
 
     this.authService.updatePetSelection(selectedPetName).subscribe({
       next: () => {
-        this.authService.updateUserData({ onboardingStep: 6 });
+        this.authService.updateUserData({ onboardingStep: 6, registrationStatus: 'PET_SELECTED' });
         this.onboardingState.updateRegistrationDraft({
           petName: selectedPetName,
-          relationship: 'CHILD',
+          relationship: this.authService.getUserRelationship() || 'CHILD',
           onboardingStep: 6
         }, 6);
         this.registrationInProgress = false;
@@ -4872,6 +4877,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
     const finalizedUserData: RegistrationDraftData = {
       ...completedUserData,
       unlockPotential: true,
+      registrationStatus: 'UNLOCK_POTENTIAL_DONE',
       onboardingStep: 7
     };
 
@@ -5426,7 +5432,7 @@ export class SignupComponent implements AfterViewInit, OnInit, OnDestroy {
 
     const stepValue = Number(this.step);
 
-    if (stepValue === 4) {
+    if (stepValue === 4 && !this.isResumingPetSelection) {
       const fallbackStep = 2;
       this.step = fallbackStep;
       this.router.navigate(['/signup'], {

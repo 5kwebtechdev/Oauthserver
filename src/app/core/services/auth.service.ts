@@ -1,3 +1,4 @@
+import { loginUser, registrationStep } from './login-registration';
 import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
 import { flushSecureSession } from '../storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
@@ -32,7 +33,10 @@ export interface LoginCredentials {
   rememberMe?: boolean; // Optional remember me flag
 }
 
-export interface AuthResponse { 
+export interface AuthResponse {
+  registrationStatus?: string;
+  alreadyExistsUser?: boolean;
+  refreshToken?: string;
   token: string;
   firstLoggedForTheDay?: boolean;
   user: {
@@ -77,6 +81,7 @@ export interface AuthResponse {
       gender: string | null;
       url: string;
     } | null;
+    registrationStatus?: string;
     onboardingStep?: number;
     emailVerified?: boolean;
     authProvider?: 'google' | 'apple';
@@ -303,28 +308,14 @@ export class AuthService {
       return from(this.pkce.loginAfterRegistration(credentials)).pipe(switchMap(() => EMPTY));
     }
     const loginUrl = `${this.apiUrl}/auth/login`;
-    console.log('[AuthService] Login attempt with:', {
-      endpoint: loginUrl,
-      credentials: { ...credentials, password: '***', rememberMe: credentials.rememberMe },
-      timestamp: new Date().toISOString()
-    });
-    console.log('[AuthService] Full API URL:', loginUrl);
-    console.log('[AuthService] Base API URL from environment:', this.apiUrl);
-
     return this.http.post<AuthResponse>(loginUrl, credentials, {
       headers: new HttpHeaders({ 'X-Skip-Profile-Selector': 'true' })
     })
       .pipe(
         tap({
           next: (response) => {
+            response.user = loginUser(response.user, response.registrationStatus);
             const userId = response.user?.id;
-
-            console.log('[AuthService] Login successful:', {
-              userId,
-              hasToken: !!response.token,
-              userObject: response.user,
-              timestamp: new Date().toISOString(),
-            });
 
             if (response && response.token && userId) {
               this.setSession(
@@ -340,7 +331,7 @@ export class AuthService {
               this.analytics.logLogin(credentials.email ? 'email' : 'phone');
               this.analytics.setUserId(String(userId));
             } else {
-              console.error('[AuthService] Invalid login response structure:', response);
+              console.error('[AuthService] Invalid login response structure');
             }
           },
         })
@@ -1077,7 +1068,12 @@ export class AuthService {
       this.userDataSubject.next(updatedData);
       this.syncPetFromUserData(updatedData);
       
-      console.log('[AuthService] User data updated and broadcasted:', updatedData);
+      // Keep the cached OAuth milestone current after an acknowledged pet save or unlock.
+      if (registrationStep(data.registrationStatus) && updatedData.id
+          && String(updatedData.id) === localStorage.getItem(this.USER_ID_KEY)
+          && localStorage.getItem('superme_oidc_access_token')) {
+        localStorage.setItem('superme_oidc_registrationStatus', JSON.stringify(data.registrationStatus));
+      }
     } catch (error) {
       console.error('[AuthService] Error updating user data:', error);
     }
@@ -1220,6 +1216,7 @@ export class AuthService {
   isPendingChild(): boolean {
     try {
       const userData = this.getUserData();
+      if (registrationStep(userData?.registrationStatus)) return false;
       if (!userData || userData.relationship !== 'SELF' || userData.asChild !== true) {
         return false;
       }

@@ -55,6 +55,24 @@ describe('PKCE session bridge', () => {
     expect(sessionStorage.getItem('oauth_signup_id_token')).toBeNull();
   });
 
+  for (const [status, step] of [
+    ['OTP_SENT', 0.2], ['OTP_VERIFIED', 2], ['REGISTERED_WITHOUT_PET', 4],
+    ['PET_SELECTED', 5], ['UNLOCK_POTENTIAL_DONE', null]
+  ] as const) {
+    it('uses top-level ' + status + ' over stale user data and retains the session', async () => {
+      oauth.getCustomTokenResponseProperty = (key: string) => key === 'registrationStatus'
+        ? status : { id: 7, relationship: 'PARENT', onboardingStep: step === null ? 3 : 7,
+          pet: null, authProvider: 'google', registrationStatus: 'OTP_SENT' };
+      await service.init();
+      const session = auth.setSession.calls.mostRecent().args[0];
+      expect(session.token).toBe('new-access');
+      expect(localStorage.getItem('superme_oidc_refresh_token')).toBe('new-refresh');
+      const resume = new OnboardingStateService().getResumeNavigation(session.user);
+      if (step === null) expect(resume).toBeNull();
+      else expect(resume).toEqual({ url: '/signup', queryParams: { step, role: 'parent' } });
+    });
+  }
+
   it('preserves newly received OAuth tokens through account-switch cleanup', async () => {
     await service.init();
     expect(auth.setSession).toHaveBeenCalledWith({ token: 'new-access', userId: 7, user: { id: 7, relationship: 'PARENT' } });

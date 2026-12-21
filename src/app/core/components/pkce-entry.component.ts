@@ -1,3 +1,4 @@
+import { registrationStep } from '../services/login-registration';
 import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -37,16 +38,17 @@ export class PkceEntryComponent implements OnInit {
         // established this PKCE session before Parent family setup.
         const resumePending = sessionStorage.getItem('pkce_social_onboarding_resume') === 'true';
         sessionStorage.removeItem('pkce_social_onboarding_resume');
+        const milestone = registrationStep(user?.registrationStatus);
         const shouldResumeSocialSignup = resumePending
           || (user?.authProvider === 'apple' && this.onboarding.isSocialOnboarding(user));
-        const resume = shouldResumeSocialSignup ? this.onboarding.getResumeNavigation(user) : null;
+        const resume = milestone || shouldResumeSocialSignup ? this.onboarding.getResumeNavigation(user) : null;
         const requested = sessionStorage.getItem('pkce_return_url') || '';
         sessionStorage.removeItem('pkce_return_url');
         const isReturningGoogle = user?.authProvider === 'google' && !resumePending;
         const isSignupReturn = /^\/signup(?:[/?]|$)/.test(requested);
         if (resume) await this.router.navigate([resume.url], { queryParams: resume.queryParams });
         else await this.router.navigateByUrl(
-          requested.startsWith('/') && !requested.startsWith('//')
+          !milestone && requested.startsWith('/') && !requested.startsWith('//')
               && !(isReturningGoogle && isSignupReturn)
             ? requested : this.auth.getDashboardRoute()
         );

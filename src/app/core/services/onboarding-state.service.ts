@@ -1,3 +1,4 @@
+import { registrationStep } from './login-registration';
 import { secureTemporaryStorage as sessionStorage } from '../storage/session-storage';
 import { sessionStorageAdapter as localStorage } from '../storage/session-storage';
 import { Injectable } from '@angular/core';
@@ -160,6 +161,12 @@ export class OnboardingStateService {
   }
 
   getResumeNavigation(source?: RegistrationDraftData | null): OnboardingResumeNavigation | null {
+    const milestone = registrationStep(source?.['registrationStatus']);
+    if (milestone && source?.onboardingStep === milestone[0]) {
+      if (milestone[1] === null) return null;
+      const role = this.getSignupRole(source) || 'self';
+      return { url: '/signup', queryParams: { step: milestone[1], role } };
+    }
     const stored = this.getRegistrationState();
     const state = this.belongsToSameAccount(stored?.savedData, source) ? stored : null;
     const savedData = this.sanitizeDraftData({

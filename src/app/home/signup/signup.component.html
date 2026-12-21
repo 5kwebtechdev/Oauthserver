@@ -674,7 +674,7 @@
         </p>
       </div>
     </div>
-    <section *ngIf="step === 4 && (currentRole === 'self' || currentRole === 'child')" [@slideIn]
+    <section *ngIf="step === 4 && (currentRole === 'self' || currentRole === 'child' || isResumingPetSelection)" [@slideIn]
       class="pet-step" aria-labelledby="pet-step-title">
       <superme-auth-back-button *ngIf="!isPostFamilyChildPetStep" (back)="goBack()"></superme-auth-back-button>
 
