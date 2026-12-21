@@ -200,21 +200,19 @@ public class DefaultSecurityConfig {
     }
 
     // Replaces plain "new LoginUrlAuthenticationEntryPoint("/login")": that class builds its
-    // redirect via the servlet container's own scheme/host resolution, which is supposed to be
-    // forwarded-header-aware via server.forward-headers-strategy=framework but confirmed live
-    // still came back as http:// on /oauth2/authorize behind the gateway, while an explicit
-    // X-Forwarded-Proto/Host build (same approach LoginPageController.redirectToLoginPage uses)
-    // was correctly https://. Falls back to a plain context-relative redirect when accessed
-    // directly, with no proxy in front - unaffected either way.
+    // redirect via response.sendRedirect(), which always converts a relative location to an
+    // absolute one itself (per the Servlet spec) using the servlet container's own scheme/host
+    // resolution - confirmed live, that still came back as http:// on /oauth2/authorize behind
+    // the dev gateway even with server.forward-headers-strategy=framework configured, and even
+    // when built explicitly from X-Forwarded-Proto/Host (a gateway hop upstream of this app
+    // doesn't forward those either, in this environment). Writing the status and a bare
+    // relative Location header directly - bypassing sendRedirect()'s own absolutization
+    // entirely - is the one construction nothing upstream can downgrade: see the identical fix
+    // in LoginPageController.redirectToLoginPage.
     private org.springframework.security.web.AuthenticationEntryPoint forwardedAwareLoginEntryPoint() {
         return (request, response, authException) -> {
-            String relativeTarget = request.getContextPath() + "/login";
-            String forwardedProto = request.getHeader("X-Forwarded-Proto");
-            String forwardedHost = request.getHeader("X-Forwarded-Host");
-            String target = (forwardedProto != null && forwardedHost != null)
-                    ? forwardedProto + "://" + forwardedHost + relativeTarget
-                    : relativeTarget;
-            response.sendRedirect(response.encodeRedirectURL(target));
+            response.setStatus(302);
+            response.setHeader("Location", response.encodeRedirectURL(request.getContextPath() + "/login"));
         };
     }
 
