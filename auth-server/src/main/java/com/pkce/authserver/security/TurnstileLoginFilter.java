@@ -7,9 +7,12 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.Set;
 
 /**
  * /login is handled entirely by Spring Security's own UsernamePasswordAuthenticationFilter,
@@ -48,11 +51,46 @@ public class TurnstileLoginFilter extends OncePerRequestFilter {
                 // A specific reason (not just "1") so the login page can show a message that
                 // actually matches what happened, instead of one generic "captcha failed" for
                 // an expired token, a Cloudflare rejection and a connectivity timeout alike.
-                response.sendRedirect(request.getContextPath() + "/login?error&captcha=" + captchaParam(result));
+                response.sendRedirect(request.getContextPath() + loginPathFor(request) + "?error&captcha=" + captchaParam(result));
                 return;
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private static final Set<String> KNOWN_LOGIN_PATHS = Set.of("/login", "/apklogin", "/adminlogin");
+
+    /**
+     * The form's action is always directory-relative "login", which resolves to this same
+     * server's /login regardless of whether the page shown was /login, /apklogin or
+     * /adminlogin (see LoginPageController) - so a captcha failure here must not just
+     * redirect back to a hardcoded "/login": that would silently drop the apk/admin branding
+     * the user was actually looking at. LoginPageController's GET /login handler does have its
+     * own saved-authorization-request-based recovery that can re-derive the right page, but
+     * that depends on session state staying intact across the round trip; reading it straight
+     * off the Referer this request actually arrived with is direct and doesn't depend on that.
+     * Falls back to "/login" when the Referer is missing, foreign, or not one of the three
+     * known login paths.
+     */
+    private static String loginPathFor(HttpServletRequest request) {
+        String referer = request.getHeader("Referer");
+        if (StringUtils.hasText(referer)) {
+            try {
+                String refererPath = URI.create(referer).getPath();
+                if (refererPath != null) {
+                    String contextPath = request.getContextPath();
+                    if (StringUtils.hasText(contextPath) && refererPath.startsWith(contextPath)) {
+                        refererPath = refererPath.substring(contextPath.length());
+                    }
+                    if (KNOWN_LOGIN_PATHS.contains(refererPath)) {
+                        return refererPath;
+                    }
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Malformed Referer - fall through to the default below.
+            }
+        }
+        return "/login";
     }
 
     /** The ?captcha= value LoginPageController branches on to show a specific message. */
