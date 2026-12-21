@@ -242,6 +242,7 @@ public class LoginPageController {
                 ? ""
                 : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
                     + "\" data-callback=\"onTurnstileVerified\" data-expired-callback=\"onTurnstileExpired\""
+                    + " data-error-callback=\"onTurnstileError\""
                     // Cloudflare's own auto-refresh: fetches a fresh token in place when the
                     // current one expires, with no page reload and no hand-rolled retry logic.
                     + " data-refresh-expired=\"auto\"></div>";
@@ -262,6 +263,11 @@ public class LoginPageController {
         // onTurnstileVerified below). Skipped only when no site key is configured, since
         // nothing would ever fire the callback in that case.
         String googleLockAttr = turnstileSiteKey.isBlank() ? "" : " inert";
+        // The login button's own "disabled" attribute, present in the initial HTML rather than
+        // applied by JS after the fact - the only way to guarantee no window exists (slow
+        // network or otherwise) where the button is rendered but not yet guarded.
+        String loginButtonDisabledAttr = turnstileSiteKey.isBlank() ? "" : " disabled";
+        String turnstileConfiguredLiteral = turnstileSiteKey.isBlank() ? "false" : "true";
 
         response.setContentType("text/html;charset=UTF-8");
         try (PrintWriter writer = response.getWriter()) {
@@ -907,7 +913,7 @@ public class LoginPageController {
                                    "<same directory>/login", landing on the one real POST /login
                                    handler regardless of prefix, with no server-side forwarded-
                                    header handling required. -->
-                              <form class="form-signin" method="post" action="login">
+                              <form class="form-signin" id="signin-form" method="post" action="login">
                             %s
                             %s
                             %s
@@ -931,9 +937,111 @@ public class LoginPageController {
                             <p class="forgot-row">
                               <a href="%s" class="forgot-link">Forgot password?</a>
                             </p>
-                            <button class="btn btn-primary" type="submit">Login</button>
+                            <button class="btn btn-primary" type="submit" id="login-submit-btn"%s>Login</button>
                             <a href="%s" style="display:none;" tabindex="-1" aria-hidden="true">Continue with email</a>
                           </form>
+                          <!-- Runs immediately as the parser reaches it - not deferred to
+                               DOMContentLoaded/window.onload - so the submit guard and the
+                               button's disabled state are both live before a slow network can
+                               let a user interact with an only-apparently-ready form. The
+                               button's "disabled" attribute above is the real first line of
+                               defense (present in the initial HTML, no JS race possible); this
+                               script is what lifts it once Turnstile verifies. -->
+                          <script>
+                            (function () {
+                              var form = document.getElementById('signin-form');
+                              var submitBtn = document.getElementById('login-submit-btn');
+                              var turnstileConfigured = %s;
+                              var isSubmitting = false;
+                              var turnstileVerified = !turnstileConfigured;
+
+                              function setButtonState(enabled, label) {
+                                if (!submitBtn) return;
+                                submitBtn.disabled = !enabled;
+                                submitBtn.textContent = label;
+                              }
+
+                              function showTurnstileRetry() {
+                                var retry = document.getElementById('turnstile-retry');
+                                if (retry) retry.style.display = 'block';
+                              }
+
+                              function hideTurnstileRetry() {
+                                var retry = document.getElementById('turnstile-retry');
+                                if (retry) retry.style.display = 'none';
+                              }
+
+                              window.onTurnstileVerified = function () {
+                                turnstileVerified = true;
+                                hideTurnstileRetry();
+                                if (!isSubmitting) setButtonState(true, 'Login');
+                                var control = document.querySelector('.google-signin-control');
+                                if (control) control.removeAttribute('inert');
+                              };
+
+                              // data-refresh-expired="auto" already fetches a fresh token in
+                              // place with no reload - this just re-locks the form until that
+                              // fresh token arrives and onTurnstileVerified fires again.
+                              window.onTurnstileExpired = function () {
+                                turnstileVerified = false;
+                                if (!isSubmitting) setButtonState(false, 'Login');
+                                var control = document.querySelector('.google-signin-control');
+                                if (control) control.setAttribute('inert', '');
+                              };
+
+                              window.onTurnstileError = function () {
+                                turnstileVerified = false;
+                                if (!isSubmitting) setButtonState(false, 'Login');
+                                showTurnstileRetry();
+                              };
+
+                              // Cloudflare's widget script failing to load at all (blocked,
+                              // very slow network, CDN outage) never fires any Turnstile
+                              // callback - this is the only way to detect that case and offer
+                              // the user a way to recover instead of a button stuck disabled
+                              // forever.
+                              if (turnstileConfigured) {
+                                window.setTimeout(function () {
+                                  if (!turnstileVerified && !document.querySelector('.cf-turnstile iframe')) {
+                                    showTurnstileRetry();
+                                  }
+                                }, 8000);
+                              }
+
+                              if (form) {
+                                form.addEventListener('submit', function (e) {
+                                  if (isSubmitting || (turnstileConfigured && !turnstileVerified)) {
+                                    e.preventDefault();
+                                    return;
+                                  }
+                                  isSubmitting = true;
+                                  setButtonState(false, 'Logging in...');
+                                });
+                              }
+
+                              // Covers both a failed-login round trip (fresh page load, this
+                              // just runs again from scratch) and a bfcache restore via the
+                              // browser's back button, where the DOM is resurrected exactly as
+                              // it was at submit time - button disabled, "Logging in..." label,
+                              // isSubmitting still true in that frozen closure. The pageshow
+                              // event fires in both cases and this closure's own isSubmitting
+                              // (not the frozen one) is what the listener above actually reads,
+                              // since this whole script re-runs identically either way.
+                              window.addEventListener('pageshow', function () {
+                                isSubmitting = false;
+                                if (turnstileConfigured) {
+                                  turnstileVerified = false;
+                                  setButtonState(false, 'Login');
+                                } else {
+                                  setButtonState(true, 'Login');
+                                }
+                              });
+                            })();
+                          </script>
+                          <p id="turnstile-retry" class="alert alert-info" role="status" style="display:none; margin-top:0.75rem;">
+                            Having trouble with the human verification check?
+                            <a href="#" onclick="window.location.reload(); return false;">Reload the page</a> and try again.
+                          </p>
                           <div class="divider">OR</div>
                           <div class="google-signin-control%s"%s>
                             <div class="google-signin-face" aria-hidden="true">
@@ -1012,22 +1120,11 @@ public class LoginPageController {
                               });
                           }
 
-                          function onTurnstileVerified() {
-                            var control = document.querySelector('.google-signin-control');
-                            if (control) {
-                              control.removeAttribute('inert');
-                            }
-                          }
-
-                          // data-refresh-expired="auto" already fetches a fresh token in place
-                          // with no reload - this just re-locks Google sign-in until that fresh
-                          // token arrives and onTurnstileVerified fires again.
-                          function onTurnstileExpired() {
-                            var control = document.querySelector('.google-signin-control');
-                            if (control) {
-                              control.setAttribute('inert', '');
-                            }
-                          }
+                          // onTurnstileVerified/onTurnstileExpired/onTurnstileError are defined
+                          // by the inline script right after the form, not here - that one runs
+                          // immediately as the parser reaches it, before this deferred script
+                          // (and before window.onload) can, which is what closes the race a slow
+                          // network could otherwise open between page paint and guard wiring.
 
                           function renderGoogleButton() {
                             var gBtnContainer = document.getElementById('google-signin-button');
@@ -1085,23 +1182,6 @@ public class LoginPageController {
                                 this.innerHTML = showing ? eyeOffSvg : eyeOpenSvg;
                               });
                             }
-
-                            // Guards against a double-click or an impatient re-submit firing a
-                            // second /login POST before the first one's redirect lands - without
-                            // this, the Turnstile token from the first submit can get consumed by
-                            // Cloudflare and the second submit comes back as a confusing
-                            // "timeout-or-duplicate" captcha failure for what the user experienced
-                            // as one single click.
-                            var signinForm = document.querySelector('.form-signin');
-                            if (signinForm) {
-                              signinForm.addEventListener('submit', function () {
-                                var submitBtn = signinForm.querySelector('button[type="submit"]');
-                                if (submitBtn) {
-                                  submitBtn.disabled = true;
-                                  submitBtn.textContent = 'Logging in...';
-                                }
-                              });
-                            }
                           };
                         </script>
                         </main>
@@ -1117,7 +1197,9 @@ public class LoginPageController {
                     csrfToken.getToken(),
                     turnstileWidget,
                     pageForgotUrl,
+                    loginButtonDisabledAttr,
                     pageEmailUrl,
+                    turnstileConfiguredLiteral,
                     googleControlReadyClass,
                     googleLockAttr,
                     googleButtonTarget,
