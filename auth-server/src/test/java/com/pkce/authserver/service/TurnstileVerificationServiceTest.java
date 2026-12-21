@@ -81,6 +81,9 @@ class TurnstileVerificationServiceTest {
         properties.setSecretKey("test-secret");
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        // A connectivity/server error is retried once (bounded, same idempotency_key) before
+        // failing closed - see TurnstileVerificationService's own Javadoc.
+        server.expect(requestTo(VERIFY_URL)).andRespond(withServerError());
         server.expect(requestTo(VERIFY_URL)).andRespond(withServerError());
 
         TurnstileVerificationService service = new TurnstileVerificationService(properties, builder);

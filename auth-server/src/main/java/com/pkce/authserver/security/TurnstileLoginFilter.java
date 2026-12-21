@@ -39,13 +39,31 @@ public class TurnstileLoginFilter extends OncePerRequestFilter {
                 && "/login".equals(request.getServletPath());
         if (isLoginSubmit) {
             String token = request.getParameter("cf-turnstile-response");
-            if (!turnstileVerificationService.verify(token, request.getRemoteAddr())) {
+            TurnstileVerificationService.VerificationResult result =
+                    turnstileVerificationService.verifyDetailed(token, request.getRemoteAddr());
+            if (!result.passed()) {
                 securityEventService.record(SecurityEventType.CAPTCHA_FAILED,
-                        request.getParameter("username"), request.getRemoteAddr(), "/login form");
-                response.sendRedirect(request.getContextPath() + "/login?error&captcha=1");
+                        request.getParameter("username"), request.getRemoteAddr(),
+                        "/login form: " + result.outcome());
+                // A specific reason (not just "1") so the login page can show a message that
+                // actually matches what happened, instead of one generic "captcha failed" for
+                // an expired token, a Cloudflare rejection and a connectivity timeout alike.
+                response.sendRedirect(request.getContextPath() + "/login?error&captcha=" + captchaParam(result));
                 return;
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** The ?captcha= value LoginPageController branches on to show a specific message. */
+    private static String captchaParam(TurnstileVerificationService.VerificationResult result) {
+        return switch (result.outcome()) {
+            case EXPIRED_OR_DUPLICATE -> "expired";
+            case MISSING_TOKEN -> "missing";
+            case CONNECTIVITY_ERROR -> "network";
+            // INVALID_TOKEN and anything unexpected fall back to the original generic value, so
+            // an unrecognized outcome still shows a message rather than nothing.
+            default -> "1";
+        };
     }
 }
