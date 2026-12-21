@@ -67,7 +67,14 @@ public final class ClientAwareLoginEntryPoint implements AuthenticationEntryPoin
                 loginPath, clientId, request.getParameter("redirect_uri"), request.getParameter("state"),
                 authException == null ? "n/a" : authException.getMessage());
         requestCache.saveRequest(request, response);
-        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + loginPath));
+        // A bare relative Location header, not response.sendRedirect() - confirmed live behind
+        // the dev gateway, sendRedirect() always converts a relative location to an absolute
+        // one itself (per the Servlet spec) using whatever scheme/host this app's own request
+        // object sees, which came back http even with server.forward-headers-strategy=framework
+        // configured - see the identical fix and its longer explanation in
+        // LoginPageController.redirectToLoginPage.
+        response.setStatus(HttpServletResponse.SC_FOUND);
+        response.setHeader("Location", response.encodeRedirectURL(request.getContextPath() + loginPath));
     }
 
     private static String normalize(String value) {
