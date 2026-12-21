@@ -18,7 +18,7 @@ import type { ListingKind } from './listing-payment.service';
       align-items: center;
       justify-content: center;
       min-height: 40px;
-      margin-top: 6px;
+      margin-top: var(--claim-margin-top, 6px);
       padding: 7px 12px;
       background: white;
       border: 1px solid #3158a8;

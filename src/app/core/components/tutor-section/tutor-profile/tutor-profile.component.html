@@ -151,8 +151,10 @@
           </button>
 
         </div>
-        <span class="profile-mode"><img src="assets/figma/eduhub-home/online-mode.svg" alt="" aria-hidden="true">{{ getContactModesString() }}</span>
-        <app-claim-action kind="TUTOR" [id]="tutor.id" [category]="profileFallbackCategory"></app-claim-action>
+        <div class="profile-actions">
+          <span class="profile-mode"><img src="assets/figma/eduhub-home/online-mode.svg" alt="" aria-hidden="true">{{ getContactModesString() }}</span>
+          <app-claim-action kind="TUTOR" [id]="tutor.id" [category]="profileFallbackCategory"></app-claim-action>
+        </div>
       </section>
     </header>
 
