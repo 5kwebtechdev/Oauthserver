@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * The single source of truth for where an email is in the signup flow - OTP_SENT, OTP_VERIFIED,
@@ -59,17 +58,18 @@ public class RegistrationProgressService {
     }
 
     /**
-     * True once this email has completed the whole flow. For an email with no progress row at all
-     * (an account created before this table existed, or through a path - e.g. Google sign-up - that
-     * never called send-otp/verify-otp), {@code legacyFallback} decides based on whatever that
-     * caller already knows about the User row itself.
+     * True once this email has completed the whole flow. Deliberately does NOT fall back to
+     * User.onboardingStep - that field exists for a different purpose and isn't reliably populated
+     * (e.g. a User built via its Lombok @Builder without @Builder.Default on that field leaves it
+     * null). An email with no progress row at all is instead treated as already fully registered:
+     * every new signup going through send-otp always gets one, so a User row with no progress row
+     * can only be an account that predates this table or was created through a path that never
+     * called send-otp (Google sign-up) - in both cases a real, already-existing account.
      */
     @Transactional(readOnly = true)
-    public boolean isFullyDone(String email, Supplier<Boolean> legacyFallback) {
-        Optional<RegistrationStatus> status = currentStatus(email);
-        if (status.isPresent()) {
-            return status.get() == RegistrationStatus.UNLOCK_POTENTIAL_DONE;
-        }
-        return legacyFallback.get();
+    public boolean isFullyDone(String email) {
+        return currentStatus(email)
+                .map(status -> status == RegistrationStatus.UNLOCK_POTENTIAL_DONE)
+                .orElse(true);
     }
 }

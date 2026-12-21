@@ -7,7 +7,6 @@ import com.pkce.authserver.service.EmailService;
 import com.pkce.authserver.service.RegistrationProgressService;
 import com.pkce.authserver.service.SecurityEventService;
 import com.pkce.authserver.service.SecurityEventType;
-import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.model.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -103,13 +102,8 @@ public class SupermeOtpService {
                 userRepository.save(user);
             } else {
                 // registration_progress is the source of truth for whether this signup actually
-                // finished - never User.onboardingStep. An email with no progress row at all (an
-                // account that predates this table, or one created via a path that never called
-                // send-otp, e.g. Google sign-up) falls back to onboardingStep just for that one case.
-                boolean fullyDone = registrationProgressService.isFullyDone(normalizedEmail,
-                        () -> user.getOnboardingStep() != null
-                                && user.getOnboardingStep() >= UserRegistrationService.ONBOARDING_STEP_COMPLETE);
-                if (fullyDone) {
+                // finished - never User.onboardingStep (see isFullyDone's Javadoc for why).
+                if (registrationProgressService.isFullyDone(normalizedEmail)) {
                     log.warn("Send-OTP blocked, account already exists for: {}", normalizedEmail);
                     throw new OtpException("Account already exists with this email.");
                 }

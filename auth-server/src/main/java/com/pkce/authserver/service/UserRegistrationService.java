@@ -123,20 +123,13 @@ public class UserRegistrationService {
             return false;
         }
         String trimmed = identifier.trim();
-        if (trimmed.contains("@")) {
-            // A row that exists but hasn't reached UNLOCK_POTENTIAL_DONE in registration_progress
-            // is not "taken" for this check - the user is still mid-registration and should be
-            // able to resume via send-otp/register rather than being told to log in instead. Falls
-            // back to onboardingStep only when no progress row exists at all (an account that
-            // predates this table, or one created via a path that never called send-otp).
-            Optional<User> user = userRepository.findByEmail(trimmed);
-            if (user.isEmpty()) {
-                return false;
-            }
-            return registrationProgressService.isFullyDone(trimmed, () -> user.get().getOnboardingStep() != null
-                    && user.get().getOnboardingStep() >= ONBOARDING_STEP_COMPLETE);
-        }
-        return !findPhoneMatches(trimmed, countryCode).isEmpty();
+        // Unchanged legacy behavior: any existing row counts as taken, regardless of registration
+        // progress. This answers the FE's "is this identifier available" check (e.g. while typing
+        // on the signup form) and is a separate contract from send-otp's own resume gate below -
+        // deliberately not wired to registration_progress.
+        return trimmed.contains("@")
+                ? userRepository.findByEmail(trimmed).isPresent()
+                : !findPhoneMatches(trimmed, countryCode).isEmpty();
     }
 
     /** True when this phone is owned by an account other than the supplied email account. */
@@ -192,9 +185,7 @@ public class UserRegistrationService {
 
         if (existingUser != null) {
             String email = existingUser.getEmail();
-            boolean isComplete = registrationProgressService.isFullyDone(email, () -> existingUser.getOnboardingStep() != null
-                    && existingUser.getOnboardingStep() >= ONBOARDING_STEP_COMPLETE);
-            if (isComplete) {
+            if (registrationProgressService.isFullyDone(email)) {
                 throw new RegistrationException("User already exists with the provided email or phone.");
             }
             // Onboarding is still in progress for this email/phone: patch just the newly-completed
