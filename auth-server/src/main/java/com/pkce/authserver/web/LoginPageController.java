@@ -1001,13 +1001,21 @@ public class LoginPageController {
                               // very slow network, CDN outage) never fires any Turnstile
                               // callback - this is the only way to detect that case and offer
                               // the user a way to recover instead of a button stuck disabled
-                              // forever.
-                              if (turnstileConfigured) {
-                                window.setTimeout(function () {
+                              // forever. Re-armed (not just started once) wherever the widget is
+                              // asked to produce a new token - initial load and a bfcache
+                              // restore alike - so a restored page gets the same 8s safety net
+                              // rather than none at all.
+                              var recoveryTimer = null;
+                              function armRecoveryTimer() {
+                                if (recoveryTimer) window.clearTimeout(recoveryTimer);
+                                recoveryTimer = window.setTimeout(function () {
                                   if (!turnstileVerified && !document.querySelector('.cf-turnstile iframe')) {
                                     showTurnstileRetry();
                                   }
                                 }, 8000);
+                              }
+                              if (turnstileConfigured) {
+                                armRecoveryTimer();
                               }
 
                               if (form) {
@@ -1046,11 +1054,18 @@ public class LoginPageController {
                                   if (window.turnstile && typeof window.turnstile.reset === 'function') {
                                     try {
                                       window.turnstile.reset();
+                                      armRecoveryTimer();
                                     } catch (e) {
                                       // Widget wasn't in a resettable state (e.g. never finished
-                                      // rendering) - the 8s load-failure check already covers
-                                      // offering a manual reload in that case.
+                                      // rendering) - no fresh challenge is coming, so don't make
+                                      // the user wait out the 8s timer to find that out.
+                                      showTurnstileRetry();
                                     }
+                                  } else {
+                                    // Cloudflare's own API isn't even available on the restored
+                                    // page (widget script never loaded) - same reasoning, show
+                                    // the retry prompt immediately rather than waiting.
+                                    showTurnstileRetry();
                                   }
                                 } else {
                                   setButtonState(true, 'Login');
