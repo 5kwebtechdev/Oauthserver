@@ -90,8 +90,24 @@ class SupermeCompatApiTest {
     }
 
     @Test
+    void disposableAddressesAreRejectedBeforeSendingSignupOtpOrLoggingIn() throws Exception {
+        String email = "new-user@sub.yopmail.com";
+        var send = post("/v1/api/auth/send-otp", "{\"email\":\"" + email + "\"}");
+        assertThat(send.statusCode()).isEqualTo(400);
+        assertThat(objectMapper.readTree(send.body()).get("message").asText())
+                .startsWith("Temporary or disposable email addresses are not allowed");
+        org.mockito.Mockito.verifyNoInteractions(emailService);
+
+        var login = post("/v1/auth/session-login",
+                "{\"email\":\"" + email + "\",\"password\":\"irrelevant\"}");
+        assertThat(login.statusCode()).isEqualTo(400);
+        assertThat(objectMapper.readTree(login.body()).get("message").asText())
+                .startsWith("Temporary or disposable email addresses are not allowed");
+    }
+
+    @Test
     void fullFrontendSequence_sendOtp_verifyOtp_check_register_login() throws Exception {
-        String email = "compat-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-" + System.nanoTime() + "@example.com";
         String phone = "+9180785" + (10000 + (int) (System.nanoTime() % 80000));
         String username = "compat" + (System.nanoTime() % 1000000);
 
@@ -174,7 +190,7 @@ class SupermeCompatApiTest {
 
     @Test
     void loginByPhone_works_likeTheirs() throws Exception {
-        String email = "compat-phone-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-phone-" + System.nanoTime() + "@example.com";
         String phone = "+9190000" + (10000 + (int) (System.nanoTime() % 80000));
         String otp = sendAndCaptureOtp(email);
         post("/v1/api/auth/verify-otp", "{\"email\":\"" + email + "\",\"otp\":\"" + otp + "\"}");
@@ -217,7 +233,7 @@ class SupermeCompatApiTest {
 
     @Test
     void sendOtp_forAnAddressThatAlreadyHasAnAccount_isRefused() throws Exception {
-        String email = "compat-taken-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-taken-" + System.nanoTime() + "@example.com";
         User taken = userRepository.save(SupermeUserFixture.user(email));
         SupermeUserFixture.syncProfile(jdbcTemplate, taken);
 
@@ -231,7 +247,7 @@ class SupermeCompatApiTest {
 
     @Test
     void verifyOtp_rejectsAWrongOrExpiredCode() throws Exception {
-        String email = "compat-wrong-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-wrong-" + System.nanoTime() + "@example.com";
         sendAndCaptureOtp(email);
 
         HttpResponse<String> wrong = post("/v1/api/auth/verify-otp",
@@ -242,7 +258,7 @@ class SupermeCompatApiTest {
 
         // Never requested at all.
         HttpResponse<String> unknown = post("/v1/api/auth/verify-otp",
-                "{\"email\":\"never-asked-" + System.nanoTime() + "@yopmail.com\",\"otp\":\"1234\"}");
+                "{\"email\":\"never-asked-" + System.nanoTime() + "@example.com\",\"otp\":\"1234\"}");
         assertThat(objectMapper.readTree(unknown.body()).get("message").asText())
                 .isEqualTo("Your OTP has expired. Please request a new OTP.");
     }
@@ -254,7 +270,7 @@ class SupermeCompatApiTest {
      */
     @Test
     void register_withoutVerifyingTheEmailFirst_isRefused() throws Exception {
-        String email = "compat-unverified-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-unverified-" + System.nanoTime() + "@example.com";
 
         HttpResponse<String> resp = post("/v1/auth/register", """
                 {"name":"No Verify","gender":"male","relationship":"SELF","password":"password@123",
@@ -268,11 +284,11 @@ class SupermeCompatApiTest {
     @Test
     void login_mirrorsTheirFailureCases() throws Exception {
         HttpResponse<String> unknown = post("/v1/auth/login",
-                "{\"email\":\"nobody-" + System.nanoTime() + "@yopmail.com\",\"password\":\"whatever\"}");
+                "{\"email\":\"nobody-" + System.nanoTime() + "@example.com\",\"password\":\"whatever\"}");
         assertThat(unknown.statusCode()).isEqualTo(404);
         assertThat(objectMapper.readTree(unknown.body()).get("message").asText()).isEqualTo("User not found.");
 
-        String email = "compat-badpass-" + System.nanoTime() + "@yopmail.com";
+        String email = "compat-badpass-" + System.nanoTime() + "@example.com";
         String otp = sendAndCaptureOtp(email);
         post("/v1/api/auth/verify-otp", "{\"email\":\"" + email + "\",\"otp\":\"" + otp + "\"}");
         post("/v1/auth/register", """

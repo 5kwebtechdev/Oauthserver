@@ -1,5 +1,7 @@
 package com.pkce.authserver.web;
 
+import com.pkce.authserver.security.AccountEmailPolicy;
+
 import com.pkce.authserver.service.AppUserDetailsService;
 import com.pkce.authserver.service.ContinueWithEmailService;
 import com.pkce.authserver.service.SecurityEventService;
@@ -54,6 +56,12 @@ public class ContinueWithEmailController {
         boolean exists = continueWithEmailService.accountExists(request.email());
         if (exists) {
             continueWithEmailService.issueOtp(request.email());
+        } else {
+            try {
+                AccountEmailPolicy.requireAllowed(request.email());
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            }
         }
         return ResponseEntity.ok(Map.of(
                 "exists", exists,

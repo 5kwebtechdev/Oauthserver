@@ -1,5 +1,7 @@
 package com.pkce.authserver.compat;
 
+import com.pkce.authserver.security.AccountEmailPolicy;
+
 import com.pkce.authserver.compat.dto.AuthenticationRequest;
 import com.pkce.authserver.compat.dto.LoginResponse;
 import com.pkce.authserver.compat.dto.UserResponseDto;
@@ -132,6 +134,13 @@ public class SupermeAuthCompatController {
         boolean sessionLogin = httpRequest.getRequestURI().endsWith("/session-login");
         User user = userLookup.findByIdentifier(identifier).orElse(null);
         if (user == null) {
+            if (StringUtils.hasText(request.getEmail())) {
+                try {
+                    AccountEmailPolicy.requireAllowed(request.getEmail());
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+                }
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "User not found."));
         }
 

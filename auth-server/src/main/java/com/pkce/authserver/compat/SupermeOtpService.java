@@ -1,5 +1,7 @@
 package com.pkce.authserver.compat;
 
+import com.pkce.authserver.security.AccountEmailPolicy;
+
 import com.pkce.authserver.config.SupermeProperties;
 import com.pkce.authserver.repository.SupermeUserRepository;
 import com.pkce.authserver.service.EmailService;
@@ -79,6 +81,11 @@ public class SupermeOtpService {
     @Transactional
     public void sendOtp(String email) {
         String normalizedEmail = normalizeEmail(email);
+        try {
+            AccountEmailPolicy.requireAllowed(normalizedEmail);
+        } catch (IllegalArgumentException e) {
+            throw new OtpException(e.getMessage());
+        }
 
         Optional<User> existing = userRepository.findByEmail(normalizedEmail);
         if (existing.isPresent()) {
