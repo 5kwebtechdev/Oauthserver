@@ -5,6 +5,7 @@ import com.pkce.authserver.compat.dto.LoginResponse;
 import com.pkce.authserver.compat.dto.UserResponseDto;
 import com.pkce.authserver.repository.UserPasswordRepository;
 import com.pkce.authserver.service.LoginAttemptService;
+import com.pkce.authserver.service.RegistrationProgressService;
 import com.pkce.authserver.service.SupermeUserLookup;
 import com.pkce.authserver.service.TokenIssuanceService;
 import com.pkce.authserver.service.UserRegistrationService;
@@ -63,6 +64,7 @@ public class SupermeAuthCompatController {
     private final LoginAttemptService loginAttemptService;
     private final com.pkce.authserver.service.AppUserDetailsService appUserDetailsService;
     private final com.pkce.authserver.service.SessionLoginHelper sessionLoginHelper;
+    private final RegistrationProgressService registrationProgressService;
 
     @GetMapping("/check/alreadyRegistered")
     public ResponseEntity<Map<String, Object>> checkAlreadyRegistered(
@@ -182,6 +184,11 @@ public class SupermeAuthCompatController {
         // not touch lastLoginDate (see ARCHITECTURE.md section 18), so it cannot honestly claim a
         // first-of-day and says false rather than guessing.
         response.setFirstLoggedForTheDay(false);
+        // A successful login always means the account exists; registrationStatus tells the FE
+        // whether onboarding actually finished (a password can be set as early as the first
+        // /register call, so a login can succeed well before pet selection/unlock-potential).
+        response.setAlreadyExistsUser(true);
+        response.setRegistrationStatus(registrationProgressService.currentStatusOrDone(user.getEmail()).name());
         return ResponseEntity.ok(response);
     }
 }
