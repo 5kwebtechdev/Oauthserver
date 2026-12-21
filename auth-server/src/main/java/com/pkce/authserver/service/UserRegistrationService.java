@@ -491,6 +491,22 @@ public class UserRegistrationService {
             changed = true;
         }
 
+        // The account's very first /register call (the one that creates the User row) is the only
+        // other place a password gets stored (see the newly-created-user branch above) - a
+        // password submitted on a later, resumed call (e.g. the "Unlock My Potential" step, which
+        // carries both unlockPotential and password together) was silently dropped here, leaving
+        // UserPassword empty for that account. Login/session-login then 401s with "Incorrect
+        // password" forever, since a null stored hash is treated as a wrong password, not a
+        // missing one. Only sets it when no row exists yet - this never overwrites a password the
+        // user already has.
+        if (request.getPassword() != null && !request.getPassword().isEmpty()
+                && userPasswordRepository.findByUser(existingUser).isEmpty()) {
+            UserPassword userPassword = new UserPassword();
+            userPassword.setUser(existingUser);
+            userPassword.setPassword(passwordEncoder.encode(request.getPassword()));
+            userPasswordRepository.save(userPassword);
+        }
+
         return changed ? userRepository.save(existingUser) : existingUser;
     }
 
