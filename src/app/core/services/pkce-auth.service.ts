@@ -223,7 +223,7 @@ export class PkceAuthService {
     ).pipe(timeout({ first: 20_000 })));
     await this.login(returnUrl);
   }
-  async login(returnUrl = ''): Promise<void> {
+  async login(returnUrl = '', promptForLogin = false): Promise<void> {
     await this.init();
     if (!this.nativeDev && this.error) throw new Error(this.error);
     if (this.nativeDev) {
@@ -237,7 +237,8 @@ export class PkceAuthService {
     this.loggingOut = false;
     this.failedRefreshLogout = undefined;
     this.refreshUncertain = false;
-    this.oauth.initCodeFlow();
+    if (promptForLogin && !this.nativeDev) this.oauth.initCodeFlow('', { prompt: 'login' });
+    else this.oauth.initCodeFlow();
     await flushSecureSession();
   }
   private ensureNativeDiscovery(): Promise<void> {

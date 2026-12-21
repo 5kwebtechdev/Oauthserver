@@ -14,8 +14,9 @@ export class PkceEntryComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     try {
       // Switching from registration to sign-in abandons the previous signup.
-      if (this.route.snapshot.routeConfig?.path === 'login'
-          && this.route.snapshot.queryParamMap.get('from') === 'signup-entry') {
+      const explicitLogin = this.route.snapshot.routeConfig?.path === 'login'
+        && this.route.snapshot.queryParamMap.get('from') === 'signup-entry';
+      if (explicitLogin) {
         const saved = sessionStorage.getItem('pkce_return_url') || '';
         if (/^\/(?:app\/)?(?:(?:signup|login|callback)(?:[/?#]|$)|[?#]|$)/.test(saved)) {
           sessionStorage.removeItem('pkce_return_url');
@@ -24,6 +25,10 @@ export class PkceEntryComponent implements OnInit {
       }
       await this.pkce.init();
       if (this.pkce.error) throw new Error(this.pkce.error);
+      if (explicitLogin && !this.pkce.nativeDev) {
+        await this.pkce.login('', true);
+        return;
+      }
       if (this.pkce.token) {
         const user = this.auth.getUserData();
         // A returning Google account may carry an old/incomplete backend onboarding

@@ -35,9 +35,16 @@ describe('PKCE entry routing', () => {
       sessionStorage.setItem('pkce_return_url', saved);
       sessionStorage.setItem('pkce_social_onboarding_resume', 'true');
       const snapshot = (component as any).route.snapshot;
+      const login = jasmine.createSpy().and.resolveTo();
+      (component as any).pkce.login = login;
       snapshot.routeConfig.path = 'login';
       snapshot.queryParamMap.get = (key: string) => key === 'from' ? 'signup-entry' : null;
       await component.ngOnInit();
+      expect(login).toHaveBeenCalledOnceWith('', true);
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      snapshot.routeConfig.path = 'callback';
+      await component.ngOnInit();
+      expect(login).toHaveBeenCalledTimes(1);
       expect(onboarding.getResumeNavigation).not.toHaveBeenCalled();
       expect(router.navigateByUrl).toHaveBeenCalledOnceWith(
         saved === '/parent-account' ? saved : '/authed/child-home'

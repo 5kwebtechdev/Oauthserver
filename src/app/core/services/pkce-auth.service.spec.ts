@@ -241,6 +241,10 @@ describe('PKCE session bridge', () => {
       { withCredentials: true, params: { client_id: environment.oauth.clientId } });
     expect(oauth.initCodeFlow).toHaveBeenCalled();
   });
+  it('requests fresh authentication only for explicit web sign-in', async () => {
+    await service.login('', true);
+    expect(oauth.initCodeFlow).toHaveBeenCalledWith('', { prompt: 'login' });
+  });
   it('rejects an external return URL' , async () => {
     await service.login('//untrusted.example');
     expect(sessionStorage.getItem('pkce_return_url')).toBeNull();
