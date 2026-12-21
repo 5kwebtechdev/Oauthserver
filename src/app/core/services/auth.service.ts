@@ -1069,10 +1069,10 @@ export class AuthService {
       this.syncPetFromUserData(updatedData);
       
       // Keep the cached OAuth milestone current after an acknowledged pet save or unlock.
-      if (registrationStep(data.registrationStatus) && updatedData.id
+      if (registrationStep(data['registrationStatus']) && updatedData.id
           && String(updatedData.id) === localStorage.getItem(this.USER_ID_KEY)
           && localStorage.getItem('superme_oidc_access_token')) {
-        localStorage.setItem('superme_oidc_registrationStatus', JSON.stringify(data.registrationStatus));
+        localStorage.setItem('superme_oidc_registrationStatus', JSON.stringify(data['registrationStatus']));
       }
     } catch (error) {
       console.error('[AuthService] Error updating user data:', error);
