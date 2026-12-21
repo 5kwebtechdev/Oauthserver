@@ -112,6 +112,9 @@ public class SupermeAuthCompatController {
         }
 
         UserResponseDto body = UserResponseMapper.mapUserToDto(result.user());
+        if (result.registrationStatus() != null) {
+            body.setRegistrationStatus(result.registrationStatus().name());
+        }
         return ResponseEntity.status(result.newlyCreated() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
     }
 

@@ -184,6 +184,9 @@ public class RegisterController {
         body.put("redirectTo", sessionLoginHelper.establishSessionAndResolveRedirect(
                 userDetails, httpRequest, httpResponse));
         body.put("newUser", result.newlyCreated());
+        if (result.registrationStatus() != null) {
+            body.put("registrationStatus", result.registrationStatus().name());
+        }
 
         log.info("[register][requestId={}] success: userId={} identifier='{}' newUser={} proof={}",
                 requestId, result.user().getId(), identifier, result.newlyCreated(), proof);

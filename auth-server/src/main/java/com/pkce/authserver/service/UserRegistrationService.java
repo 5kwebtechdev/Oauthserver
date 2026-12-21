@@ -1,6 +1,7 @@
 package com.pkce.authserver.service;
 
 import com.pkce.authserver.config.SupermeProperties;
+import com.pkce.authserver.entity.RegistrationStatus;
 import com.pkce.authserver.entity.ReferralPopupEvent;
 import com.pkce.authserver.entity.ReferralReward;
 import com.pkce.authserver.repository.AvatarRepository;
@@ -61,7 +62,9 @@ import java.util.UUID;
 @Slf4j
 public class UserRegistrationService {
 
-    private static final int ONBOARDING_STEP_COMPLETE = 7;
+    // Not private: SupermeOtpService's sendOtp also needs this to decide whether an in-progress
+    // (not yet fully onboarded) account may still request another OTP to resume registration.
+    public static final int ONBOARDING_STEP_COMPLETE = 7;
     private static final int REFERRAL_BONUS_COINS = 100;
     private static final int PARENT_REGISTRATION_BONUS_COINS = 500;
     private static final int SIGNUP_BONUS_COINS = 10;
@@ -86,6 +89,7 @@ public class UserRegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final SupermeProperties supermeProperties;
     private final JdbcTemplate jdbcTemplate;
+    private final RegistrationProgressService registrationProgressService;
 
     /** Thrown for every rejection a caller can fix, mapped to 400 by RegisterController. */
     public static class RegistrationException extends RuntimeException {
@@ -94,7 +98,7 @@ public class UserRegistrationService {
         }
     }
 
-    public record Result(User user, boolean newlyCreated) {
+    public record Result(User user, boolean newlyCreated, RegistrationStatus registrationStatus) {
     }
 
     /** Whether an account already exists for this email - used before emailing a registration code. */
@@ -119,9 +123,20 @@ public class UserRegistrationService {
             return false;
         }
         String trimmed = identifier.trim();
-        return trimmed.contains("@")
-                ? userRepository.findByEmail(trimmed).isPresent()
-                : !findPhoneMatches(trimmed, countryCode).isEmpty();
+        if (trimmed.contains("@")) {
+            // A row that exists but hasn't reached UNLOCK_POTENTIAL_DONE in registration_progress
+            // is not "taken" for this check - the user is still mid-registration and should be
+            // able to resume via send-otp/register rather than being told to log in instead. Falls
+            // back to onboardingStep only when no progress row exists at all (an account that
+            // predates this table, or one created via a path that never called send-otp).
+            Optional<User> user = userRepository.findByEmail(trimmed);
+            if (user.isEmpty()) {
+                return false;
+            }
+            return registrationProgressService.isFullyDone(trimmed, () -> user.get().getOnboardingStep() != null
+                    && user.get().getOnboardingStep() >= ONBOARDING_STEP_COMPLETE);
+        }
+        return !findPhoneMatches(trimmed, countryCode).isEmpty();
     }
 
     /** True when this phone is owned by an account other than the supplied email account. */
@@ -176,8 +191,9 @@ public class UserRegistrationService {
         User existingUser = emailUser;
 
         if (existingUser != null) {
-            boolean isComplete = existingUser.getOnboardingStep() != null
-                    && existingUser.getOnboardingStep() >= ONBOARDING_STEP_COMPLETE;
+            String email = existingUser.getEmail();
+            boolean isComplete = registrationProgressService.isFullyDone(email, () -> existingUser.getOnboardingStep() != null
+                    && existingUser.getOnboardingStep() >= ONBOARDING_STEP_COMPLETE);
             if (isComplete) {
                 throw new RegistrationException("User already exists with the provided email or phone.");
             }
@@ -187,7 +203,11 @@ public class UserRegistrationService {
             User patched = patchOnboardingProgress(existingUser, request);
             log.info("Resumed onboarding for existing SuperMeApp user {} ({}), step now {}",
                     patched.getId(), patched.getName(), patched.getOnboardingStep());
-            return new Result(patched, false);
+            RegistrationStatus status = statusFor(patched.getPet() != null, request);
+            if (email != null) {
+                status = registrationProgressService.advanceTo(email, status);
+            }
+            return new Result(patched, false, status);
         }
 
         // Username is optional but must be unique when provided.
@@ -311,7 +331,19 @@ public class UserRegistrationService {
                         + "viaReferral={} onboardingStep={}",
                 savedUser.getId(), savedUser.getName(), savedUser.getEmail(), savedUser.getPhone(),
                 relationship, referrer != null, savedUser.getOnboardingStep());
-        return new Result(savedUser, true);
+        RegistrationStatus newStatus = statusFor(savedUser.getPet() != null, request);
+        if (savedUser.getEmail() != null) {
+            newStatus = registrationProgressService.advanceTo(savedUser.getEmail(), newStatus);
+        }
+        return new Result(savedUser, true, newStatus);
+    }
+
+    /** The registration_progress step that a register() call (new or resumed) has just reached. */
+    private static RegistrationStatus statusFor(boolean hasPet, RegisterRequest request) {
+        if (Boolean.TRUE.equals(request.getUnlockPotential())) {
+            return RegistrationStatus.UNLOCK_POTENTIAL_DONE;
+        }
+        return hasPet ? RegistrationStatus.PET_SELECTED : RegistrationStatus.REGISTERED_WITHOUT_PET;
     }
 
     private List<User> findPhoneMatches(String phone, String countryCode) {

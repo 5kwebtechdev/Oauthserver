@@ -31,11 +31,12 @@ public class SupermeOtpCompatController {
 
     @PostMapping("/send-otp")
     public ResponseEntity<OtpResponse> sendOtp(@Valid @RequestBody SendOtpRequest request) {
+        com.pkce.authserver.entity.RegistrationStatus status;
         try {
             // The OTP itself must never leave the server in this response - it is only delivered by
             // the email sent inside sendOtp. Returning it would let anyone read it straight off the
             // API without ever owning the inbox.
-            otpService.sendOtp(request.getEmail());
+            status = otpService.sendOtp(request.getEmail());
         } catch (SupermeOtpService.OtpException e) {
             return ResponseEntity.badRequest().body(OtpResponse.failure(e.getMessage()));
         }
@@ -43,14 +44,18 @@ public class SupermeOtpCompatController {
         OtpResponse response = OtpResponse.success("OTP sent successfully");
         response.setEmail(request.getEmail());
         response.setIdentifierType("EMAIL");
+        response.setRegistrationStatus(status.name());
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/verify-otp")
     public ResponseEntity<OtpResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         try {
-            otpService.verifyOtp(request.getEmail(), request.getOtp());
-            return ResponseEntity.ok(OtpResponse.success("OTP verified successfully", 4));
+            com.pkce.authserver.entity.RegistrationStatus status =
+                    otpService.verifyOtp(request.getEmail(), request.getOtp());
+            OtpResponse response = OtpResponse.success("OTP verified successfully", 4);
+            response.setRegistrationStatus(status.name());
+            return ResponseEntity.ok(response);
         } catch (SupermeOtpService.OtpException e) {
             return ResponseEntity.badRequest().body(OtpResponse.failure(e.getMessage()));
         }
