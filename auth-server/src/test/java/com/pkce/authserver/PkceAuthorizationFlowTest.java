@@ -101,6 +101,9 @@ class PkceAuthorizationFlowTest {
     void setUp() {
         when(turnstileVerificationService.isConfigured()).thenReturn(true);
         when(turnstileVerificationService.verify(nullable(String.class), anyString())).thenReturn(true);
+        when(turnstileVerificationService.verifyDetailed(nullable(String.class), anyString()))
+                .thenReturn(new TurnstileVerificationService.VerificationResult(
+                        TurnstileVerificationService.Outcome.SUCCESS, java.util.List.of()));
         baseUrl = "http://localhost:" + port;
         http = HttpClient.newBuilder()
                 .cookieHandler(new CookieManager())

@@ -241,7 +241,10 @@ public class LoginPageController {
         String turnstileWidget = turnstileSiteKey.isBlank()
                 ? ""
                 : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
-                    + "\" data-callback=\"onTurnstileVerified\"></div>";
+                    + "\" data-callback=\"onTurnstileVerified\" data-expired-callback=\"onTurnstileExpired\""
+                    // Cloudflare's own auto-refresh: fetches a fresh token in place when the
+                    // current one expires, with no page reload and no hand-rolled retry logic.
+                    + " data-refresh-expired=\"auto\"></div>";
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -1016,6 +1019,16 @@ public class LoginPageController {
                             }
                           }
 
+                          // data-refresh-expired="auto" already fetches a fresh token in place
+                          // with no reload - this just re-locks Google sign-in until that fresh
+                          // token arrives and onTurnstileVerified fires again.
+                          function onTurnstileExpired() {
+                            var control = document.querySelector('.google-signin-control');
+                            if (control) {
+                              control.setAttribute('inert', '');
+                            }
+                          }
+
                           function renderGoogleButton() {
                             var gBtnContainer = document.getElementById('google-signin-button');
                             if (!gBtnContainer || typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
@@ -1072,6 +1085,23 @@ public class LoginPageController {
                                 this.innerHTML = showing ? eyeOffSvg : eyeOpenSvg;
                               });
                             }
+
+                            // Guards against a double-click or an impatient re-submit firing a
+                            // second /login POST before the first one's redirect lands - without
+                            // this, the Turnstile token from the first submit can get consumed by
+                            // Cloudflare and the second submit comes back as a confusing
+                            // "timeout-or-duplicate" captcha failure for what the user experienced
+                            // as one single click.
+                            var signinForm = document.querySelector('.form-signin');
+                            if (signinForm) {
+                              signinForm.addEventListener('submit', function () {
+                                var submitBtn = signinForm.querySelector('button[type="submit"]');
+                                if (submitBtn) {
+                                  submitBtn.disabled = true;
+                                  submitBtn.textContent = 'Logging in...';
+                                }
+                              });
+                            }
                           };
                         </script>
                         </main>
@@ -1081,7 +1111,7 @@ public class LoginPageController {
                     googleIdentityScript,
                     hasError ? "<div class=\"alert alert-danger\">Invalid email or password.</div>" : "",
                     loggedOut ? "<div class=\"alert alert-success\">You have been signed out.</div>" : "",
-                    captchaFailed ? "<div class=\"alert alert-danger\">Captcha verification failed - please try again.</div>" : "",
+                    captchaMessage(request.getParameter("captcha")),
                     adminAccountSwitch ? "<div class=\"alert alert-info\" role=\"status\">This browser is signed in to SuperMe Admin. Enter your SuperMeApp account credentials to continue.</div>" : "",
                     csrfToken.getParameterName(),
                     csrfToken.getToken(),
@@ -1151,7 +1181,10 @@ public class LoginPageController {
         // SuperMeApp page's own behavior.
         String turnstileWidget = turnstileSiteKey.isBlank()
                 ? ""
-                : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey + "\"></div>";
+                // Cloudflare's own auto-refresh for an expired token - see the SuperMeApp page's
+                // widget above for the full reasoning.
+                : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
+                    + "\" data-refresh-expired=\"auto\"></div>";
 
         response.setContentType("text/html;charset=UTF-8");
         try (PrintWriter writer = response.getWriter()) {
@@ -1276,6 +1309,17 @@ public class LoginPageController {
                               if (!value || value.indexOf('@') === -1) { showBanner('', false); return; }
                               debounceTimer = setTimeout(function () { detectRole(value); }, 450);
                             });
+
+                            var adminForm = document.querySelector('form[action="login"]');
+                            if (adminForm) {
+                              adminForm.addEventListener('submit', function () {
+                                var submitBtn = adminForm.querySelector('button[type="submit"]');
+                                if (submitBtn) {
+                                  submitBtn.disabled = true;
+                                  submitBtn.textContent = 'Logging in...';
+                                }
+                              });
+                            }
                           })();
                         </script>
                       </body>
@@ -1285,7 +1329,7 @@ public class LoginPageController {
                     appAccountSwitch ? "<div class=\"alert alert-info\" role=\"status\">This browser is signed in to SuperMeApp. Enter your SuperMe Admin credentials to continue.</div>" : "",
                     hasError ? "<div class=\"alert alert-danger\">Invalid email or password.</div>" : "",
                     loggedOut ? "<div class=\"alert alert-success\">You have been signed out.</div>" : "",
-                    captchaFailed ? "<div class=\"alert alert-danger\">Captcha verification failed - please try again.</div>" : "",
+                    captchaMessage(request.getParameter("captcha")),
                     csrfToken.getParameterName(),
                     csrfToken.getToken(),
                     pageForgotUrl,
@@ -1293,5 +1337,23 @@ public class LoginPageController {
                     businessApiUrl
             ));
         }
+    }
+
+    /**
+     * Turns the ?captcha= value TurnstileLoginFilter redirects with into a message that
+     * actually matches what happened, instead of one generic "captcha failed" for an expired
+     * token, a Cloudflare rejection and a connectivity timeout alike. Absent/null means no
+     * captcha-specific failure occurred (e.g. a plain bad-password error).
+     */
+    private static String captchaMessage(String captchaParam) {
+        if (captchaParam == null) {
+            return "";
+        }
+        return switch (captchaParam) {
+            case "expired" -> "<div class=\"alert alert-danger\">Verification expired - please try again.</div>";
+            case "missing" -> "<div class=\"alert alert-danger\">Please complete the human verification check.</div>";
+            case "network" -> "<div class=\"alert alert-danger\">Could not verify you're human right now - please try again.</div>";
+            default -> "<div class=\"alert alert-danger\">Captcha verification failed - please try again.</div>";
+        };
     }
 }
