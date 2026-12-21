@@ -31,6 +31,11 @@ public class LoginResponse {
     private List<Object> roleSwitchNotifications;
     private Boolean firstLoggedForTheDay;
     private String refreshToken;
+    // Additive - OTP_SENT, OTP_VERIFIED, REGISTERED_WITHOUT_PET, PET_SELECTED or
+    // UNLOCK_POTENTIAL_DONE. A login can succeed before onboarding fully finishes (a password can
+    // be set as early as the first /register call), so the FE needs this to know whether to resume
+    // onboarding instead of treating the account as fully set up. See RegistrationStatus.
+    private String registrationStatus;
 
     public LoginResponse(String token, UserDTO user) {
         this.token = token;

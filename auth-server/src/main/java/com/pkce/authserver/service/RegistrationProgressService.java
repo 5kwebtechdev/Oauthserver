@@ -72,4 +72,14 @@ public class RegistrationProgressService {
                 .map(status -> status == RegistrationStatus.UNLOCK_POTENTIAL_DONE)
                 .orElse(true);
     }
+
+    /**
+     * {@link #currentStatus} with the same "no row = already fully registered" default as
+     * {@link #isFullyDone}, for callers (e.g. login) that want a status to report rather than a
+     * yes/no answer.
+     */
+    @Transactional(readOnly = true)
+    public RegistrationStatus currentStatusOrDone(String email) {
+        return currentStatus(email).orElse(RegistrationStatus.UNLOCK_POTENTIAL_DONE);
+    }
 }
