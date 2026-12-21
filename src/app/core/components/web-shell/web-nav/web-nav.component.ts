@@ -19,7 +19,7 @@ interface WebNavItem {
 const CHILD_SELF_NAV_ITEMS: WebNavItem[] = [
   {
     label: 'Learning',
-    link: '/content',
+    link: '/quiz',
     children: [
       { label: 'Quiz', link: '/quiz' },
       { label: 'Article', link: '/article' },

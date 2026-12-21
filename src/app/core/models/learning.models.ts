@@ -77,6 +77,9 @@ export interface Challenge {
     negativeFeedback: string | null;
     negativeFeedbackTryAgain: string | null;
     thumbnailImageUrl: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    image?: string;
     innerImageUrl: string;
     enabled: boolean;
     questions: ChallengeQuestion[];
@@ -118,6 +121,10 @@ export interface Article {
     keywords?: string[] | string | null;
     ageGroup: AgeGroup;
     thumbnailUrl: string;
+    imageUrl?: string;
+    coverImageUrl?: string;
+    heroImageUrl?: string;
+    image?: string;
     content: string;
     timeDuration: TimeDuration;
     status: ArticleStatus;
@@ -126,6 +133,7 @@ export interface Article {
     publishedAt: string | null;
     alreadyRead?: boolean;
     relatedChallenges?: Challenge[];
+    relatedArticles?: Article[] | null;
 }
 
 /**
@@ -137,6 +145,7 @@ export interface LearningCardData {
     title: string;
     description: string;
     image: string;
+    alternateImage?: string;
     coins: number;
     trophy?: number;
     difficulty?: string;

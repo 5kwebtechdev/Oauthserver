@@ -71,7 +71,8 @@
         <article class="parent-learning-row" *ngFor="let item of pagedItems; trackBy: trackByItemId">
           <button type="button" class="parent-learning-row__image" (click)="openItem(item)"
             [attr.aria-label]="'Open ' + item.title">
-            <img *ngIf="hasItemImage(item)" [src]="item.image" [alt]="item.title" (error)="onImageError($event)">
+            <app-img [src]="hasItemImage(item) ? item.image : selectedTab.icon" [alt]="item.title"
+              [fallback]="item.alternateImage" [placeholder]="selectedTab.icon" objectFit="contain"></app-img>
           </button>
           <div class="parent-learning-row__body">
             <span class="parent-learning-row__tag"

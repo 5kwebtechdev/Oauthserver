@@ -505,6 +505,42 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
     this.router.navigate(['/authed/notes']);
   }
 
+  readonly visibleHomeSections = new Set<string>();
+  private homeSectionObserver?: IntersectionObserver;
+  private homeEntryFrame = 0;
+  private homeEntryReady = false;
+
+  ngAfterViewChecked(): void {
+    if (this.homeEntryReady || this.homeEntryFrame) return;
+    const dashboard = document.querySelector('app-user-dashboard:not(.ion-page-hidden)');
+    if (!dashboard) return;
+
+    // Wait for Home to paint so daily entry can start while activities load.
+    this.homeEntryFrame = requestAnimationFrame(() => {
+      this.homeEntryFrame = requestAnimationFrame(() => {
+        this.homeEntryFrame = 0;
+        if (dashboard.classList.contains('ion-page-hidden')) return;
+        this.homeEntryReady = true;
+        dashboard.setAttribute('data-home-ready', 'true');
+        window.dispatchEvent(new Event('superme:home-ready'));
+
+        const sections = dashboard.querySelectorAll<HTMLElement>('[data-home-section]');
+        if (typeof IntersectionObserver !== 'function') {
+          sections.forEach(section => this.visibleHomeSections.add(section.dataset['homeSection']!));
+          return;
+        }
+        this.homeSectionObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            this.visibleHomeSections.add((entry.target as HTMLElement).dataset['homeSection']!);
+            this.homeSectionObserver?.unobserve(entry.target);
+          }
+        }, { rootMargin: '160px 0px' });
+        sections.forEach(section => this.homeSectionObserver?.observe(section));
+      });
+    });
+  }
+
   ngOnInit() {
     this.notificationUnread.count$.pipe(takeUntil(this.destroy$)).subscribe(count => this.unreadNotificationCount = count);
     this.notificationNavigation.changed$.pipe(takeUntil(this.destroy$)).subscribe(() => this.refreshUnreadNotificationCount());
@@ -867,17 +903,13 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
             };
           });
 
-          // Completed habits disappear immediately; other habits respect Home's deadline.
+          // Keep every unfinished habit for today's view.
           const now = Date.now();
           habitsData = habitsData.filter((h: any) => {
             const status = (h.status || '').toLowerCase();
-            if (status === 'completed') return false;
-            // Hide card immediately after endTime + 10 minutes
-            if (!this.buttonLogic.homeTiming(h, now).visible) return false;
-            return true;
+            return status !== 'completed' && status !== 'skipped' && this.buttonLogic.homeTiming(h, now).valid;
           })
-          .sort((a: any, b: any) => this.sortByUpcoming(a, b))
-          .slice(0,4);
+          .sort((a: any, b: any) => this.sortByUpcoming(a, b));
 
           this.recentHabits = habitsData;
         }
@@ -920,17 +952,13 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
             };
           });
 
-          // Filter out completed/skipped and items more than 10 min past their endTime
+          // Keep every unfinished task for today's view.
           const nowMs = Date.now();
           tasksData = tasksData.filter((t: any) => {
             const status = (t.status || '').toLowerCase();
-            if (status === 'completed' || status === 'skipped') return false;
-            // Hide card immediately after endTime + 10 minutes
-            if (!this.buttonLogic.homeTiming(t, nowMs).visible) return false;
-            return true;
+            return status !== 'completed' && status !== 'skipped' && this.buttonLogic.homeTiming(t, nowMs).valid;
           })
-          .sort((a: any, b: any) => this.sortByUpcoming(a, b))
-          .slice(0,4);
+          .sort((a: any, b: any) => this.sortByUpcoming(a, b));
 
           this.recentTasks = tasksData;
         }
@@ -986,8 +1014,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
           timetableData = timetableData.filter((e: any) => {
             return e.status !== 'completed';
           })
-          .sort((a: any, b: any) => this.sortByUpcoming(a, b))
-          .slice(0, 4);
+          .sort((a: any, b: any) => this.sortByUpcoming(a, b));
 
           this.recentTimetables = timetableData;
         }
@@ -1619,6 +1646,8 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   // ─────────────────────────────────────────────────────────────────────────────
 
   ngOnDestroy(): void {
+    cancelAnimationFrame(this.homeEntryFrame);
+    this.homeSectionObserver?.disconnect();
     document.body.classList.remove('dashboard-web-view');
     // Unregister from global refresh
     this.refreshService.unregisterRefreshHandler('UserDashboard');

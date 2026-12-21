@@ -148,14 +148,14 @@
                   <div *ngIf="item.type === 'masterclass' || isParentChallenge(item); else openParentItem"
                     class="parent-learning-card-item__media parent-learning-card-item__media--static"
                     [attr.aria-label]="item.title">
-                    <app-img [src]="item.image" [fallback]="getCategoryFallbackImage()" [alt]="item.title"
-                      objectFit="cover"></app-img>
+                    <app-img [src]="item.image || item.alternateImage || getCategoryFallbackImage()" [fallback]="item.alternateImage" [placeholder]="getCategoryFallbackImage()" [alt]="item.title"
+                      objectFit="contain"></app-img>
                   </div>
                   <ng-template #openParentItem>
                     <button type="button" class="parent-learning-card-item__media" (click)="openParentLearningItem(item)"
                       [attr.aria-label]="'Open ' + item.title">
-                      <app-img [src]="item.image" [fallback]="getCategoryFallbackImage()" [alt]="item.title"
-                        objectFit="cover"></app-img>
+                      <app-img [src]="item.image || item.alternateImage || getCategoryFallbackImage()" [fallback]="item.alternateImage" [placeholder]="getCategoryFallbackImage()" [alt]="item.title"
+                        objectFit="contain"></app-img>
                     </button>
                   </ng-template>
                   <div class="parent-learning-card-item__body">
@@ -397,8 +397,8 @@
                   [class.child-learning-item--course]="item.type === 'masterclass'"
                   (click)="openChildLearningItem(item)" [attr.aria-label]="'Open ' + item.title">
                   <span class="child-learning-item__media">
-                    <app-img [src]="item.image" [fallback]="getCategoryFallbackImage()" [alt]="item.title"
-                      objectFit="cover"></app-img>
+                    <app-img [src]="item.image || item.alternateImage || getCategoryFallbackImage()" [fallback]="item.alternateImage" [placeholder]="getCategoryFallbackImage()" [alt]="item.title"
+                      objectFit="contain"></app-img>
                   </span>
                   <span class="child-learning-item__body">
                     <span *ngIf="item.difficulty" class="child-learning-item__difficulty"

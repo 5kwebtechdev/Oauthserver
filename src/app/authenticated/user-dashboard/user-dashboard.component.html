@@ -96,7 +96,7 @@
           <header class="profile-header home-referral-header" role="banner">
             <div class="user-info" role="group" aria-label="User info">
               <div class="user-avatar" aria-hidden="false">
-                <a [routerLink]="['/app','user-profile']" aria-label="Open profile">
+                <a routerLink="/user-profile" aria-label="Open profile">
                   <app-img *ngIf="userAvatarUrl; else avatarInitial"
                     [src]="userAvatarUrl"
                     [alt]="avatarImageName ? avatarImageName : (headerName + ' avatar')"
@@ -163,25 +163,27 @@
         [taskCompletionRate]="taskCompletionRate" [totalHabits]="totalHabits" [totalHabitsCompleted]="totalHabitsCompleted"
         [habitCompletionRate]="habitCompletionRate" [totalTimetables]="totalTimetables"></activity-card>
 
-      <!-- Ad-banner -->
-      <div class="ad-full-bleed">
-        <ad-banner screen="HOME"></ad-banner>
+      <div class="ad-full-bleed" data-home-section="offers">
+        <ad-banner *ngIf="visibleHomeSections.has('offers'); else sectionPlaceholder" screen="HOME"></ad-banner>
       </div>
-
-      <!-- Content Card -->
-      <section class="learning-quest-shell" aria-label="Learning and skills">
-        <learning-section source="/home" [childSelfLearningViewAll]="true"></learning-section>
-        <academy-section class="w-full" [showArticlePreview]="true"></academy-section>
+      <section class="learning-quest-shell" data-home-section="learning" aria-label="Learning and skills">
+        <ng-container *ngIf="visibleHomeSections.has('learning'); else sectionPlaceholder">
+          <learning-section source="/home" [childSelfLearningViewAll]="true"></learning-section>
+          <academy-section class="w-full" [showArticlePreview]="true"></academy-section>
+        </ng-container>
       </section>
-
-      <!-- Tutor card-->
-      <tutor-card style="width: 100%;"></tutor-card>
-
-      <!-- Quick Access (Write Now / Notes / Calendar) -->
-      <quick-access-section class="w-full"></quick-access-section>
-
-      <!-- Reels are available on web, Android and iOS. -->
-      <reel-preview-section class="w-full"></reel-preview-section>
+      <div data-home-section="eduhub">
+        <tutor-card *ngIf="visibleHomeSections.has('eduhub'); else sectionPlaceholder" style="width: 100%;"></tutor-card>
+      </div>
+      <div data-home-section="quick-access">
+        <quick-access-section *ngIf="visibleHomeSections.has('quick-access'); else sectionPlaceholder" class="w-full"></quick-access-section>
+      </div>
+      <div data-home-section="reels">
+        <reel-preview-section *ngIf="visibleHomeSections.has('reels'); else sectionPlaceholder" class="w-full"></reel-preview-section>
+      </div>
+      <ng-template #sectionPlaceholder>
+        <div class="home-section-placeholder" aria-hidden="true"></div>
+      </ng-template>
 
     </div>
   </div>

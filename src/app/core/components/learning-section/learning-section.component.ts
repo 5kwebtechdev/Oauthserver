@@ -703,7 +703,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
         ::ng-deep learning-card .media .sk-img,
         ::ng-deep learning-card .media app-img,
         ::ng-deep learning-card .media app-img img {
-          object-fit: cover !important;
+          object-fit: contain !important;
           object-position: center;
         }
 
@@ -884,8 +884,16 @@ import { AuthService } from 'src/app/core/services/auth.service';
         }
 
         learning-card {
+          position: relative;
           flex: none;
           aspect-ratio: 175 / 104;
+        }
+
+        // Carry the carousel height through the nested card hosts to the image.
+        ::ng-deep learning-card > learning-article-card,
+        ::ng-deep learning-card > learning-challenge-card {
+          position: absolute;
+          inset: 0;
         }
 
         ::ng-deep learning-card .card-root,
@@ -907,7 +915,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
         }
 
         ::ng-deep learning-card .media .sk-img {
-          object-fit: cover !important;
+          object-fit: contain !important;
           object-position: center;
         }
 
@@ -1423,7 +1431,9 @@ export class LearningSectionComponent implements OnInit, OnChanges, AfterViewIni
       : this.childSelfLearningViewAll
         // Child/Self Home's "Start Curious, Play, Conquer!" rail is a quiz
         // discovery surface. Do not mix article or puzzle cards into it.
-        ? this.learningService.fetchLearningPage('QUIZ', 0, 'PENDING', '', scopedAge ?? this.authService.getCurrentUserAge(), 3)
+        ? this.learningService.fetchLearningPage('QUIZ', 0, 'PENDING', '', scopedAge ?? this.authService.getCurrentUserAge(),
+            typeof window !== 'undefined' && !document.documentElement.classList.contains('plt-capacitor')
+              && window.matchMedia('(min-width: 769px)').matches ? 6 : 3)
             .pipe(map(page => page.items))
       : forkJoin([
           this.learningService.fetchQuizCards(true, scopedUserId, scopedAge),

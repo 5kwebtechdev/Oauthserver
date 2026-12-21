@@ -87,6 +87,12 @@ export class PetMessageApiService {
     return strict ? request : request.pipe(catchError(() => of({ message: '', hasOverlay: false, overlayType: 'NONE' as ApiOverlayType })));
   }
 
+  getEntryMoodStatus(): Observable<{ moodSetCountToday?: number }[]> {
+    return this.http.get<{ moodSetCountToday?: number }[]>(`${this.base}/vibes/display`, {
+      headers: this.headers().set('X-Skip-Profile-Selector', 'true').set('x-skip-loading', '1'),
+    });
+  }
+
   /** Atomically reserve a daily/streak reward for this account before displaying it. */
   claimRewardOverlay(eventId: string | number): Observable<RewardOverlayClaimResponse> {
     return this.http.post<RewardOverlayClaimResponse>(`${this.base}/pet-message/home/overlay/claim`, null, {

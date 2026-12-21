@@ -12,24 +12,14 @@ const CURRENT_LOCATION_OPTION = '__current_location__';
 
 @Injectable({ providedIn: 'root' })
 export class EduHubCityService {
-  private homePreview = false;
-
-  static forHomePreview(): EduHubCityService {
-    const service = new EduHubCityService();
-    service.homePreview = true;
-    service.automaticCity = '';
-    service.automaticSource = null;
-    service.citySubject.next('');
-    service.stateSubject.next('');
-    service.countrySubject.next('IN');
-    return service;
-  }
+  // Home and cached Ionic directory pages can resolve concurrently.
+  locationRevision = 0;
 
   private automaticCity = this.readAutomaticLocation()?.city || '';
   private automaticSource: 'device' | 'ip' | 'default' | null = this.readAutomaticLocation()?.source || null;
   private readonly citySubject = new BehaviorSubject<string>(this.readCity());
   readonly city$ = this.citySubject.asObservable();
-  private readonly stateSubject = new BehaviorSubject<string>(this.readState() || (this.hasSavedCity() ? '' : 'Maharashtra'));
+  private readonly stateSubject = new BehaviorSubject<string>(this.readAutomaticLocation()?.state ?? this.readState());
   readonly state$ = this.stateSubject.asObservable();
   private readonly locationSubject = new BehaviorSubject<void>(undefined);
   readonly location$ = this.locationSubject.asObservable();
@@ -41,7 +31,7 @@ export class EduHubCityService {
   selectCountry(country: string, city: string): void {
     const code = country === ALL_EDUHUB_LOCATIONS ? country : String(country || '').trim().toUpperCase();
     if (code !== ALL_EDUHUB_LOCATIONS && !/^[A-Z]{2}$/.test(code)) return;
-    const sameCity = !this.state && city === this.citySubject.value;
+    const sameCity = !this.isAutomaticLocation && !this.state && city === this.citySubject.value;
     this.countrySubject.next(code);
     try { localStorage.setItem('superme_eduhub_country', code); } catch {}
     this.selectCity(city);
@@ -65,9 +55,6 @@ export class EduHubCityService {
   get isAutomaticLocation(): boolean { return this.automaticSource !== null; }
 
   get filter(): { city?: string; state?: string } {
-    if (this.homePreview && this.automaticCity) {
-      return { city: this.automaticCity, ...(this.state ? { state: this.state } : {}) };
-    }
     return this.state
       ? { state: this.state, ...(this.isAutomaticLocation && this.automaticCity ? { city: this.automaticCity } : {}) }
       : this.city ? { city: this.city } : {};
@@ -98,29 +85,20 @@ export class EduHubCityService {
   selectState(state: string): void {
     const nextState = String(state || '').trim();
     if (!nextState) return;
+    this.locationRevision++;
     const wasAutomatic = this.automaticSource !== null;
     this.automaticSource = null;
     this.automaticCity = '';
     try { sessionStorage.removeItem(EDUHUB_AUTO_LOCATION_KEY); } catch {}
-    if (nextState === this.state) {
-      if (wasAutomatic) this.locationSubject.next();
-      return;
-    }
+    if (nextState === this.state && !wasAutomatic) return;
     this.stateSubject.next(nextState);
     try { localStorage.setItem(EDUHUB_STATE_STORAGE_KEY, nextState); } catch {}
     this.locationSubject.next();
   }
 
   applyResolvedLocation(location: { city: string; state: string; source: 'device' | 'ip' | 'default'; country?: string }): void {
-    if (this.homePreview) {
-      if (location.source === 'default' || !location.city?.trim()) return;
-      this.automaticCity = location.city.trim();
-      this.automaticSource = location.source;
-      this.stateSubject.next(location.state.trim());
-      if (location.country && /^[A-Z]{2}$/.test(location.country)) this.countrySubject.next(location.country);
-      this.locationSubject.next();
-      return;
-    }
+    if (location.source === 'default' || (!location.city?.trim() && !location.state?.trim())) return;
+    this.locationRevision++;
     if (location.country && /^[A-Z]{2}$/.test(location.country)) {
       this.countrySubject.next(location.country);
       try { localStorage.setItem('superme_eduhub_country', location.country); } catch {}
@@ -128,20 +106,22 @@ export class EduHubCityService {
     this.automaticCity = String(location.city || '').trim();
     this.automaticSource = location.source;
     const state = String(location.state || '').trim();
-    if (state) {
-      try { sessionStorage.setItem(EDUHUB_AUTO_LOCATION_KEY, JSON.stringify({ city: this.automaticCity, state, source: location.source })); } catch {}
-      this.stateSubject.next(state);
-      try { localStorage.setItem(EDUHUB_STATE_STORAGE_KEY, state); } catch {}
-      this.locationSubject.next();
-    }
+    try {
+      sessionStorage.setItem(EDUHUB_AUTO_LOCATION_KEY, JSON.stringify({ city: this.automaticCity, state, source: location.source }));
+      localStorage.removeItem(EDUHUB_CITY_STORAGE_KEY);
+      localStorage.removeItem(EDUHUB_STATE_STORAGE_KEY);
+    } catch {}
+    this.stateSubject.next(state);
+    this.locationSubject.next();
   }
 
   selectCity(city: string): void {
     const nextCity = String(city || '').trim();
     // The selector action is not a city and must never become persisted
     // filter state. It can otherwise make every real tutor fail matching.
-    if (!nextCity || this.isCurrentLocationAction(nextCity) || (!this.state && nextCity === this.citySubject.value)) return;
+    if (!nextCity || this.isCurrentLocationAction(nextCity) || (!this.isAutomaticLocation && !this.state && nextCity === this.citySubject.value)) return;
 
+    this.locationRevision++;
     this.citySubject.next(nextCity);
     this.automaticSource = null;
     this.automaticCity = '';
@@ -174,9 +154,9 @@ export class EduHubCityService {
       const savedCity = localStorage.getItem(EDUHUB_CITY_STORAGE_KEY)?.trim();
       if (savedCity && !this.isCurrentLocationAction(savedCity)) return savedCity;
       if (savedCity) localStorage.removeItem(EDUHUB_CITY_STORAGE_KEY);
-      return 'Mumbai';
+      return '';
     } catch {
-      return 'Mumbai';
+      return '';
     }
   }
 
@@ -185,11 +165,11 @@ export class EduHubCityService {
     catch { return ''; }
   }
 
-  private readAutomaticLocation(): { city: string; source: 'device' | 'ip' | 'default' } | null {
+  private readAutomaticLocation(): { city: string; state: string; source: 'device' | 'ip' | 'default' } | null {
     try {
       const location = JSON.parse(sessionStorage.getItem(EDUHUB_AUTO_LOCATION_KEY) || 'null');
-      return location?.state && location.state === this.readState() && location?.city
-        && ['device', 'ip', 'default'].includes(location.source) ? location : null;
+      return typeof location?.state === 'string' && (!this.readState() || location.state === this.readState()) && (location.city || location.state)
+        && ['device', 'ip'].includes(location.source) ? location : null;
     } catch { return null; }
   }
 

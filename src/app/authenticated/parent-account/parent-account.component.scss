@@ -1050,29 +1050,26 @@ button {
 
   &__legend {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 16px;
-    overflow-x: auto;
+    gap: 6px 12px;
     color: #6b656a;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
 
     span {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      flex: 0 0 auto;
+      min-width: 0;
+      max-width: 100%;
       font-size: 13px;
       font-weight: 600;
+      overflow-wrap: anywhere;
     }
 
     i {
       width: 12px;
       height: 12px;
+      flex: 0 0 12px;
       border-radius: 50%;
     }
   }
@@ -1445,12 +1442,14 @@ button {
 
   &__actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 4px;
+    overflow-x: auto;
 
     button {
       display: inline-flex;
+      flex: 0 0 auto;
       align-items: center;
       justify-content: center;
       gap: 2px;
@@ -1902,10 +1901,6 @@ button {
   .metric__ring {
     width: clamp(52px, 16vw, 60px);
     height: clamp(52px, 16vw, 60px);
-  }
-
-  .mood-balance__legend {
-    justify-content: flex-start;
   }
 
   .message-composer-backdrop {
@@ -2824,7 +2819,7 @@ button {
       font: 800 13px/1.4 var(--font-sans); white-space: nowrap;
     }
   }
-  .notification-button, .parent-refer-button {
+  .notification-button, .parent-refer-button, .parent-badges-button {
     display: grid; place-items: center; width: 32px; height: 32px;
     flex: 0 0 32px; padding: 0; border: 1px solid transparent; border-radius: 50%;
     background: linear-gradient(#fff, #fff) padding-box,
@@ -2850,7 +2845,7 @@ button {
       font: 700 9px/1 var(--font-sans, 'Nunito', sans-serif);
     }
   }
-  .parent-refer-button:focus-visible { outline: 2px solid #432477; outline-offset: 3px; }
+  .parent-refer-button:focus-visible, .parent-badges-button:focus-visible { outline: 2px solid #432477; outline-offset: 3px; }
 }
 @media (max-width: 767.98px) {
   :host .child-switcher__rail {

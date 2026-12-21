@@ -1,3 +1,4 @@
+import { SkeletonImageComponent } from '../../skeleton-image/skeleton-image.component';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
 import { CommonModule, Location } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
@@ -24,7 +25,7 @@ interface ParentLearningTab {
 @Component({
   selector: 'app-parent-learning-listing',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonicModule, FooterComponent],
+  imports: [CommonModule, FormsModule, IonicModule, FooterComponent, SkeletonImageComponent],
   templateUrl: './parent-learning-listing.component.html',
   styleUrls: ['./parent-learning-listing.component.scss']
 })
@@ -88,6 +89,14 @@ export class ParentLearningListingComponent implements OnInit, OnDestroy {
       this.loadedCategories.delete('blogs');
       if (this.selectedCategory === 'blogs') this.loadSelectedCategory(true);
     });
+    this.learningService.challengeCompleted$.pipe(takeUntil(this.destroy$)).subscribe(userId => {
+      if (String(this.parentUserId) !== userId) return;
+      this.loadedCategories.delete('quizzes');
+      if (this.selectedCategory === 'quizzes') {
+        this.keepPageInRange();
+        this.loadSelectedCategory(true);
+      }
+    });
     this.loadSelectedCategory();
   }
 
@@ -110,7 +119,9 @@ export class ParentLearningListingComponent implements OnInit, OnDestroy {
 
   get filteredItems(): LearningCardData[] {
     const query = this.searchQuery.trim().toLowerCase();
-    const items = this.itemsByCategory[this.selectedCategory];
+    const items = this.selectedCategory === 'quizzes'
+      ? this.itemsByCategory.quizzes.filter(item => !this.isCompletedQuiz(item))
+      : this.itemsByCategory.blogs;
     if (!query) return items;
 
     return items.filter(item => {
@@ -280,12 +291,22 @@ export class ParentLearningListingComponent implements OnInit, OnDestroy {
     return !!image && !image.includes('Flux_Dev_a_surreal');
   }
 
-  onImageError(event: Event): void {
-    (event.target as HTMLImageElement).style.display = 'none';
-  }
-
   trackByItemId(index: number, item: LearningCardData): number | string {
     return item.id ?? index;
+  }
+
+  private isCompletedQuiz(item: LearningCardData): boolean {
+    const progress = item.rawData as {
+      userLearningStatus?: string;
+      progressStatus?: string;
+      completed?: boolean;
+      isCompleted?: boolean;
+      attempted?: boolean;
+    } | undefined;
+    const status = String(progress?.userLearningStatus || progress?.progressStatus || '').trim().toUpperCase();
+    return status === 'COMPLETED' || status === 'ATTEMPTED'
+      || progress?.completed === true || progress?.isCompleted === true || progress?.attempted === true
+      || this.learningService.hasLocallyCompletedChallenge(Number(item.id), this.parentUserId);
   }
 
   private getCategoryRequest(category: ParentLearningCategory): Observable<LearningCardData[]> {

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { SupermeButtonComponent } from 'src/app/core/components/superme-button/superme-button.component';
@@ -13,20 +13,16 @@ import { SkeletonImageComponent } from '../../skeleton-image/skeleton-image.comp
     standalone: true,
     imports: [CommonModule, SupermeButtonComponent, SkeletonImageComponent]
 })
-export class LearningArticleCardComponent implements OnChanges {
+export class LearningArticleCardComponent {
     @Input() item!: LearningCardData;
     @Input() index: number = 0;
     @Input() source?: string;
     @Input() forUserId: string | number | null = null;
     @Output() cardClick = new EventEmitter<{ item: LearningCardData; index: number }>();
 
-    constructor(private router: Router) { }
+    readonly placeholderImage = 'assets/figma/parent-insights/lesson.webp';
 
-    ngOnChanges(changes: SimpleChanges) {
-        if (changes['item'] && this.item) {
-            console.log('LearningArticleCard - item.id=', this.item.id, 'tags=', this.item.tags, 'coins=', this.item.coins);
-        }
-    }
+    constructor(private router: Router) { }
 
     onCardClick() {
         this.cardClick.emit({ item: this.item, index: this.index });

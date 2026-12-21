@@ -30,7 +30,7 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
   pickerKind: 'country' | 'city' = 'city';
   get country() { return LOCATION_COUNTRIES.find(item => item.code === this.cityService.country) || LOCATION_COUNTRIES[0]; }
   get allCountries(): boolean { return this.cityService.country === ALL_EDUHUB_LOCATIONS; }
-  get displayedCity(): string { return this.cityService.allCities ? 'All' : this.cityService.resolvedCity || this.cityService.city || ''; }
+  get displayedCity(): string { return this.cityService.allCities ? 'All' : this.cityService.resolvedCity || this.cityService.city || this.cityService.state || ''; }
   get pickerTitle(): string { return this.pickerKind === 'country' ? 'Select country' : 'Select city'; }
   get pickerSelected(): string {
     return this.pickerKind === 'country' ? this.cityService.country :
@@ -44,8 +44,8 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     if (countries.some(country => country.code === 'IN')) {
       for (const group of Object.values(INDIA_STATES)) cities.push(...group);
     }
-    if (this.displayedCity && !this.cityService.allCities) cities.push(this.displayedCity);
-    return [all, ...[...new Set(cities)].sort((a, b) => a.localeCompare(b)).map(value => ({ value, label: value }))];
+    if (this.cityService.city && !this.cityService.allCities) cities.push(this.displayedCity);
+    return [{ value: CURRENT_LOCATION_OPTION, label: 'Use current location' }, all, ...[...new Set(cities)].sort((a, b) => a.localeCompare(b)).map(value => ({ value, label: value }))];
   }
   openPicker(kind: 'country' | 'city'): void {
     this.pickerKind = kind;
@@ -54,6 +54,11 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     this.picker?.open(frame);
   }
   pickLocation(value: string): void {
+    if (value === CURRENT_LOCATION_OPTION) {
+      void this.picker?.close();
+      void this.useCurrentLocation();
+      return;
+    }
     this.manualSelectionVersion++;
     if (this.pickerKind === 'country') {
       const country = LOCATION_COUNTRIES.find(item => item.code === value);
@@ -93,7 +98,7 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     }));
 
     if (this.automaticOnly) {
-      void this.resolveHomeLocation();
+      if (!this.cityService.hasSavedCity() && !this.cityService.hasSavedState()) void this.resolveHomeLocation();
       return;
     }
 
@@ -105,11 +110,11 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
     const routeCountry = this.route.snapshot.queryParamMap.get('country');
     const country = LOCATION_COUNTRIES.find(item => item.code === routeCountry);
     if (routeCountry === ALL_EDUHUB_LOCATIONS) this.cityService.selectCountry(routeCountry, routeCity || ALL_EDUHUB_LOCATIONS);
-    if (country && country.code !== this.cityService.country) this.cityService.selectCountry(country.code, routeCity || country.cities[0]);
+    if (country && country.code !== this.cityService.country) this.cityService.selectCountry(country.code, routeCity || ALL_EDUHUB_LOCATIONS);
     if (routeCity && routeCity !== this.cityService.city) this.cityService.selectCity(routeCity);
     const canonicalRouteState = this.canonicalState(routeState);
     if (canonicalRouteState && canonicalRouteState !== this.cityService.state) this.cityService.selectState(canonicalRouteState);
-    if (!routeCity && !routeState && !this.cityService.hasSavedCity() && !this.cityService.hasSavedState() && !this.wasLocationPromptedThisSession()) {
+    if (!routeCity && !routeState && !this.cityService.hasSavedCity() && !this.cityService.hasSavedState() && !this.cityService.isAutomaticLocation && !this.wasLocationPromptedThisSession()) {
       this.markLocationPromptedThisSession();
       void this.useCurrentLocation();
     }
@@ -136,24 +141,51 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
 
   private async resolveHomeLocation(): Promise<void> {
     const version = this.manualSelectionVersion;
+    const revision = this.cityService.locationRevision;
     try {
-      const position = await this.locationService.getCurrentPosition();
-      if (version !== this.manualSelectionVersion) return;
-      const location = await firstValueFrom(this.locationApi.resolve({
-        lat: position.coords.latitude,
-        lng: position.coords.longitude
-      }));
-      if (version === this.manualSelectionVersion && location.source !== 'default' && location.city?.trim()) {
-        this.applyResolvedLocation(location);
+      const {coords} = await this.locationService.getCurrentPosition();
+      if (revision !== this.cityService.locationRevision || version !== this.manualSelectionVersion) return;
+      const lat = coords.latitude, lng = coords.longitude;
+      const result = await firstValueFrom(this.locationApi.resolve({lat, lng})).catch(() => null);
+      if (revision !== this.cityService.locationRevision || version !== this.manualSelectionVersion) return;
+      const location = result?.source === 'default' ? null : result;
+      const raw = location?.countryCode?.trim() || location?.country?.trim() || '';
+      const match = LOCATION_COUNTRIES.find(item => [item.code, item.name, item.shortName].some(v => v?.toLowerCase() === raw.toLowerCase()));
+      if (location?.state?.trim()) {
+        this.applyResolvedLocation({...location, country: raw});
+        return;
+      }
+      if (!location?.city && coords.accuracy <= 10000) {
+        // Use the nearby state only, never infer a specific town.
+        const response = await fetch(new URL('assets/edu-states-v1.json', document.baseURI));
+        if (!response.ok) return;
+        const {cities}: {cities: [number,number,string,string][]} = await response.json();
+        if (revision !== this.cityService.locationRevision || version !== this.manualSelectionVersion) return;
+        const scale = Math.cos(lat * Math.PI / 180);
+        let best = 15 ** 2;
+        let nearest: { state: string; country: string } | undefined;
+        for (const [y,x,code,name] of cities) {
+          if (Math.abs(y-lat) > 0.14 || (match && match.code !== code)) continue;
+          const distance = ((y-lat)*111)**2 + ((x-lng)*111*scale)**2;
+          if (distance >= best) continue;
+          best = distance;
+          nearest = { country: code, state: name };
+        }
+        if (nearest) this.cityService.applyResolvedLocation({...nearest, city: '', source: 'device'});
+      } else if (location?.city) {
+        this.applyResolvedLocation({...location, country: raw});
       }
     } catch {
-      // Keep the Home preview unfiltered when the device location is unavailable.
+      // Device position or local lookup unavailable. Keep the directory country.
+    } finally {
+      if (version === this.manualSelectionVersion) this.cdr.markForCheck();
     }
   }
 
   async useCurrentLocation(): Promise<void> {
     if (this.isDetectingLocation) return;
 
+    const revision = this.cityService.locationRevision;
     const selectionVersion = this.manualSelectionVersion;
     this.isDetectingLocation = true;
     this.locationMessage = 'Detecting current location…';
@@ -168,15 +200,10 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
         // The backend resolves the request IP when device coordinates are unavailable.
       }
       const location = await firstValueFrom(this.locationApi.resolve(coordinates));
-      if (selectionVersion !== this.manualSelectionVersion) return;
+      if (revision !== this.cityService.locationRevision || selectionVersion !== this.manualSelectionVersion) return;
       this.applyResolvedLocation(location);
-    } catch (error) {
-      console.warn('[EduHubCitySelector] Location resolution unavailable:', error);
-      if (selectionVersion === this.manualSelectionVersion) {
-        this.cityService.applyResolvedLocation({ city: 'Mumbai', state: 'Maharashtra', source: 'default', country: 'IN' });
-        this.syncRouteLocation();
-        this.locationMessage = 'Showing Maharashtra, India (default location).';
-      }
+    } catch {
+      if (selectionVersion === this.manualSelectionVersion) this.locationMessage = 'Location unavailable. Select a city.';
     } finally {
       this.isDetectingLocation = false;
       this.cdr.markForCheck();
@@ -184,23 +211,27 @@ export class EduHubCitySelectorComponent implements OnInit, OnDestroy {
   }
 
   private applyResolvedLocation(location: EduHubResolvedLocation): void {
+    if (!location || location.source === 'default' || (!location.city && !location.state)) {
+      this.locationMessage = 'Location unavailable. Select a city.';
+      return;
+    }
     const state = this.canonicalState(location.state);
     const country = LOCATION_COUNTRIES.find(item => [item.name, item.code, item.shortName].some(value => value.toLowerCase() === location.country.toLowerCase()));
     this.cityService.applyResolvedLocation({
       city: location.city,
       country: country?.code || this.cityService.country,
-      state: state || location.state || (this.automaticOnly ? '' : 'Maharashtra'),
+      state: state || location.state || '',
       source: location.source
     });
     this.syncRouteLocation();
-    this.locationMessage = `${location.city}, ${location.state}, ${location.country} (${location.source} location)`;
+    this.locationMessage = `${[location.city, location.state, location.country].filter(Boolean).join(', ')} (${location.source} location)`;
   }
 
   private syncRouteLocation(): void {
     if (this.automaticOnly) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { country: this.cityService.country, city: this.cityService.allCities ? ALL_EDUHUB_LOCATIONS : this.cityService.city || this.displayedCity || null, state: null },
+      queryParams: { country: this.cityService.country, city: this.cityService.allCities ? ALL_EDUHUB_LOCATIONS : this.cityService.city || null, state: this.cityService.city ? null : this.cityService.state || null },
       queryParamsHandling: 'merge',
       replaceUrl: true
     });

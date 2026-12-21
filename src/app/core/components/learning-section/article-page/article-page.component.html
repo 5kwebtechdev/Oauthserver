@@ -24,26 +24,25 @@
           <p *ngIf="article.description">{{ article.description }}</p>
         </div>
 
-        <div class="learning-details-byline">
-          <span class="learning-details-byline__avatar" *ngIf="articleAuthorName">
-            <img [src]="articleAuthorImage" [alt]="articleAuthorName" (error)="useAuthorFallback($event)">
-          </span>
-
-          <span class="learning-details-byline__author" *ngIf="articleAuthorName">
-            <small>Published By</small>
-            <strong>{{ articleAuthorName }}</strong>
-          </span>
-
-          <span class="learning-details-byline__meta" *ngIf="articleReadTime || articlePublishedDate">
-            <span *ngIf="articleReadTime">
+        <div class="learning-details-byline" *ngIf="articleAuthorName || articleReadTime || articlePublishedDate">
+          <div class="learning-details-byline__author">
+            <ng-container *ngIf="articleAuthorName">
+              <small>Published By</small>
+              <strong>{{ articleAuthorName }}</strong>
+            </ng-container>
+            <span class="learning-details-byline__time" *ngIf="articleReadTime">
               <img src="assets/figma/learning-details/schedule.svg" alt="" aria-hidden="true">
               {{ articleReadTime }}
             </span>
-            <span *ngIf="articlePublishedDate">
+          </div>
+
+          <div class="learning-details-byline__date" *ngIf="articlePublishedDate">
+            <small>Published On</small>
+            <strong>
               <img src="assets/figma/learning-details/calendar.svg" alt="" aria-hidden="true">
-              Published On: {{ articlePublishedDate }}
-            </span>
-          </span>
+              {{ articlePublishedDate }}
+            </strong>
+          </div>
         </div>
       </section>
 
@@ -118,7 +117,7 @@
       </section>
 
       <section class="learning-details-related" *ngIf="relatedArticles.length">
-        <h2>{{ relatedArticlesHeading }}</h2>
+        <h2>Related articles</h2>
         <ng-container *ngFor="let relatedArticle of relatedArticles; first as first; last as last; trackBy: trackRelatedChallenge">
           <button type="button" class="learning-details-related__card" (click)="openRelatedArticle(relatedArticle)"
             [attr.aria-label]="'Read ' + relatedArticle.title">

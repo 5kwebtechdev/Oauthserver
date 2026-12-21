@@ -1,12 +1,11 @@
 import { sessionStorageAdapter as localStorage } from '../../../storage/session-storage';
-import { Component, OnInit, OnDestroy, ViewChildren, QueryList, ElementRef, AfterViewInit } from '@angular/core';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
 import { SupermeNavigatorComponent } from '../../superme-navigator/superme-navigator.component';
 import { SupermeInputsModule } from '../../superme-inputs/superme-inputs.module';
 import { SupermeButtonComponent } from '../../superme-button/superme-button.component';
-import { CountriesService, Country } from '../../../services/countries.service';
 import { Subscription, Subject, of } from 'rxjs';
 import { ProfileEditInputComponent } from '../profile-edit-input/profile-edit-input.component';
 import { AuthService as PackageAuthService } from '../../../../../package/api/auth.service';
@@ -31,62 +30,14 @@ type ProfileGender = 'Male' | 'Female' | 'PreferNotToSay';
 })
 export class EditProfileComponent implements OnInit, OnDestroy {
   readonly usernameMaxLength = USERNAME_MAX_LENGTH;
-  @ViewChildren('otpInput') otpInputs!: QueryList<ElementRef>;
-
-  // Country and phone related
-  showCountryCodeModal = false;
-  selectedCountry!: Country;
-  countries: Country[] = [];
-  countrySearch: string = '';
+  profileEmail = '';
+  profilePhone = '';
+  isSubmitting = false;
   private subscription = new Subscription();
 
-  get filteredCountries(): Country[] {
-    const q = this.countrySearch.trim().toLowerCase();
-    if (!q) return this.countries;
-    return this.countries.filter(c =>
-      c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
-    );
-  }
-
-  // Loading state
-  isSubmitting = false;
-
-  // Verification states
-  isPhoneVerifying = false;
-  isEmailVerifying = false;
-  phoneVerificationError: string | null = null;
-  emailVerificationError: string | null = null;
-  phoneVerified = false;
-  emailVerified = false;
-
-  // OTP Modal states
-  showPhoneOtpModal = false;
-  showEmailOtpModal = false;
-  maskedPhone = '';
-  maskedEmail = '';
-  currentVerificationType: 'phone' | 'email' | null = null;
-
-  // Inline OTP state (4 digits)
-  otp: string[] = ['', '', '', ''];
-  otpError: string | null = null;
-  otpInvalid = false;
-  otpVerifying = false;
-
-  // Timer and resend
-  timeLeft = 120; // seconds
-  timerSub: any = null;
-  isExpired = false;
-  resendCooldown = 0;
-  resendSub: any = null;
-  isResendDisabled = false;
-
-  // Form with proper validators
   profileForm = new FormGroup({
     // Date of birth is optional — user can update their profile without it.
     dob: new FormControl<string | null>(null, []),
-    // Phone is optional now — user can update profile without providing phone
-    phone: new FormControl<string | null>(null, []),
-    email: new FormControl<string | null>(null, [Validators.required, Validators.email]),
   });
 
   // `username` is the preferred in-app identity. Older profiles may not have
@@ -160,40 +111,21 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     fullName: string | null;
     gender: ProfileGender | null;
     dob: string | null;
-    phone: string | null;
-    email: string | null;
     avatarSelected: any;
     username: string | null;
     avatarName: string | null;
-    selectedCountryCode: string;
   } | null = null;
 
   constructor(
-    private countriesService: CountriesService,
     private authService: PackageAuthService,
     private coreAuthService: CoreAuthService,
     private coreService: CoreService,
     private userService: UserService,
     private router: Router,
     private avatarService: AvatarService
-  ) {
-    // initialize selected country with service default
-    this.selectedCountry = this.countriesService.getDefaultCountry();
-  }
+  ) {}
 
   ngOnInit(): void {
-    // load countries
-    this.subscription.add(
-      this.countriesService.getCountries().subscribe({
-        next: (countries) => {
-          this.countries = countries;
-        },
-        error: () => {
-          this.countries = [this.countriesService.getDefaultCountry()];
-        }
-      })
-    );
-
     // Subscribe to user data changes from CoreAuthService (primary source of truth)
     this.subscription.add(
       this.coreAuthService.userData$.subscribe(userData => {
@@ -287,27 +219,8 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       console.log('[EditProfile] DOB set to:', dobValue);
     }
 
-    // 4. Auto-fill Email
-    if (userData.email) {
-      this.profileForm.patchValue({ email: userData.email });
-      console.log('[EditProfile] Email set to:', userData.email);
-    }
-
-    // 5. Auto-fill Phone — strip any country code so the input only shows the local number
-    if (userData.phone) {
-      const phoneWithCode = userData.phone;
-      console.log('[EditProfile] Phone value from data:', phoneWithCode);
-
-      // Try to detect a matching country and set it, but always show only the local number
-      const matchingCountry = this.countries.find(c => phoneWithCode.startsWith(c.code));
-      if (matchingCountry) {
-        this.selectedCountry = matchingCountry;
-      }
-
-      const localNumber = this.normalizePhoneForInput(phoneWithCode);
-      this.profileForm.patchValue({ phone: localNumber });
-      console.log('[EditProfile] Phone number (local) set to:', localNumber, 'Country:', this.selectedCountry?.name);
-    }
+    this.profileEmail = userData.email ?? '';
+    this.profilePhone = userData.phone ?? '';
 
     // 6. Determine Account Type from stored relationship
     const relationship = userData.relationship || userData.relationshipType;
@@ -392,8 +305,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     // Update with new values from payload
     if (payload.name !== undefined) updatedProfile.name = payload.name;
     if (payload.username !== undefined) updatedProfile.username = payload.username;
-    if (payload.email !== undefined) updatedProfile.email = payload.email;
-    if (payload.phone !== undefined) updatedProfile.phone = payload.phone;
     if (payload.dateOfBirth !== undefined) updatedProfile.dob = payload.dateOfBirth;
     if (payload.gender !== undefined) updatedProfile.gender = this.normalizeStoredGender(payload.gender);
     if (payload.avatarName !== undefined) {
@@ -427,8 +338,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       const updateData: any = {};
       
       if (payload.name !== undefined) updateData.name = payload.name;
-      if (payload.email !== undefined) updateData.email = payload.email;
-      if (payload.phone !== undefined) updateData.phone = payload.phone;
       if (payload.dateOfBirth !== undefined) updateData.dateOfBirth = payload.dateOfBirth;
       if (payload.gender !== undefined) updateData.gender = payload.gender;
       if (payload.username !== undefined) updateData.username = payload.username;
@@ -460,58 +369,11 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       fullName: this.fullName,
       gender: this.gender,
       dob: this.profileForm.get('dob')?.value || null,
-      phone: this.profileForm.get('phone')?.value || null,
-      email: this.profileForm.get('email')?.value || null,
       avatarSelected: this.avatarSelected,
       username: this.username,
       avatarName: this.avatarName,
-      selectedCountryCode: this.selectedCountry.code
     };
     console.log('[EditProfile] Initial values stored:', this.initialValues);
-  }
-
-  /**
-   * Check if a field has been changed from its initial value
-   */
-  private hasFieldChanged(fieldName: string, currentValue: any): boolean {
-    if (!this.initialValues) return true;
-
-    const initialValue = (this.initialValues as any)[fieldName];
-    return initialValue !== currentValue;
-  }
-
-  /**
-   * Returns true when the current phone value is different from the stored initial value.
-   * This normalizes both values to the full international string (country code + digits)
-   * so that deleting and retyping the same value does not count as a change.
-   */
-  public isPhoneChangedForVerify(): boolean {
-    try {
-      if (!this.initialValues) return true;
-      const currentPhoneRaw = (this.profileForm.get('phone')?.value || '').toString().replace(/\D/g, '');
-      const initialPhoneRaw = (this.initialValues.phone || '').toString().replace(/\D/g, '');
-      const currentFull = `${this.selectedCountry?.code || ''}${currentPhoneRaw}`;
-      const initialFull = `${this.initialValues.selectedCountryCode || ''}${initialPhoneRaw}`;
-      return currentFull !== initialFull;
-    } catch (e) {
-      return true;
-    }
-  }
-
-  /**
-   * Returns true when the current email value is different from the stored initial value.
-   * Comparison is case-insensitive and trims whitespace so deleting+retyping the same
-   * address will not mark it as changed.
-   */
-  public isEmailChangedForVerify(): boolean {
-    try {
-      if (!this.initialValues) return true;
-      const current = (this.profileForm.get('email')?.value || '').toString().trim().toLowerCase();
-      const initial = (this.initialValues.email || '').toString().trim().toLowerCase();
-      return current !== initial;
-    } catch (e) {
-      return true;
-    }
   }
 
   ngOnDestroy(): void {
@@ -558,26 +420,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
 
     // Date of birth and gender are optional — users may save their profile
     // without providing them, and add them later if they choose to.
-
-    const phoneValue = this.profileForm.get('phone')?.value;
-    // Phone is optional: validate only when user has entered a phone
-    if (phoneValue && !this.isPhoneValid(phoneValue)) {
-      this.coreService.triggerToasrt(this.getPhoneErrorMessage());
-      this.profileForm.get('phone')?.markAsDirty();
-      return;
-    }
-
-    if (!this.profileForm.get('email')?.valid) {
-      this.coreService.triggerToasrt('Please enter a valid email address');
-      this.profileForm.get('email')?.markAsDirty();
-      return;
-    }
-
-    if (this.isEmailChangedForVerify() && !this.emailVerified) {
-      this.coreService.triggerToasrt('Please verify your new email before updating profile.');
-      this.profileForm.get('email')?.markAsDirty();
-      return;
-    }
 
     // Build payload containing only changed fields
     const payload = this.buildChangedPayload();
@@ -725,12 +567,10 @@ export class EditProfileComponent implements OnInit, OnDestroy {
   private buildChangedPayload(): any | null {
     if (!this.initialValues) {
       // If we don't have initial values, be conservative and send everything
-      const phoneRaw = (this.profileForm.get('phone')?.value || '').replace(/\D/g, '');
       const dobRaw = this.profileForm.get('dob')?.value;
       const base: any = {
         name: this.fullName?.trim(),
         gender: this.gender ? this.toApiGender(this.gender) : undefined,
-        email: this.profileForm.get('email')!.value!.trim(),
         ...(this.username !== null
           ? { username: this.username.trim() }
           : { avatarName: this.avatarName?.trim() || undefined }),
@@ -738,9 +578,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       };
       if (dobRaw && !this.dobChangeLocked && !this.dobStatusLoading && !this.dobStatusUnavailable) {
         base.dateOfBirth = this.formatDateForBackend(dobRaw);
-      }
-      if (phoneRaw) {
-        base.phone = `${this.selectedCountry.code}${phoneRaw}`;
       }
       return base;
     }
@@ -761,16 +598,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     const currentGender = this.gender || null;
     const initialGender = this.initialValues.gender || null;
     if (currentGender && currentGender !== initialGender) payload.gender = this.toApiGender(currentGender);
-
-    // Phone - compare normalized full phone with country code
-    const currentPhoneFull = `${this.selectedCountry.code}${(this.profileForm.get('phone')?.value || '').replace(/\D/g, '')}`;
-    const initialPhoneFull = `${this.initialValues.selectedCountryCode || ''}${(this.initialValues.phone || '').replace(/\D/g, '')}`;
-    if (currentPhoneFull !== initialPhoneFull) payload.phone = currentPhoneFull;
-
-    // Email (case-insensitive trim)
-    const currentEmail = (this.profileForm.get('email')?.value || '').trim().toLowerCase();
-    const initialEmail = (this.initialValues.email || '').trim().toLowerCase();
-    if (currentEmail && currentEmail !== initialEmail) payload.email = this.profileForm.get('email')!.value!.trim();
 
     // Avatar selection
     if (this.avatarSelected !== this.initialValues.avatarSelected && this.avatarSelected) {
@@ -876,45 +703,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     } catch (e) {
       return dateString; // Return original if parsing fails
     }
-  }
-
-  openCountryCodeModal(): void {
-    this.countrySearch = '';
-    this.showCountryCodeModal = true;
-  }
-
-  closeCountryCodeModal(): void {
-    this.countrySearch = '';
-    this.showCountryCodeModal = false;
-  }
-
-  onCountrySearch(event: Event): void {
-    this.countrySearch = (event.target as HTMLInputElement).value;
-  }
-
-  // Only allow numeric input
-  onKeyPress(event: KeyboardEvent): boolean {
-    const charCode = event.which ? event.which : event.keyCode;
-    if (charCode > 31 && (charCode < 48 || charCode > 57)) {
-      event.preventDefault();
-      return false;
-    }
-    return true;
-  }
-
-  // Handle phone input to ensure only numbers
-  onPhoneInput(event: any): void {
-    const input = event.target;
-    const value = input.value;
-    const numericValue = value.replace(/[^0-9]/g, '');
-
-    this.profileForm.patchValue({ phone: numericValue });
-    // mark phone as dirty so validation appears while typing
-    try { this.profileForm.get('phone')?.markAsDirty(); } catch (e) { }
-
-    setTimeout(() => {
-      try { input.setSelectionRange(numericValue.length, numericValue.length); } catch (e) { }
-    }, 0);
   }
 
   onUsernameChange(value: string | null): void {
@@ -1023,68 +811,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     }
   }
 
-  selectCountry(country: Country): void {
-    this.selectedCountry = country;
-    this.showCountryCodeModal = false;
-    const phoneControl = this.profileForm.get('phone');
-    if (phoneControl) {
-      phoneControl.markAsUntouched();
-      phoneControl.updateValueAndValidity();
-    }
-  }
-
-  /**
-   * Normalize a phone value for display in the phone input by removing any
-   * leading country code (e.g., +91) and non-digit characters. Prefer the
-   * selectedCountry code, then fall back to known countries. If no code is
-   * detected and the number is longer than the expected phone length, return
-   * the last N digits.
-   */
-  private normalizePhoneForInput(phoneWithCode: string): string {
-    if (!phoneWithCode) return '';
-
-    // keep only digits
-    const digits = (phoneWithCode + '').replace(/\D/g, '');
-
-    // try selected country first
-    const selCode = (this.selectedCountry?.code || '').replace(/\D/g, '');
-    if (selCode && digits.startsWith(selCode)) {
-      return digits.substring(selCode.length);
-    }
-
-    // try to detect any known country code from the loaded countries
-    for (const c of this.countries || []) {
-      const codeDigits = (c.code || '').replace(/\D/g, '');
-      if (codeDigits && digits.startsWith(codeDigits)) {
-        return digits.substring(codeDigits.length);
-      }
-    }
-
-    // fallback: if we know expected phone length for selected country, use last N digits
-    const expected = this.selectedCountry?.phoneLength || 0;
-    if (expected && digits.length > expected) {
-      return digits.slice(-expected);
-    }
-
-    return digits;
-  }
-
-  // Phone helpers copied from login
-  get currentPhoneLength(): number {
-    return this.selectedCountry?.phoneLength || 0;
-  }
-
-  isPhoneValid(phoneValue: string | null | undefined): boolean {
-    // Phone is optional — treat empty phone as valid. When provided, enforce length.
-    if (!phoneValue) return true;
-    const cleanPhone = phoneValue.replace(/\D/g, '');
-    return cleanPhone.length === this.currentPhoneLength;
-  }
-
-  getPhoneErrorMessage(): string {
-    return `Please enter a valid ${this.currentPhoneLength} digit phone number for ${this.selectedCountry?.name}`;
-  }
-
   private getApiErrorMessage(error: any, fallback: string): string {
     const errorBody = error?.error;
 
@@ -1117,14 +843,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
       return;
     }
     this.openBirthdayPicker = true;
-  }
-
-  onEmailChange(value: string | null): void {
-    const control = this.profileForm.get('email');
-    if (!control) return;
-    control.setValue(value);
-    try { control.markAsDirty(); } catch (e) { }
-    this.emailVerified = false;
   }
 
   birthdayChanged(date: any): void {
@@ -1198,13 +916,6 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     if (this.profileForm.get('dob')?.value && !!this.ageError) return true;
 
     // Gender: optional
-
-    // Phone: optional — validate only when a value is present
-    const phone = this.profileForm.get('phone')?.value;
-    if (phone && !this.isPhoneValid(phone)) return true;
-
-    // Email: required and must pass format validation
-    if (this.profileForm.get('email')?.invalid) return true;
 
     // An edited username must satisfy the current rules. A stored, unchanged
     // username may still be longer than the new limit.
@@ -1303,426 +1014,5 @@ export class EditProfileComponent implements OnInit, OnDestroy {
     return normalized === 'child' || normalized === 'parent' || normalized === 'self'
       ? normalized
       : undefined;
-  }
-
-  /**
-   * Verify phone number
-   */
-  verifyPhone(): void {
-    const phoneValue = this.profileForm.get('phone')?.value;
-
-    if (!phoneValue || !this.isPhoneValid(phoneValue)) {
-      this.phoneVerificationError = this.getPhoneErrorMessage();
-      return;
-    }
-
-    // No backend integration for now — just open the OTP modal for local testing
-    const fullPhone = `${this.selectedCountry.code}${phoneValue.replace(/\D/g, '')}`;
-    this.phoneVerificationError = null;
-    this.maskedPhone = fullPhone;
-    this.clearOtp();
-    this.currentVerificationType = 'phone';
-    this.showPhoneOtpModal = true;
-    this.startOtpTimer();
-    console.log('[EditProfile] (no-api) Opening Phone OTP modal for', fullPhone);
-  }
-
-  /**
-   * Verify email address
-   */
-  verifyEmail(): void {
-    const emailValue = this.profileForm.get('email')?.value;
-
-    if (!emailValue || this.profileForm.get('email')?.invalid) {
-      this.emailVerificationError = 'Please enter a valid email address';
-      return;
-    }
-
-    const newEmail = emailValue.trim();
-    this.emailVerificationError = null;
-    this.isEmailVerifying = true;
-
-    this.subscription.add(
-      this.authService.requestEmailChangeOtp(newEmail)
-        .pipe(finalize(() => { this.isEmailVerifying = false; }))
-        .subscribe({
-          next: (response) => {
-            this.maskedEmail = newEmail;
-            this.clearOtp();
-            this.currentVerificationType = 'email';
-            this.showEmailOtpModal = true;
-            this.startOtpTimer();
-            this.coreService.triggerToasrt(response?.message || 'OTP sent successfully!', 'success');
-            console.log('[EditProfile] Email change OTP requested:', response);
-          },
-          error: (error) => {
-            const errorMsg = this.getApiErrorMessage(error, 'Failed to send OTP. Please try again.');
-            this.emailVerificationError = errorMsg;
-            this.coreService.triggerToasrt(errorMsg);
-            console.error('[EditProfile] Email change OTP request error:', error);
-          }
-        })
-    );
-  }
-
-  /**
-   * Handle OTP confirmation from modal
-   */
-  onOtpConfirm(otp: string): void {
-    if (otp === 'RESEND_OTP') {
-      // Resend OTP
-      this.resendOtp();
-      return;
-    }
-
-    if (this.currentVerificationType === 'phone') {
-      this.verifyPhoneOtp(otp);
-    } else if (this.currentVerificationType === 'email') {
-      this.verifyEmailOtp(otp);
-    }
-  }
-
-  /**
-   * Verify phone OTP
-   */
-  private verifyPhoneOtp(otp: string): void {
-    const phoneValue = this.profileForm.get('phone')?.value;
-    if (!phoneValue) return;
-    
-    const fullPhone = `${this.selectedCountry.code}${phoneValue.replace(/\D/g, '')}`;
-
-    this.subscription.add(
-      this.authService.verifyPhoneOtp(fullPhone, otp)
-        .subscribe({
-          next: (response) => {
-            this.phoneVerified = true;
-            this.coreService.triggerToasrt('Phone verified successfully!', 'success');
-            this.showPhoneOtpModal = false;
-            console.log('[EditProfile] Phone OTP verified:', response);
-          },
-          error: (error) => {
-            const errorMsg = error?.error?.message || 'Incorrect OTP';
-            this.markInvalid(errorMsg);
-            console.error('[EditProfile] Phone OTP verification error:', error);
-          }
-        })
-    );
-  }
-
-  /**
-   * Verify email OTP
-   */
-  private verifyEmailOtp(otp: string): void {
-    const emailValue = this.profileForm.get('email')?.value;
-    if (!emailValue) return;
-    const newEmail = emailValue.trim();
-
-    this.subscription.add(
-      this.authService.verifyEmailChangeOtp(otp)
-        .subscribe({
-          next: (response) => {
-            this.emailVerified = true;
-            this.updateUserDataInLocalStorage({ email: newEmail });
-            this.updateUserServiceImmediately({ email: newEmail });
-            if (this.currentUserData) {
-              this.currentUserData = { ...this.currentUserData, email: newEmail };
-            }
-            this.syncUserDataStorage({ email: newEmail });
-            this.storeInitialValues();
-            this.coreService.triggerToasrt(response?.message || 'Email updated successfully', 'success');
-            this.closeOtpModal();
-            console.log('[EditProfile] Email OTP verified:', response);
-          },
-          error: (error) => {
-            const errorMsg = this.getApiErrorMessage(error, 'Invalid OTP. Please check and try again.');
-            this.markInvalid(errorMsg);
-            console.error('[EditProfile] Email OTP verification error:', error);
-          }
-        })
-    );
-  }
-
-  /**
-   * Resend OTP
-   */
-  private resendOtp(): void {
-    if (this.currentVerificationType === 'phone') {
-      const phoneValue = this.profileForm.get('phone')?.value;
-      if (!phoneValue) return;
-      
-      const fullPhone = `${this.selectedCountry.code}${phoneValue.replace(/\D/g, '')}`;
-
-      this.subscription.add(
-        this.authService.sendPhoneOtp(fullPhone)
-          .subscribe({
-            next: (response) => {
-              this.coreService.triggerToasrt('OTP resent successfully!', 'success');
-              console.log('[EditProfile] Phone OTP resent:', response);
-            },
-            error: (error) => {
-              const errorMsg = error?.error?.message || 'Failed to resend OTP.';
-              this.coreService.triggerToasrt(errorMsg);
-              console.error('[EditProfile] Resend phone OTP error:', error);
-            }
-          })
-      );
-    } else if (this.currentVerificationType === 'email') {
-      const emailValue = this.profileForm.get('email')?.value;
-      if (!emailValue) return;
-      const newEmail = emailValue.trim();
-
-      this.subscription.add(
-        this.authService.requestEmailChangeOtp(newEmail)
-          .subscribe({
-            next: (response) => {
-              this.maskedEmail = newEmail;
-              this.clearOtp();
-              this.otpError = null;
-              this.otpInvalid = false;
-              this.otpVerifying = false;
-              this.startOtpTimer();
-              this.coreService.triggerToasrt(response?.message || 'OTP resent successfully!', 'success');
-              console.log('[EditProfile] Email change OTP resent:', response);
-            },
-            error: (error) => {
-              const errorMsg = this.getApiErrorMessage(error, 'Failed to resend OTP.');
-              this.coreService.triggerToasrt(errorMsg);
-              console.error('[EditProfile] Resend email change OTP error:', error);
-            }
-          })
-      );
-    }
-  }
-
-  /**
-   * Close OTP modal
-   */
-  closeOtpModal(): void {
-    this.showPhoneOtpModal = false;
-    this.showEmailOtpModal = false;
-    this.currentVerificationType = null;
-    this.stopOtpTimer();
-    this.stopResendCooldown();
-    this.clearOtp();
-    this.otpError = null;
-    this.otpInvalid = false;
-    this.otpVerifying = false;
-  }
-
-  /* ----------------- OTP helper methods inlined ----------------- */
-  private startOtpTimer(seconds: number = 120): void {
-    this.timeLeft = seconds;
-    this.isExpired = false;
-    if (this.timerSub) this.stopOtpTimer();
-    this.timerSub = setInterval(() => {
-      this.timeLeft--;
-      if (this.timeLeft <= 0) {
-        this.isExpired = true;
-        this.stopOtpTimer();
-      }
-    }, 1000);
-  }
-
-  private stopOtpTimer(): void {
-    if (this.timerSub) {
-      clearInterval(this.timerSub);
-      this.timerSub = null;
-    }
-  }
-
-  get formattedOtpTime(): string {
-    const minutes = Math.floor(this.timeLeft / 60);
-    const seconds = this.timeLeft % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  }
-
-  // Dead simple OTP handlers
-  onOtpInput(event: any, index: number): void {
-    const el = event.target as HTMLInputElement;
-    let val = (el.value || '').replace(/[^0-9]/g, ''); // only digits
-    
-    // If input is being cleared (empty or only non-numeric), handle deletion
-    if (!val || val.length === 0) {
-      this.otp[index] = '';
-      el.value = '';
-      return;
-    }
-    
-    // Take only the first digit
-    if (val.length > 1) val = val.charAt(0);
-    
-    this.otp[index] = val;
-    el.value = val;
-    
-    // Auto-advance to next input if digit entered and not the last input
-    if (val && index < this.otp.length - 1) {
-      setTimeout(() => {
-        const next = document.getElementById(`otp-input-${index + 1}`) as HTMLInputElement;
-        if (next) {
-          next.focus();
-          next.select();
-        }
-      }, 10);
-    }
-  }
-
-  onOtpKeydown(event: KeyboardEvent, index: number): void {
-    if (event.key === 'Backspace') {
-      event.preventDefault();
-      this.otp[index] = '';
-      (event.target as HTMLInputElement).value = '';
-      if (index > 0) {
-        const prev = document.getElementById(`otp-input-${index - 1}`) as HTMLInputElement;
-        if (prev) prev.focus();
-      }
-    }
-    // Handle Enter key to move to next input
-    if (event.key === 'Enter' && index < this.otp.length - 1) {
-      event.preventDefault();
-      const next = document.getElementById(`otp-input-${index + 1}`) as HTMLInputElement;
-      if (next) next.focus();
-    }
-    // Handle arrow keys for navigation
-    if (event.key === 'ArrowRight' && index < this.otp.length - 1) {
-      const next = document.getElementById(`otp-input-${index + 1}`) as HTMLInputElement;
-      if (next) next.focus();
-    }
-    if (event.key === 'ArrowLeft' && index > 0) {
-      const prev = document.getElementById(`otp-input-${index - 1}`) as HTMLInputElement;
-      if (prev) prev.focus();
-    }
-  }
-
-  onOtpKeyup(event: KeyboardEvent, index: number): void {
-    // no-op
-  }
-
-  // onOtpKeyUp removed — using input + keydown handlers for reliable IME behaviour
-
-  onOtpPaste(event: ClipboardEvent): void {
-    event.preventDefault();
-    const data = event.clipboardData?.getData('text') || '';
-    const digits = data.replace(/[^0-9]/g, '');
-    
-    // Fill inputs with digits
-    for (let i = 0; i < this.otp.length && i < digits.length; i++) {
-      this.otp[i] = digits[i];
-      const inp = document.getElementById(`otp-input-${i}`) as HTMLInputElement;
-      if (inp) inp.value = digits[i];
-    }
-    
-    // Focus next empty or last
-    const nextEmpty = this.otp.findIndex(d => !d);
-    if (nextEmpty >= 0) {
-      const inp = document.getElementById(`otp-input-${nextEmpty}`) as HTMLInputElement;
-      if (inp) inp.focus();
-    }
-    
-    // Auto-submit if all filled
-    if (this.otp.every(d => d)) this.verifyOtp();
-  }
-
-  onOtpFocus(event: FocusEvent, index: number): void {
-    (event.target as HTMLInputElement).select();
-  }
-
-  private getOtpValue(): string {
-    return this.otp.join('');
-  }
-
-  isOtpComplete(): boolean {
-    return this.otp.every(d => d !== '');
-  }
-
-  verifyOtp(): void {
-    if (!this.isOtpComplete()) {
-      this.otpError = 'Please enter all 4 digits';
-      this.otpInvalid = true;
-      return;
-    }
-    const code = this.getOtpValue();
-    this.otpVerifying = true;
-    // route to existing confirmation handler
-    this.onOtpConfirm(code);
-  }
-
-  markInvalid(message: string = 'Incorrect OTP'): void {
-    this.otpInvalid = true;
-    this.otpError = message;
-    this.otpVerifying = false;
-    this.clearOtp();
-    setTimeout(() => {
-      if (this.otpInputs && this.otpInputs.first) {
-        try { this.otpInputs.first.nativeElement.focus(); } catch (e) {}
-      }
-    }, 100);
-  }
-
-  markVerified(): void {
-    this.otpInvalid = false;
-    this.otpError = null;
-    this.otpVerifying = false;
-    this.stopOtpTimer();
-  }
-
-  private clearOtp(): void {
-    this.otp = ['', '', '', ''];
-    if (this.otpInputs) {
-      this.otpInputs.forEach(i => { try { i.nativeElement.value = ''; } catch (e) {} });
-    }
-  }
-
-  private startResendCooldown(seconds: number = 30): void {
-    this.resendCooldown = seconds;
-    this.isResendDisabled = true;
-    if (this.resendSub) this.stopResendCooldown();
-    this.resendSub = setInterval(() => {
-      this.resendCooldown--;
-      if (this.resendCooldown <= 0) {
-        this.stopResendCooldown();
-      }
-    }, 1000);
-  }
-
-  private stopResendCooldown(): void {
-    if (this.resendSub) {
-      clearInterval(this.resendSub);
-      this.resendSub = null;
-    }
-    this.isResendDisabled = false;
-    this.resendCooldown = 0;
-  }
-
-  handleResendClick(): void {
-    if (this.isResendDisabled) return;
-    // trigger backend resend
-    this.resendOtp();
-    // start cooldown
-    this.startResendCooldown();
-  }
-
-  /**
-   * Return masked display value for modal subtitle
-   */
-  getMaskedDisplay(): string {
-    if (this.currentVerificationType === 'email') {
-      const e = this.maskedEmail || '';
-      const parts = e.split('@');
-      if (parts.length !== 2) return e;
-      const local = parts[0];
-      const domain = parts[1];
-      const first = local.slice(0, 2);
-      const last = local.slice(-3);
-      return `${first}*****${last}@${domain}`;
-    } else if (this.currentVerificationType === 'phone') {
-      const p = this.maskedPhone || '';
-      const digits = p.replace(/\D/g, '');
-      if (digits.length <= 6) return p;
-      const cc = p.replace(digits, '').trim();
-      const first = digits.slice(0, 5);
-      const last = digits.slice(-3);
-      return `${cc} ${first}**${last}`;
-    }
-    return '';
   }
 }

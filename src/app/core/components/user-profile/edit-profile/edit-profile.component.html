@@ -89,83 +89,22 @@
 
       <div class="edit-details">
         <div class="input-heading">
-          <h2 class="heading-text">Phone number</h2>
+          <label class="heading-text" for="profile-phone">Phone number</label>
         </div>
-        <!--phone number input-->
         <div class="input-container">
-          <div class="phone-input-container"
-            [ngClass]="{'error' : !isPhoneValid(profileForm.get('phone')?.value) && profileForm.get('phone')?.dirty }">
-            <div class="country-code-selector" (click)="openCountryCodeModal()">
-              <span class="flag-emoji">{{selectedCountry.flag}}</span>
-              <span class="country-code">{{selectedCountry.code}}</span>
-              <i class="fa-solid fa-chevron-down"></i>
-            </div>
-            <input formControlName="phone" type="tel" [attr.maxlength]="currentPhoneLength" pattern="[0-9]*"
-              inputmode="numeric" (input)="onPhoneInput($event)" (keypress)="onKeyPress($event)"
-              placeholder="Enter {{currentPhoneLength}} digit number" />
-          </div>
-          <div class="error" *ngIf="!isPhoneValid(profileForm.get('phone')?.value) && profileForm.get('phone')?.dirty ">
-            {{getPhoneErrorMessage()}}
-          </div>
-
-          <!-- Country Code Modal -->
-          <div class="country-modal-backdrop" *ngIf="showCountryCodeModal" (click)="closeCountryCodeModal()"></div>
-          <div class="country-modal" *ngIf="showCountryCodeModal" role="dialog" aria-modal="true">
-            <div class="country-modal__header">
-              <h3 class="country-modal__title">Country code</h3>
-              <button class="country-modal__close" (click)="closeCountryCodeModal()">
-                <i class="fa-solid fa-times"></i>
-              </button>
-            </div>
-            <div class="country-modal__search-wrap">
-              <div class="country-search-box">
-                <svg class="country-search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input class="country-search-input" type="text" placeholder="Search by name or code…" [value]="countrySearch" (input)="onCountrySearch($event)" autocomplete="off" />
-                <button *ngIf="countrySearch" class="country-search-clear" (click)="countrySearch = ''; $event.preventDefault()" aria-label="Clear search">
-                  <i class="fa-solid fa-times"></i>
-                </button>
-              </div>
-            </div>
-            <div class="country-modal__content">
-              <div class="country-list">
-                <div class="country-item" *ngFor="let country of filteredCountries" (click)="selectCountry(country)"
-                  [class.selected]="selectedCountry.code === country.code">
-                  <span class="country-flag">{{country.flag}}</span>
-                  <span class="country-name">{{country.name}}</span>
-                  <span class="country-code">{{country.code}}</span>
-                </div>
-              </div>
-            </div>
-            <div class="country-modal__footer">
-              <button class="country-modal__done-btn" (click)="closeCountryCodeModal()">Done</button>
-            </div>
+          <div class="phone-input-container">
+            <input id="profile-phone" type="tel" [value]="profilePhone" placeholder="No phone number on file" readonly />
           </div>
         </div>
       </div>
       <div class="edit-details">
         <div class="input-heading">
-          <h2 class="heading-text">Email</h2>
+          <label class="heading-text" for="profile-email">Email</label>
           <div class="validation-text">Used for login and recovery</div>
         </div>
         <div class="input-container">
-          <div class="email-input-container"
-            [ngClass]="{'error': profileForm.get('email')!.invalid && profileForm.get('email')!.dirty}">
-            <input 
-              formControlName="email" 
-              type="email" 
-              placeholder="Email"
-              (input)="onEmailChange(profileForm.get('email')!.value)" />
-            <superme-button 
-              type="green" 
-              text="Verify" 
-              size="small"
-              class="email-verify-btn"
-              [disabled]="isEmailVerifying || profileForm.get('email')!.invalid || !profileForm.get('email')!.dirty || !isEmailChangedForVerify()"
-              (click)="verifyEmail()">
-            </superme-button>
-          </div>
-          <div class="error" *ngIf="profileForm.get('email')!.invalid && profileForm.get('email')!.dirty">
-            Oops! That email looks off. Please check it again.
+          <div class="email-input-container">
+            <input id="profile-email" type="email" [value]="profileEmail" placeholder="No email on file" readonly />
           </div>
         </div>
       </div>
@@ -194,58 +133,4 @@
     </div>
   </div>
 
-  <!-- OTP Verification Modal (inlined) -->
-  <div *ngIf="showPhoneOtpModal || showEmailOtpModal">
-    <div class="otp-modal-backdrop" (click)="closeOtpModal()"></div>
-
-    <div class="otp-modal">
-      <div class="otp-modal__header">
-        <div class="otp-modal__header-content">
-          <h1 class="otp-modal__title">Verify your email</h1>
-          <p class="otp-modal__subtitle">We've sent an OTP to {{ getMaskedDisplay() }}</p>
-        </div>
-        <button class="otp-modal__close-btn" (click)="closeOtpModal()" type="button">
-          <img src="assets/icons/cancel-cross.svg" alt="Close" />
-        </button>
-      </div>
-
-      <div class="otp-modal__body">
-        <div class="otp-inputs-container" [ngClass]="{'invalid': otpInvalid}">
-          <input #otpInput type="tel" class="otp-input" maxlength="1" inputmode="numeric" pattern="[0-9]*"
-            *ngFor="let d of otp; let i = index"
-            [id]="'otp-input-' + i"
-            [value]="otp[i]"
-            (input)="onOtpInput($event, i)"
-            (keydown)="onOtpKeydown($event, i)"
-            (keyup)="onOtpKeyup($event, i)"
-            (focus)="onOtpFocus($event, i)"
-            (paste)="onOtpPaste($event)"
-            autocomplete="one-time-code"
-            [attr.data-index]="i"
-            [disabled]="otpVerifying || isExpired" />
-        </div>
-
-        <div class="otp-error" *ngIf="otpError && otpInvalid">{{ otpError }}</div>
-
-        <div class="otp-footer-info">
-          <div *ngIf="!isExpired" class="otp-timer">{{ formattedOtpTime }}</div>
-
-          <div *ngIf="isExpired" class="otp-expired-section">
-            <span class="otp-expired-text">OTP expired</span>
-            <button class="otp-resend-btn" (click)="handleResendClick()" [disabled]="isResendDisabled" type="button">Resend OTP?</button>
-          </div>
-
-          <div *ngIf="isResendDisabled && resendCooldown > 0" class="otp-resend-cooldown">Resend in {{ resendCooldown }}s</div>
-        </div>
-      </div>
-
-      <superme-button
-        type="green"
-        text="Confirm"
-        size="full"
-        [disabled]="!isOtpComplete() || otpVerifying || isExpired"
-        (click)="verifyOtp()">
-      </superme-button>
-    </div>
-  </div>
 </ion-content>

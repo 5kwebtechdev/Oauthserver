@@ -94,7 +94,7 @@ interface EduHubPreview {
   templateUrl: './tutor-card.component.html',
   styleUrls: ['./tutor-card.component.scss'],
   imports: [EduHubCategoryIconComponent,CommonModule, IonicModule, ProfileImageComponent, EduHubCitySelectorComponent, EduHubEventCardComponent, EduHubShopCardComponent, CounselorCardComponent, PgHostelCardComponent],
-  providers: [{ provide: EduHubCityService, useFactory: EduHubCityService.forHomePreview }, TutorService],
+  providers: [TutorService],
   standalone: true
 })
 export class TutorCardComponent implements OnInit, OnDestroy {
@@ -105,7 +105,7 @@ export class TutorCardComponent implements OnInit, OnDestroy {
   isLoading = false;
   // EduHub's headline is a product-wide trust signal, not the number loaded
   // for the currently selected city/category preview.
-  readonly displayedListingCount = '1800+';
+  readonly displayedListingCount = '10K+';
 
   readonly listingVerifiedAsset = 'assets/figma/eduhub-home/listing-verified.webp';
   readonly profileVerifiedAsset = 'assets/figma/eduhub-home/profile-verified.webp';
@@ -481,28 +481,13 @@ export class TutorCardComponent implements OnInit, OnDestroy {
     });
   }
 
+  get homePreviewLocation(): string {
+    const country = this.cityService.academyFilter.country;
+    return [country === 'India' ? '🇮🇳 India' : country, this.cityService.state || this.cityService.city].filter(Boolean).join(' • ') || 'All locations';
+  }
+
   get homeLocationLabel(): string {
-    const onlineOnly = this.selectedCategoryKey === 'tutors'
-      ? this.showingOnlineFallback && this.visibleTutors.length > 0
-      : this.selectedCategoryKey === 'counselors' && this.onlineCounselorFallback.length > 0;
-    if (onlineOnly) {
-      const country = this.cityService.tutorDirectoryFilter.country;
-      return country ? `Online · ${country}` : 'Online';
-    }
-    if (this.homeCity) return this.homeCity;
-
-    const listings = this.selectedCategoryKey === 'tutors'
-      ? this.visibleTutors.map(item => this.tutorService.getTutorFromCache(item.id))
-      : this.selectedCategoryKey === 'academies'
-        ? this.visibleAcademies.map(item => this.academyProfiles.get(item.id))
-        : this.visibleExternalPreviews.map(item => item.hostel ?? item.counselor ?? item.source);
-
-    const names = new Map<string, string>();
-    for (const listing of listings) {
-      const name = listing?.city?.trim() || listing?.state?.trim();
-      if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
-    }
-    return [...names.values()].join(', ');
+    return this.homeCity.trim();
   }
 
   private get homeCity(): string {

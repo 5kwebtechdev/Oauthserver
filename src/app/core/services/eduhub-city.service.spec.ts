@@ -13,9 +13,9 @@ describe('EduHubCityService state selection', () => {
     sessionStorage.removeItem('superme_eduhub_auto_location');
   });
 
-  it('defaults to Maharashtra without sending the old Mumbai city filter', () => {
+  it('starts without an invented location', () => {
     const location = new EduHubCityService();
-    expect(location.filter).toEqual({ state: 'Maharashtra' });
+    expect(location.filter).toEqual({});
     expect(location.hasSavedState()).toBeFalse();
   });
 
@@ -32,6 +32,19 @@ describe('EduHubCityService state selection', () => {
     location.selectCity('Mumbai');
     expect(location.filter).toEqual({ city: 'Mumbai' });
     expect(location.state).toBe('');
+  });
+
+  it('publishes and restores a detected city when the resolver omits its state', () => {
+    const location = new EduHubCityService();
+    let updates = 0;
+    const subscription = location.location$.subscribe(() => updates++);
+    location.applyResolvedLocation({ city: 'Pune', state: '', source: 'device' });
+
+    expect(updates).toBe(2);
+    expect(location.city).toBe('Pune');
+    expect(new EduHubCityService().filter).toEqual({ city: 'Pune' });
+    expect(location.hasSavedState()).toBeFalse();
+    subscription.unsubscribe();
   });
 
   it('uses resolved city and state together until the user manually selects a state', () => {

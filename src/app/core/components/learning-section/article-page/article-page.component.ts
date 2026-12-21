@@ -108,7 +108,6 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
   article: Article | null = null;
   relatedChallenges: LearningCardData[] = [];
   relatedArticles: LearningCardData[] = [];
-  relatedArticlesHeading = 'Related articles';
   primaryArticleContent = '';
   secondaryArticleContent = '';
   isLoading = true;
@@ -278,16 +277,6 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     );
   }
 
-  get articleAuthorImage(): string {
-    const article = this.article as any;
-    return String(
-      article?.author?.avatarUrl
-      || article?.authorAvatarUrl
-      || article?.createdByAvatarUrl
-      || 'assets/figma/learning-details/app-icon.webp'
-    );
-  }
-
   get articleReadTime(): string {
     const article = this.article as any;
     const numericMinutes = Number(
@@ -423,15 +412,7 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
       ? this.learningService.fetchPublicArticleBySlug(slug).pipe(
           switchMap(publicArticle => publicArticle && this.isAuthenticated
             ? this.learningService.fetchArticleById(publicArticle.id, this.profileUserId)
-                .pipe(map(accountArticle => accountArticle
-                  ? {
-                      ...accountArticle,
-                      keywords: this.normalizeArticleTopics(accountArticle.keywords).size
-                        ? accountArticle.keywords : publicArticle.keywords,
-                      tags: this.normalizeArticleTopics(accountArticle.tags).size
-                        ? accountArticle.tags : publicArticle.tags
-                    }
-                  : publicArticle))
+                .pipe(map(accountArticle => accountArticle || publicArticle))
             : of(publicArticle)))
       : legacyId && this.isAuthenticated
         ? this.learningService.fetchArticleById(legacyId, this.profileUserId)
@@ -443,6 +424,8 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
         .subscribe({
         next: (article) => {
           this.article = article;
+          this.relatedArticles = [];
+          this.relatedChallenges = [];
           this.showArticleQuestions = false;
           this.selectedArticleAnswers = {};
           this.articleAnswersChecked = false;
@@ -648,12 +631,6 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
     (event.target as HTMLImageElement).style.display = 'none';
   }
 
-  useAuthorFallback(event: Event): void {
-    const image = event.target as HTMLImageElement;
-    const fallback = 'assets/figma/learning-details/app-icon.webp';
-    if (!image.src.endsWith(fallback)) image.src = fallback;
-  }
-
   /**
    * Start the minimum reading time countdown.
    * Skips entirely if the article is already marked as read.
@@ -750,65 +727,29 @@ export class ArticlePageComponent implements OnInit, OnDestroy {
       ? article.relatedChallenges
       : [];
 
+    // Keep the first recommendation in API order for each quiz and real cover.
+    const ids = new Set<number>();
+    const covers = new Set<string>();
     this.relatedChallenges = relatedChallenges
       .filter((challenge): challenge is Challenge => !!challenge && typeof challenge === 'object')
       .map(challenge => this.learningService.transformChallengeToCard(challenge as Challenge))
-      .filter(challenge => Number.isFinite(Number(challenge.id)) && Number(challenge.id) > 0);
-  }
-
-  private loadRelatedArticles(article: Article): void {
-    this.relatedArticles = [];
-    if (!this.isAuthenticated) return;
-    this.learningService.fetchArticles(false, this.profileUserId, undefined, this.returnToParentArticles)
-      .pipe(takeUntil(this.destroy$)).subscribe({
-        next: articles => {
-          if (String(this.article?.id) !== String(article.id)) return;
-          const feedArticle = articles.find(item => String(item.id) === String(article.id));
-          const keywords = new Set([
-            ...this.normalizeArticleTopics(article.keywords),
-            ...this.normalizeArticleTopics(feedArticle?.keywords)
-          ]);
-          const topics = new Set([
-            ...keywords,
-            ...this.normalizeArticleTopics(article.tags),
-            ...this.normalizeArticleTopics(feedArticle?.tags)
-          ]);
-          const seen = new Set<string>();
-          const candidates = articles.filter(item => {
-            if (!item.id || !item.title?.trim() || String(item.id) === String(article.id)
-                || (article.slug && item.slug === article.slug)
-                || String(item.status).toUpperCase() === 'DRAFT') return false;
-            const key = item.slug || String(item.id);
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          });
-          const matches = candidates.map(item => {
-            const itemKeywords = this.normalizeArticleTopics(item.keywords);
-            const itemTopics = new Set([...itemKeywords, ...this.normalizeArticleTopics(item.tags)]);
-            return {
-              item,
-              keywordMatches: [...itemKeywords].filter(keyword => keywords.has(keyword)).length,
-              topicMatches: [...itemTopics].filter(topic => topics.has(topic)).length
-            };
-          }).filter(result => result.topicMatches > 0)
-            .sort((a, b) => b.keywordMatches - a.keywordMatches || b.topicMatches - a.topicMatches);
-
-          this.relatedArticlesHeading = matches.length ? 'Related articles' : 'More articles';
-          this.relatedArticles = (matches.length ? matches.map(match => match.item) : candidates)
-            .slice(0, 3)
-            .map(item => this.learningService.transformArticleToCard(item));
-        },
-        error: () => { /* Recommendations must not block reading the article. */ }
+      .filter(card => {
+        const id = Number(card.id);
+        if (!Number.isFinite(id) || id <= 0 || ids.has(id)) return false;
+        ids.add(id);
+        if (!this.hasRelatedImage(card)) return true;
+        const cover = card.image.trim().split('#')[0];
+        if (covers.has(cover)) return false;
+        covers.add(cover);
+        return true;
       });
   }
 
-  private normalizeArticleTopics(value: Article['keywords']): Set<string> {
-    const topics = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-    return new Set(topics
-      .filter((topic): topic is string => typeof topic === 'string')
-      .map(topic => topic.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase())
-      .filter(Boolean));
+  private loadRelatedArticles(article: Article): void {
+    const articles = Array.isArray(article.relatedArticles) ? article.relatedArticles : [];
+    this.relatedArticles = articles
+      .filter(item => item?.id && item.title?.trim() && String(item.id) !== String(article.id))
+      .map(item => this.learningService.transformArticleToCard(item));
   }
 
   openRelatedArticle(article: LearningCardData): void {

@@ -1,3 +1,4 @@
+import { scheduledActivityMilliseconds } from './scheduled-activity-duration';
 import { InteractionHapticsService } from '../../../services/interaction-haptics.service';
 import { MicroRewardService } from 'src/app/core/services/micro-reward/micro-reward.service';
 import { secureTemporaryStorage as sessionStorage } from '../../../storage/session-storage';
@@ -137,7 +138,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
         completed: status === 'completed' || item.completed === true,
         // Use the same scheduled-end deadline as Home card visibility.
         passed: planner ? (item.expired === true || this.isGlancePlannerEntryPassed(item))
-          : !this.buttonLogic.homeTiming(item).visible
+          : status === 'skipped' || !(this.currentActive === 'all' ? this.buttonLogic.homeTiming(item).visible : this.buttonLogic.homeTiming(item).valid)
       };
     };
     // Grouped schedules contain the complete set of today's slots, without
@@ -193,13 +194,20 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
 
   get compactStartsInLabel(): string {
     if (!this.isCompactHomeActivity || !this.isCurrentDateView || this.getStatus() !== 'pending') return '';
-    const start = focusSchedule(this.habit, Date.now()).start;
-    const minutes = Math.ceil((start - Date.now()) / 60_000);
-    if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 24 * 60) return '';
-    const hours = Math.floor(minutes / 60);
-    const remainder = minutes % 60;
-    if (!hours) return `In ${minutes} min`;
-    return `In ${hours}h${remainder ? ` ${remainder} min` : ''}`;
+    const now = Date.now();
+    const timing = this.buttonLogic.homeTiming(this.habit, now);
+    if (!timing.valid) return '';
+    return this.activityCountdown(timing.start, timing.closes, now);
+  }
+
+  private activityCountdown(start: number, end: number, now: number): string {
+    const upcoming = start > now;
+    if (!upcoming && now < end) return 'Now';
+    const minutes = upcoming
+      ? Math.ceil((start - now) / 60_000)
+      : Math.floor((now - end) / 60_000);
+    const clock = Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+    return upcoming ? `In ${clock} hrs` : `-${clock} hrs`;
   }
 
   /** Figma's compact clock notation; scheduling still uses the original values. */
@@ -593,7 +601,30 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
   /**
    * Open the completion confirmation popup for Done?
    */
-  openCompletePopup() {
+  onDonePointerUp(event: PointerEvent): void {
+    // WebKit may omit click after a touch. Ignore releases outside the control.
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    this.openDoneFromRelease(event, event);
+  }
+
+  onDoneTouchEnd(event: TouchEvent): void {
+    event.stopPropagation();
+    if (event.touches.length || event.changedTouches.length !== 1) return;
+    if (event.cancelable) event.preventDefault();
+    this.openDoneFromRelease(event, event.changedTouches[0]);
+  }
+
+  private openDoneFromRelease(event: Event, point: { clientX: number; clientY: number }): void {
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (point.clientX < bounds.left || point.clientX > bounds.right ||
+        point.clientY < bounds.top || point.clientY > bounds.bottom) return;
+    this.openCompletePopup(event);
+  }
+
+  openCompletePopup(event?: Event) {
+    event?.stopPropagation();
+    if (this.showCompletePopup || this.isParent || !this.isCurrentDateView ||
+        !this.isDoneVisible() || !this.isDoneEnabled()) return;
     const coins = this.getCoinReward();
     const streak = Math.max(1, this.getStreak());
 
@@ -1504,6 +1535,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     const dx = event.touches[0].clientX - this.swipeStartX;
     const dy = event.touches[0].clientY - this.swipeStartY;
     if (Math.abs(dy) > Math.abs(dx) + 5) { this.swipeTracking = false; return; }
+    if (Math.abs(dx) < 8 && !this.isSwipedOpen && !this.swipeOffset) return;
     if (dx > 0 && !this.isSwipedOpen) return;
     const base = this.isSwipedOpen ? this.DELETE_REVEAL_WIDTH : 0;
     const raw = base + (-dx);
@@ -1900,6 +1932,24 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     });
   }
 
+  cancelCardSwipe(): void {
+    this.swipeTracking = false;
+    this.swipeOffset = this.isSwipedOpen ? this.DELETE_REVEAL_WIDTH : 0;
+  }
+
+  onCardTouchEnd(event: TouchEvent): void {
+    if (!this.swipeTracking || event.touches.length || event.changedTouches.length !== 1 ||
+        this.isSwipedOpen || this.swipeOffset > 0 || this.habit?.type === 'timetable') return;
+    const target = event.target as HTMLElement | null;
+    const control = target?.closest('button, a, input, textarea, select, ion-button, superme-button, [role="button"]');
+    if (control && control !== event.currentTarget) return;
+    const point = event.changedTouches[0];
+    if (Math.hypot(point.clientX - this.swipeStartX, point.clientY - this.swipeStartY) > 8 ||
+        !event.cancelable) return;
+    event.preventDefault();
+    this.openCardContent(event);
+  }
+
   openCardContent(event: Event): void {
     const target = event.target as HTMLElement | null;
     const isNestedControl = target?.closest(
@@ -2131,7 +2181,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
           // Exclude completed and skipped items from Home (completed disappear instantly)
           .filter((h: Habit) => {
             const s = (h.status || '').toString().toLowerCase();
-            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(h).visible;
+            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(h).valid;
           })
           // Sort by absolute difference between start time and now (closest to now first)
           .sort((a: Habit, b: Habit) => {
@@ -2140,8 +2190,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
             const aDiff = Math.abs(aStart - now);
             const bDiff = Math.abs(bStart - now);
             return aDiff - bDiff;
-          })
-          .slice(0, this.maxItemsToShow);
+          });
         this.hasHabits = this.habits.length > 0;
         this.updateEmptyState();
         // Trigger change detection to update button states
@@ -2210,7 +2259,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
           // Exclude completed and skipped items
           .filter((t: any) => {
             const s = (t.status || '').toString().toLowerCase();
-            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(t).visible;
+            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(t).valid;
           })
           // This API returns all tasks; keep only today's occurrences on Home.
           .filter((t: any) => {
@@ -2231,8 +2280,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
             if (aIsFuture && bIsFuture) return aStart - bStart; // upcoming: earliest start first
             if (!aIsFuture && !bIsFuture) return bStart - aStart; // past: most recent first
             return aIsFuture ? -1 : 1; // future items come before past items
-          })
-          .slice(0, this.maxItemsToShow);
+          });
 
         this.hasTasks = this.tasks.length > 0;
         this.updateEmptyState();
@@ -2339,7 +2387,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
           // Exclude completed and skipped items
           .filter((t: any) => {
             const s = (t.status || '').toString().toLowerCase();
-            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(t).visible;
+            return s !== 'completed' && s !== 'skipped' && this.buttonLogic.homeTiming(t).valid;
           })
           // Sort by upcoming logic: treat items as active until their endTimeStamp passes
           .sort((a: any, b: any) => {
@@ -2353,8 +2401,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
             if (aIsFuture && bIsFuture) return aStart - bStart; // upcoming: earliest start first
             if (!aIsFuture && !bIsFuture) return bStart - aStart; // past: most recent first
             return aIsFuture ? -1 : 1; // future items come before past items
-          })
-          .slice(0, this.maxItemsToShow);
+          });
 
         this.hasTasks = this.tasks.length > 0;
         this.updateEmptyState();
@@ -2630,15 +2677,8 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     const now = Date.now();
     const start = this.getGlancePlannerEntryTimestamp(entry, 'start');
     const end = this.getGlancePlannerEntryTimestamp(entry, 'end');
-    if (!start || start <= now) {
-      return end >= now ? 'Now' : null;
-    }
-
-    const diffMinutes = Math.ceil((start - now) / 60000);
-    const hours = Math.floor(diffMinutes / 60);
-    const minutes = diffMinutes % 60;
-    if (hours > 0) return `In ${hours}h ${minutes} min`;
-    return `In ${Math.max(minutes, 1)} min`;
+    if ((!start || start <= now) && !end) return null;
+    return this.activityCountdown(start || 0, end, now);
   }
 
   private isGlancePlannerSchedule(item: any): boolean {
@@ -3216,15 +3256,11 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     return !(routineValue === null || routineValue === undefined || String(routineValue).toLowerCase() === 'null' || String(routineValue).trim() === '');
   }
 
-  /**
-   * Get recent habits to display. A skipped habit remains visible as a missed
-   * item so users can review or complete it instead of seeing an empty state.
-   */
   get filteredRecentHabits(): Habit[] {
     return (this.mode === 'list' ? this.habits : this.recentHabits || []).filter(habit => {
       const status = (habit.status || '').toLowerCase();
-      return status !== 'completed' && this.buttonLogic.homeTiming(habit).visible;
-    });
+      return status !== 'completed' && status !== 'skipped' && this.buttonLogic.homeTiming(habit).valid;
+    }).sort((left, right) => this.glanceActivityStart(left) - this.glanceActivityStart(right));
   }
 
   /**
@@ -3233,8 +3269,8 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
   get filteredRecentTasks(): any[] {
     return (this.mode === 'list' ? this.tasks : this.recentTasks || []).filter(task => {
       const status = (task.status || '').toLowerCase();
-      return status !== 'completed' && status !== 'skipped' && this.buttonLogic.homeTiming(task).visible;
-    });
+      return status !== 'completed' && status !== 'skipped' && this.buttonLogic.homeTiming(task).valid;
+    }).sort((left, right) => this.glanceActivityStart(left) - this.glanceActivityStart(right));
   }
 
   /**
@@ -3249,39 +3285,85 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     });
   }
 
-  /**
-   * Get combined habits, tasks and timetable entries sorted by start time (closest to current time on top)
-   */
+  private glanceActivityStart(item: any): number {
+    return item.type === 'timetable'
+      ? this.normalizePossibleTimestamp(item.startTimeStamp || 0)
+      : this.buttonLogic.homeTiming(item).start;
+  }
+
+  private get flatGlancePlanners(): any[] {
+    return this.hasGlancePlannerCards ? [] : this.mode === 'list' ? this.timetables : this.filteredRecentTimetables;
+  }
+
+  private get glanceTopActivities() {
+    const now = Date.now();
+    const rows = [...[...this.filteredRecentHabits, ...this.filteredRecentTasks].filter(item => this.buttonLogic.homeTiming(item, now).visible), ...this.flatGlancePlanners]
+      .map(item => ({ item, start: this.glanceActivityStart(item), plannerId: '', entryIndex: -1 }));
+    for (const card of this.glancePlannerCards) {
+      card.entries.forEach((entry, entryIndex) => rows.push({
+        item: entry, start: this.getGlancePlannerEntryTimestamp(entry, 'start'), plannerId: card.id, entryIndex
+      }));
+    }
+    return rows.sort((left, right) => Math.abs(left.start - now) - Math.abs(right.start - now))
+      .slice(0, this.maxItemsToShow).sort((left, right) => left.start - right.start);
+  }
+
   get combinedAndSortedItems(): any[] {
-    // For list mode, combine habits and tasks
-    if (this.mode === 'list') {
-      // Grouped planner schedules are rendered by the same planner-card
-      // template used on the Planner tab. Do not render their flat calendar
-      // entries again in All, otherwise the same planner appears twice and
-      // with the generic Habit/Task card layout.
-      const timetableItems = this.hasGlancePlannerCards ? [] : (this.timetables || []);
-      const combined = [...this.filteredRecentHabits, ...this.filteredRecentTasks, ...timetableItems];
-      return combined.sort((a, b) => {
-        // Sort by start time: closest to current time first
-        const aStart = a.startTimeStamp || 0;
-        const bStart = b.startTimeStamp || 0;
-        return Math.abs(aStart - Date.now()) - Math.abs(bStart - Date.now());
-      });
-    }
+    return this.glanceTopActivities.filter(row => row.entryIndex === -1).map(row => row.item);
+  }
 
-    // For recent mode, combine recent habits, tasks and timetable entries
-    if (this.mode === 'recent') {
-      const timetableItems = this.hasGlancePlannerCards ? [] : this.filteredRecentTimetables;
-      const combined = [...this.filteredRecentHabits, ...this.filteredRecentTasks, ...timetableItems];
-      return combined.sort((a, b) => {
-        // Sort by start time: closest to current time first
-        const aStart = a.startTimeStamp || 0;
-        const bStart = b.startTimeStamp || 0;
-        return Math.abs(aStart - Date.now()) - Math.abs(bStart - Date.now());
-      });
-    }
+  get visibleGlancePlannerCards(): typeof this.glancePlannerCards {
+    if (this.currentActive !== 'all') return this.glancePlannerCards;
+    const selected = this.glanceTopActivities;
+    return this.glancePlannerCards.map(card => ({
+      ...card,
+      entries: card.entries.filter((_, entryIndex) =>
+        selected.some(row => row.plannerId === card.id && row.entryIndex === entryIndex))
+    })).filter(card => card.entries.length > 0);
+  }
 
-    return [];
+  get glancePlannedTime(): string {
+    if (!this.glanceDataReady && !this.showLoadedParentActivities) return '';
+    const activities = [
+      ...(this.currentActive === 'all' || this.currentActive === 'habits' ? this.filteredRecentHabits : []),
+      ...(this.currentActive === 'all' || this.currentActive === 'tasks' ? this.filteredRecentTasks : [])
+    ];
+    let total = activities.reduce((sum, item) => {
+      const timing = this.buttonLogic.homeTiming(item);
+      return sum + scheduledActivityMilliseconds(item, timing);
+    }, 0);
+    if (this.currentActive === 'all' || this.currentActive === 'timetable') {
+      for (const card of this.glancePlannerCards) {
+        for (const entry of card.entries) {
+          const start = this.getGlancePlannerEntryTimestamp(entry, 'start');
+          const end = this.getGlancePlannerEntryTimestamp(entry, 'end');
+          if (start && end > start) total += end - start;
+        }
+      }
+      for (const entry of this.flatGlancePlanners) {
+        const start = this.normalizePossibleTimestamp(entry.startTimeStamp || 0);
+        const end = this.normalizePossibleTimestamp(entry.endTimeStamp || 0);
+        if (start && end > start) total += end - start;
+      }
+    }
+    if (total <= 0) return '';
+    const minutes = Math.ceil(total / 60_000);
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    const duration = [hours ? `${hours} hr` : '', remainder ? `${remainder} min` : ''].filter(Boolean).join(' ');
+    switch (this.currentActive) {
+      case 'habits': return duration + ' to keep your streaks alive';
+      case 'tasks': return duration + ' to clear your to-do list';
+      case 'timetable': return duration + ' planned in your day';
+      default: return duration + ' of activities left today';
+    }
+  }
+
+  private formatGlanceMinutes(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return [hours ? `${hours} hour${hours === 1 ? '' : 's'}` : '',
+      remainder ? `${remainder} minute${remainder === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ');
   }
 
   /**
@@ -3540,7 +3622,7 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
    * Check if "Let's Go" button should be visible
    */
   isLetsGoVisible(): boolean {
-    if (this.homeTiming) return this.getStatus() === 'pending';
+    if (this.homeTiming) return this.getStatus() === 'pending' && this.buttonLogic.homeTiming(this.habit).visible;
     return this.buttonLogic.isLetsGoVisible(this.habit);
   }
 
@@ -3558,8 +3640,8 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     if (this.homeTiming) {
       const timing = this.buttonLogic.homeTiming(this.habit);
       const status = this.getStatus();
-      return timing.visible && ((status === 'ongoing' && Date.now() >= timing.start)
-        || (status === 'pending' && timing.done));
+      return timing.valid && ((status === 'ongoing' && Date.now() >= timing.start)
+        || (status === 'pending' && (timing.done || Date.now() >= timing.closes)));
     }
     if (!this.isCurrentDateView) return false;
     return this.buttonLogic.isDoneEnabled(this.activityForSelectedDay(), false);
@@ -3586,41 +3668,21 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     return this.buttonLogic.combineDateAndTime(dateStr, timeStr);
   }
 
+  isGlancePlannerEntryOverdue(entry: any, now = Date.now()): boolean {
+    const status = String(entry?.status ?? '').trim().toLowerCase();
+    if (entry?.completed === true || (status && status !== 'pending')) return false;
+
+    const start = this.getGlancePlannerEntryTimestamp(entry, 'start');
+    const end = this.getGlancePlannerEntryTimestamp(entry, 'end');
+    return end > 0 && start <= now && end <= now;
+  }
+
   getTimeColor(habit: Habit | null): string {
-    if (!habit) return '#BB2124'; // default to pending color
-
-    const status = habit.status?.toLowerCase() || 'pending';
-    const type = habit.type;
-
-    // For timetable, always return the fixed color
-    if (type === 'timetable') {
-      return '#6B656A';
-    }
-
-    // Status-based logic first, regardless of date
-    if (status === 'completed') {
-      return '#4CAF50';
-    } else if (status === 'skipped') {
-      return '#BB2124';
-    }
-
-    // For future dates (not current date view), use future colors
-    if (!this.isCurrentDateView) {
-      return type === 'tasks' ? '#EE6621' : '#6360A2';
-    }
-
-    // For current date pending/ongoing
-    if (status === 'pending') {
-      // Check if end time has passed
-      const now = Date.now();
-      const endTime = habit.endTimeStamp || 0;
-      if (now > endTime) {
-        return '#BB2124';
-      }
-    }
-
-    // Default colors for current date pending/ongoing
-    return type === 'tasks' ? '#EE6621' : '#6360A2';
+    const status = habit?.status?.toLowerCase() || 'pending';
+    if (status === 'pending' || status === 'skipped') return '#BB2124';
+    if (status === 'completed') return '#4CAF50';
+    if (habit?.type === 'timetable') return '#6B656A';
+    return habit?.type === 'tasks' ? '#EE6621' : '#6360A2';
   }
 
   getTitleColor(habit: Habit | null): string {
@@ -3634,6 +3696,9 @@ export class ActivityCardComponent implements OnInit, OnChanges, AfterViewInit, 
     }
 
     // For habits and timetables, use the same logic as time color
+    if (type === 'timetable') return '#6B656A';
+    if ((habit.status?.toLowerCase() || 'pending') === 'pending' &&
+        (!this.isCurrentDateView || Date.now() <= (habit.endTimeStamp || 0))) return '#6360A2';
     return this.getTimeColor(habit);
   }
 

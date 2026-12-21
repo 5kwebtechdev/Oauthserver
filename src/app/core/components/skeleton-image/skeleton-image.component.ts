@@ -16,6 +16,7 @@ export class SkeletonImageComponent implements OnInit, OnChanges {
   @Input() objectFit: 'cover' | 'contain' = 'cover';
   /** Optional fallback src shown if the primary src fails to load. */
   @Input() fallback?: string;
+  @Input() placeholder?: string;
 
   /** Emitted when the image fails and no fallback is available (or fallback also failed). */
   @Output() imgError = new EventEmitter<Event>();
@@ -24,7 +25,7 @@ export class SkeletonImageComponent implements OnInit, OnChanges {
 
   currentSrc: string = '';
   loaded = false;
-  private usedFallback = false;
+  private readonly attempted = new Set<string>();
 
   ngOnInit() {
     this.currentSrc = this.src;
@@ -34,7 +35,7 @@ export class SkeletonImageComponent implements OnInit, OnChanges {
     if (changes['src']) {
       this.currentSrc = this.src;
       this.loaded = false;
-      this.usedFallback = false;
+      this.attempted.clear();
     }
   }
 
@@ -43,9 +44,10 @@ export class SkeletonImageComponent implements OnInit, OnChanges {
   }
 
   onError(e: Event) {
-    if (this.fallback && !this.usedFallback) {
-      this.usedFallback = true;
-      this.currentSrc = this.fallback;
+    this.attempted.add(this.currentSrc);
+    const next = [this.fallback, this.placeholder].find(src => src && !this.attempted.has(src));
+    if (next) {
+      this.currentSrc = next;
       this.loaded = false;
     } else {
       this.loaded = true;

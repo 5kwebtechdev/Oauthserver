@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { Article } from '../../../models/learning.models';
 import { AuthService } from '../../../services/auth.service';
 import { BadgePopupService } from '../../../services/badge-popup.service';
@@ -45,62 +45,31 @@ describe('Signed-in related articles', () => {
     });
   });
 
-  it('renders a tag match without an ad slot when there is only one related article', () => {
-    fetchPublicArticleBySlug.and.returnValue(of(article(1, { tags: ['Study Skills'] })));
-    fetchArticleById.and.returnValue(of(article(1, { keywords: [] })));
-    fetchArticles.and.returnValue(of([
-      article(1, { tags: ['Study skills'] }),
-      article(2, { tags: [' study  skills '] }),
-      article(3, { tags: ['Study skills'], status: 'DRAFT' }),
-      article(4, { tags: ['Music'] })
-    ]));
+  it('renders only the backend recommendations in response order', () => {
+    const current = article(1, { relatedArticles: [article(3), article(2)] });
+    fetchPublicArticleBySlug.and.returnValue(of(current));
+    fetchArticleById.and.returnValue(of(current));
     const fixture = TestBed.createComponent(ArticlePageComponent);
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('app-android-ad[placement="article"]')).toBeNull();
+    expect(page.querySelector('app-android-ad[placement="article"]')).not.toBeNull();
     expect(page.querySelector('.learning-details-related h2')?.textContent).toBe('Related articles');
-    expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([2]);
+    expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([3, 2]);
+    expect(fetchArticles).not.toHaveBeenCalled();
     page.querySelector<HTMLButtonElement>('.learning-details-related__card')?.click();
-    expect(navigate).toHaveBeenCalledWith(['/article', 'article-2'], jasmine.any(Object));
+    expect(navigate).toHaveBeenCalledWith(['/article', 'article-3'], jasmine.any(Object));
   });
 
-  it('shows more articles without an ad slot when only one recommendation is available', () => {
-    const current = article(1);
-    fetchArticleById.and.returnValue(of(current));
+  it('hides recommendations when the backend returns an empty list', () => {
+    const current = article(1, { keywords: ['Focus'], relatedArticles: [] });
     fetchPublicArticleBySlug.and.returnValue(of(current));
-    fetchArticles.and.returnValue(of([current, article(2), article(3, { status: 'DRAFT' })]));
-
+    fetchArticleById.and.returnValue(of(current));
     const fixture = TestBed.createComponent(ArticlePageComponent);
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('app-android-ad[placement="article"]')).toBeNull();
-    expect(page.querySelector('.learning-details-related h2')?.textContent).toBe('More articles');
-    expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([2]);
-  });
-
-  it('prefers a keyword match and keeps the article usable if recommendations fail', () => {
-    const current = article(1, { keywords: 'Focus', tags: ['Study Skills'] });
-    fetchArticleById.and.returnValue(of(current));
-    fetchPublicArticleBySlug.and.returnValue(of(current));
-    fetchArticles.and.returnValue(of([
-      article(2, { tags: ['Study Skills'] }),
-      article(3, { keywords: ['Focus'] })
-    ]));
-    const fixture = TestBed.createComponent(ArticlePageComponent);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.relatedArticles.map(item => item.id)).toEqual([3, 2]);
-    const related = fixture.nativeElement.querySelector('.learning-details-related');
-    const firstCard = related.querySelector('.learning-details-related__card');
-    expect(firstCard.nextElementSibling?.matches('app-android-ad[placement="article"]')).toBeTrue();
-
-    fetchArticles.and.returnValue(throwError(() => new Error('Service unavailable')));
-    const failed = TestBed.createComponent(ArticlePageComponent);
-    failed.detectChanges();
-    const page: HTMLElement = failed.nativeElement;
-    expect(page.querySelector('app-android-ad')).toBeNull();
     expect(page.querySelector('.learning-details-related')).toBeNull();
-    expect(page.querySelector('h1')?.textContent).toBe('Article 1');
+    expect(fetchArticles).not.toHaveBeenCalled();
   });
 });

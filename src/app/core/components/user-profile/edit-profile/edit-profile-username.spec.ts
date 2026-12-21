@@ -10,11 +10,8 @@ describe('Edit profile one-time username change', () => {
   beforeEach(() => {
     component = Object.create(EditProfileComponent.prototype) as EditProfileComponent;
     component.profileForm = new FormGroup({
-      dob: new FormControl(null),
-      phone: new FormControl(null),
-      email: new FormControl('child@example.com')
-    }) as any;
-    component.selectedCountry = { code: '+91' } as any;
+      dob: new FormControl<string | null>(null)
+    });
     component.avatarSuggestions = [];
     component.usernameStatusLoading = false;
     component.usernameStatusUnavailable = false;

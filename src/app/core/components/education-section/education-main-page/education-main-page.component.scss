@@ -34,8 +34,14 @@ ion-content {
     display: grid;
     grid-template-columns: minmax(0, 255fr) minmax(0, 122fr);
     padding-left: 16px;
-    > div:first-child { min-width: 0; }
-    h2 { margin: 0 0 6px 8px; color: #fff; font: 700 20px/24px var(--font-sans, 'Nunito', sans-serif); }
+    > div:first-child { min-width: 0; container-type: inline-size; }
+    h2 {
+        margin: 0 0 6px 8px;
+        color: #fff;
+        font: 700 clamp(14px, 4.5vw, 20px)/1.2 var(--font-sans, 'Nunito', sans-serif);
+        font-size: min(20px, 7.4cqi);
+        white-space: nowrap;
+    }
     p { margin: 0 0 0 8px; color: #d9d6d8; font-size: 12px; font-weight: 500; line-height: 16px; }
     aside { margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: #d9e5f9; color: #282527; font-size: 12px; font-weight: 500; line-height: 16px; }
 }
@@ -119,7 +125,6 @@ ion-content {
 }
 @media (max-width: 374px) {
     .parent-eduhub-hero-copy { grid-template-columns: minmax(0, 1fr) 100px; }
-    .parent-eduhub-hero-copy h2 { font-size: 18px; }
     .parent-eduhub-hero-art img { object-fit: contain; object-position: center bottom; }
     .parent-eduhub-card { gap: 4px; }
     .parent-eduhub-card__image { flex-basis: 40px; width: 40px; height: 40px; img { width: 40px; height: 40px; } }

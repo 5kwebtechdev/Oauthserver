@@ -105,12 +105,20 @@ export class CounselorDirectoryComponent implements OnInit, OnDestroy {
     this.entityType = String(routeData['entityType'] || 'COUNSELOR').trim().toUpperCase();
     this.directoryTitle = String(routeData['title'] || 'Counselors').trim() || 'Counselors';
     this.singularTitle = String(routeData['singularTitle'] || this.directoryTitle.replace(/s$/i, '')).trim() || 'Listing';
-    const navigationState = (history.state || {}) as { city?: string; state?: string; directoryItems?: Tutor[] };
+    const navigationState = (history.state || {}) as {
+      city?: string; state?: string; directoryItems?: Tutor[];
+      nearbyTutorLocation?: { city: string; state: string; country: string };
+    };
     const routeState = String(this.route.snapshot.queryParamMap.get('state') || navigationState.state || '').trim();
     const navigationCity = String(
       this.route.snapshot.queryParamMap.get('city') || (routeState ? '' : navigationState.city) || ''
     ).trim();
     if (navigationCity && !routeState) this.cityService.selectCity(navigationCity);
+    if (this.entityType === 'INDIVIDUAL' && navigationState.nearbyTutorLocation?.city
+      && !navigationCity && !routeState && !this.route.snapshot.queryParamMap.has('country')
+      && !this.cityService.hasSavedCity() && !this.cityService.hasSavedState()) {
+      this.cityService.applyResolvedLocation({ ...navigationState.nearbyTutorLocation, source: 'device' });
+    }
     // Ionic keeps this route alive on mobile. Subscribe to the shared city so
     // returning to the page or changing location immediately recomputes cards.
     this.selectedCity = this.normalizeLocation(navigationCity || this.cityService.city);

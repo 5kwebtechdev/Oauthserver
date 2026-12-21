@@ -75,6 +75,7 @@
 }
 
 .swipe-container {
+  touch-action: pan-y;
   position: relative;
   overflow: hidden;
   border-radius: 16px;
@@ -1723,16 +1724,6 @@ h4 {
     white-space: nowrap;
   }
 
-  em {
-    background: #EAF2F3;
-    border-radius: 16px;
-    color: #3e5a60;
-    font-size: 13px;
-    font-style: normal;
-    padding: 5px 16px;
-    white-space: nowrap;
-  }
-
   &.is-passed {
     opacity: .7;
 
@@ -1762,7 +1753,6 @@ h4 {
 
   .glance-planner-entry em {
     font-size: 11px;
-    padding: 2px 5px;
   }
 }
 
@@ -1803,10 +1793,9 @@ h4 {
   color: #524f84;
 
   &__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-height: 24px; }
-  &__heading { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+  &__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; flex: 1 1 auto; }
   &__header h3 { margin: 0; min-width: 0; font: 700 16px/1.4 'Nunito', sans-serif; color: #524f84; overflow-wrap: anywhere; }
-  &__starts-in { flex: 0 0 auto; border-radius: 16px; padding: 4px 12px; background: #e8ecf7; color: #45456a; font: 600 10px/14px 'Nunito', sans-serif; white-space: nowrap; box-shadow: 0 0 1px rgba(83, 124, 129, .5); }
-  &__category { flex: 0 1 auto; max-width: 45%; border: 1px solid #524f84; border-radius: 16px; padding: 4px 16px; background: #e8ecf7; font: 600 10px/14px 'Nunito', sans-serif; text-align: center; overflow-wrap: anywhere; }
+  &__category { flex: 0 0 auto; box-sizing: border-box; max-width: 45%; border: 1px solid #524f84; border-radius: 16px; padding: 4px 16px; background: #e8ecf7; font: 600 10px/14px 'Nunito', sans-serif; text-align: center; overflow-wrap: anywhere; }
   &__body { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; min-height: 34px; }
   &__details { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; color: #7471ba; font-size: 13px; font-weight: 600; line-height: 1.4; }
   &__time { white-space: nowrap; }
@@ -1840,8 +1829,7 @@ h4 {
 @container (max-width: 330px) {
   .habit-wrapper.habit-wrapper--compact { padding-left: 16px; padding-right: 10px; }
   .compact-habit__details { gap: 4px; font-size: 12px; }
-  .compact-habit__heading { gap: 6px; }
-  .compact-habit__starts-in { padding-inline: 7px; }
+  .compact-habit__heading { gap: 2px 6px; }
   .compact-habit__actions { gap: 4px; }
   .compact-habit__actions .compact-habit__start { width: 56px; padding-inline: 8px; }
   .compact-habit__actions .compact-habit__done { width: 48px; padding-inline: 8px; }
@@ -1902,4 +1890,74 @@ h4 {
   width: 20px;
   height: 20px;
   z-index: 1;
+}
+
+.glance-card .glance-tabs-shell {
+  display: block;
+  padding: 4px;
+  background: white;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+.glance-tabs-shell .glance-tabs {
+  padding: 0;
+  box-shadow: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.glance-tabs .glance-tab {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-height: 42px;
+  font-size: clamp(12px, 3.6vw, 16px);
+  padding-inline: 1px;
+}
+.glance-tab:not(.active):nth-child(1) { color: #a92557; }
+.glance-tab:not(.active):nth-child(2) { color: #8184c9; }
+.glance-tab:not(.active):nth-child(3) { color: #e95b2a; }
+.glance-tab:not(.active):nth-child(4) { color: #537c81; }
+.glance-card--habits { background: #e8ecf7; }
+.glance-card--tasks { background: #fdead7; }
+.glance-card--all { background: #f3eaed; }
+.glance-card--habits .glance-tabs-shell .glance-planned-time { color: #45456a; }
+.glance-card--tasks .glance-tabs-shell .glance-planned-time { color: #d94716; }
+.glance-card--timetable .glance-tabs-shell .glance-planned-time { color: #537c81; }
+.glance-tabs-shell .glance-planned-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 8px 2px 5px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, white);
+  color: var(--glance-tab-active);
+  font-size: clamp(12px, 3vw, 14px);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+.glance-tabs-shell .glance-planned-time::before {
+  content: "";
+  flex: 0 0 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(currentColor,currentColor) center 2px / 1.5px 4px no-repeat,
+    linear-gradient(35deg,transparent 40%,currentColor 42% 62%,transparent 64%) 55% 70% / 4px 3px no-repeat;
+}
+.compact-habit__starts-in,
+.glance-planner-entry em {
+  color: #326477;
+  font: 600 12px/1.4 'Nunito', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &.is-overdue { color: #bb2124; }
+}
+
+.glance-planner-entry time.is-overdue-time { color: #BB2124; }
+
+.compact-habit__actions button {
+  -webkit-appearance: none;
+  appearance: none;
 }

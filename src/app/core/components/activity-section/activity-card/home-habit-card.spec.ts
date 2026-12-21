@@ -62,6 +62,56 @@ describe('Compact Home Habit card', () => {
     return f.nativeElement.querySelector(`.compact-habit__${name}`);
   }
 
+  it('opens Done once on a calendar touch release even without a synthesized click', () => {
+    const f = render({ type: 'tasks', status: 'ongoing', startTimeStamp: now - 60000 }, false);
+    const c = f.componentInstance;
+    const done = f.nativeElement.querySelector('superme-button[type="green"]') as HTMLElement;
+    expect(done).toBeTruthy();
+    const rect = new DOMRect(20, 30, 64, 36);
+    spyOn(done, "getBoundingClientRect").and.returnValue(rect);
+    const swipe = spyOn(c, 'onSwipeStart');
+    const reward = spyOn(c, 'getCoinReward').and.returnValue(5);
+    done.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    expect(swipe).not.toHaveBeenCalled();
+    const tap = () => done.dispatchEvent(new PointerEvent('pointerup', { bubbles: true,
+      pointerType: 'touch', isPrimary: true, clientX: rect.x + 1, clientY: rect.y + 1 }));
+    tap();
+    expect(c.showCompletePopup).toBeTrue();
+    done.click();
+    expect(reward).toHaveBeenCalledTimes(1);
+    c.closeCompletePopup();
+    const release = (x: number) => done.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true, changedTouches: [new Touch({ identifier: 1, target: done, clientX: x, clientY: rect.y + 1 })]
+    }));
+    release(rect.right + 1);
+    expect(c.showCompletePopup).toBeFalse();
+    release(rect.x + 1);
+    expect(c.showCompletePopup).toBeTrue();
+    c.closeCompletePopup();
+    spyOn(c, 'isDoneEnabled').and.returnValue(false);
+    tap();
+    expect(c.showCompletePopup).toBeFalse();
+  });
+
+  it('opens calendar activity details on a tap and ignores a dragged touch', () => {
+    const f = render({ type: 'tasks', status: 'pending' }, false);
+    const c = f.componentInstance;
+    const card = f.nativeElement.querySelector('.habit-wrapper') as HTMLElement;
+    const openDetail = spyOn(c as any, 'openActivityDetail');
+    const touch = (type: string, x: number) => {
+      const point = new Touch({ identifier: 1, target: card, clientX: x, clientY: 40 });
+      card.dispatchEvent(new TouchEvent(type, {
+        bubbles: true, cancelable: true, touches: type === 'touchstart' ? [point] : [], changedTouches: [point]
+      }));
+    };
+    touch('touchstart', 60);
+    touch('touchend', 40);
+    expect(openDetail).not.toHaveBeenCalled();
+    touch('touchstart', 60);
+    touch('touchend', 62);
+    expect(openDetail).toHaveBeenCalledOnceWith(false);
+  });
+
   it('renders dynamic title, category, streak, coins and compact actions without the old expanded content', () => {
     const f = render({ title: 'Sketching', tags: ['Creativity'], currentHabitStreak: 9, coinReward: 35 });
     expect(f.nativeElement.querySelector('h3').textContent).toBe('Sketching');

@@ -43,10 +43,26 @@ const ARTICLE_READ_STATE = new InjectionToken('Article read state', {
     factory: createArticleReadState
 });
 
+const createChallengeCompletionState = () => ({
+    changes: new Subject<string>(),
+    byUser: new Map<string, Set<number>>()
+});
+const CHALLENGE_COMPLETION_STATE = new InjectionToken('Challenge completion state', {
+    providedIn: 'root',
+    factory: createChallengeCompletionState
+});
+
 @Injectable({
     providedIn: 'root'
 })
 export class LearningService {
+    readonly challengeCompleted$ = this.challengeCompletionState.changes.asObservable();
+
+    hasLocallyCompletedChallenge(challengeId: number, userId: string | number | null): boolean {
+        return userId != null
+            && this.challengeCompletionState.byUser.get(String(userId))?.has(challengeId) === true;
+    }
+
     readonly articleRead$ = this.articleReadState.changes.asObservable();
 
     recordArticleRead(articleId: number, userId: string | number | null = this.authService.getUserId()): void {
@@ -75,7 +91,7 @@ export class LearningService {
         if (age != null) params = params.set('age', age);
         return this.http.get<{
             items: Array<{ id: number; slug?: string; title: string; description: string; category: string | null;
-                thumbnailUrl: string; coins: number; parentAssignedCoins?: number; difficulty?: string;
+                thumbnailUrl?: string | null; thumbnailImageUrl?: string; imageUrl?: string; image?: string; coverImageUrl?: string; heroImageUrl?: string; innerImageUrl?: string; coins: number; parentAssignedCoins?: number; difficulty?: string;
                 durationMinutes?: number; completed: boolean }>;
             page: number; totalPages: number; totalPending: number; totalCompleted: number;
         }>(`${this.apiUrl}/learning/items`, { headers: this.getHeaders(), params }).pipe(
@@ -84,7 +100,7 @@ export class LearningService {
                 totalPending: result?.totalPending ?? 0, totalCompleted: result?.totalCompleted ?? 0,
                 items: (result?.items ?? []).map((item): LearningCardData => ({
                     id: item.id, slug: item.slug, title: item.title, description: item.description,
-                    subType: item.category ?? undefined, image: item.thumbnailUrl, coins: item.coins,
+                    subType: item.category ?? undefined, ...this.listingCover(item), coins: item.coins,
                     difficulty: item.difficulty, buttonText: '',
                     timeDuration: item.durationMinutes && item.durationMinutes > 0 ? `${item.durationMinutes} min` : undefined,
                     type: type === 'QUIZ' ? 'quiz' : type === 'ARTICLE' ? 'article' : 'masterclass',
@@ -111,7 +127,8 @@ export class LearningService {
         private http: HttpClient,
         private authService: AuthService,
         private userService: UserService,
-        @Inject(ARTICLE_READ_STATE) private readonly articleReadState = createArticleReadState()
+        @Inject(ARTICLE_READ_STATE) private readonly articleReadState = createArticleReadState(),
+        @Inject(CHALLENGE_COMPLETION_STATE) private readonly challengeCompletionState = createChallengeCompletionState()
     ) { }
 
     /**
@@ -271,6 +288,16 @@ export class LearningService {
             .pipe(
                 tap(response => {
                     console.log('Challenge submission response:', response);
+                    const result = response?.data ?? response;
+                    const targetUserId = forUserId == null ? submittingUserId : String(forUserId).trim() || submittingUserId;
+                    if (!targetUserId || localStorage.getItem('user_id') !== submittingUserId
+                        || this.authService.getToken() !== submittingToken
+                        || result?.success === false || !Number.isFinite(challengeId)) return;
+
+                    const completed = this.challengeCompletionState.byUser.get(targetUserId) ?? new Set<number>();
+                    completed.add(challengeId);
+                    this.challengeCompletionState.byUser.set(targetUserId, completed);
+                    this.challengeCompletionState.changes.next(targetUserId);
                 }),
                 catchError(error => {
                     console.error('Error submitting challenge:', error);
@@ -744,8 +771,21 @@ export class LearningService {
         return Array.from(result.values());
     }
 
+    private listingCover(item: { thumbnailUrl?: string | null; thumbnailImageUrl?: string; imageUrl?: string;
+        coverImageUrl?: string; heroImageUrl?: string; image?: string; innerImageUrl?: string }) {
+        const [image = 'assets/figma/parent-insights/lesson.webp', alternateImage] = this.learningCoverImages(
+            item.thumbnailUrl, item.thumbnailImageUrl, item.imageUrl, item.coverImageUrl,
+            item.heroImageUrl, item.image, item.innerImageUrl
+        );
+        return { image, alternateImage };
+    }
+
+    private learningCoverImages(...values: (string | null | undefined)[]): string[] {
+        return [...new Set(values.map(value => this.normalizeApiImageUrl(value)).filter(Boolean))];
+    }
+
     private normalizeApiImageUrl(value?: string | null): string {
-        const raw = (value || '').trim();
+        const raw = typeof value === 'string' ? value.trim() : '';
         if (!raw) return '';
 
         const markdownUrl = raw.match(/\((https?:\/\/[^)]+)\)/);
@@ -813,6 +853,10 @@ export class LearningService {
      */
     transformChallengeToCard(challenge: Challenge): LearningCardData {
         const normalizedChallenge = this.normalizeChallenge(challenge);
+        const [image, alternateImage] = this.learningCoverImages(
+            normalizedChallenge.thumbnailImageUrl, challenge.thumbnailUrl, challenge.imageUrl,
+            challenge.image, normalizedChallenge.innerImageUrl
+        );
         const isQuiz = normalizedChallenge.category === 'QUIZ';
         const timeText = this.formatApiDuration(normalizedChallenge.timeDuration, 10);
         const buttonLabel = isQuiz ? 'Play Quiz' : 'Play Puzzle';
@@ -821,7 +865,8 @@ export class LearningService {
             id: normalizedChallenge.challengeId,
             title: normalizedChallenge.name,
             description: normalizedChallenge.description,
-            image: normalizedChallenge.thumbnailImageUrl || 'assets/icons/Flux_Dev_a_surreal_and_vibrant_cinematic_photo_of_A_minimal_ye_3%201.jpg',
+            image: image || 'assets/icons/Flux_Dev_a_surreal_and_vibrant_cinematic_photo_of_A_minimal_ye_3%201.jpg',
+            alternateImage,
             coins: normalizedChallenge.coins,
             trophy: normalizedChallenge.trophies,
             // The API's difficultyDisplay is a pre-formatted label (e.g. "Easy")
@@ -846,6 +891,9 @@ export class LearningService {
     transformArticleToCard(article: Article): LearningCardData {
         const normalizedArticle = this.normalizeArticle(article);
         const apiArticle = normalizedArticle as Article & { durationMinutes?: number; coins?: number };
+        const [image = '', alternateImage] = this.learningCoverImages(
+            normalizedArticle.thumbnailUrl, article.imageUrl, article.coverImageUrl, article.heroImageUrl, article.image
+        );
         const readTime = apiArticle.durationMinutes
             ? `${apiArticle.durationMinutes} min`
             : this.formatApiDuration(article.timeDuration, 5);
@@ -858,7 +906,8 @@ export class LearningService {
             slug: normalizedArticle.slug,
             title: normalizedArticle.title,
             description: normalizedArticle.description,
-            image: normalizedArticle.thumbnailUrl || 'assets/icons/Flux_Dev_a_surreal_and_vibrant_cinematic_photo_of_A_minimal_ye_3%201.jpg',
+            image,
+            alternateImage,
             // Prefer coins from backend article if provided, otherwise fall back to 0
             coins: apiArticle.coins ?? 0,
             buttonText: `Read in ${readTime}`,
@@ -1107,7 +1156,7 @@ export class LearningService {
                     slug: item.slug,
                     title: item.title ?? item.name ?? 'Untitled',
                     description: item.description ?? '',
-                    image: item.thumbnailUrl ?? item.image ?? 'assets/figma/parent-insights/lesson.webp',
+                    ...this.listingCover(item),
                     coins: (item.coins as number) ?? 0,
                     buttonText: `Read in ${item.timeDuration ?? '5 min'}`,
                     type: 'article',
@@ -1123,7 +1172,7 @@ export class LearningService {
         const id = item.challengeId ?? item.id ?? 0;
         const title = item.name ?? item.title ?? item.name ?? 'Untitled Challenge';
         const description = item.description ?? '';
-        const image = item.thumbnailImageUrl ?? item.thumbnailUrl ?? item.image ?? 'assets/figma/parent-insights/lesson.webp';
+        const cover = this.listingCover({...item, thumbnailUrl: item.thumbnailImageUrl || item.thumbnailUrl, thumbnailImageUrl: item.thumbnailUrl});
         const coins = (item.coins as number) ?? 0;
         const trophy = (item.trophies as number) ?? undefined;
         const difficulty = item.difficultyDisplay ?? item.difficulty ?? undefined;
@@ -1133,7 +1182,7 @@ export class LearningService {
             id,
             title,
             description,
-            image,
+            ...cover,
             coins,
             trophy,
             difficulty,

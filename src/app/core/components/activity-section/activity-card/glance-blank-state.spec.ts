@@ -198,7 +198,21 @@ describe('Home Today at a Glance Figma states', () => {
     expect(c.glanceBlankState?.key).toBe('all-completed');
   });
 
-  it('applies Home CTA boundaries and removes expired rows from All and category lists', () => {
+  it('fills all four slots after excluding overdue tasks and habits only from All', () => {
+    const c = render('all', empty()).componentInstance;
+    const row = (type: string, minutes: number) => ({ type, status: 'pending',
+      startTimeStamp: now + minutes * 60000, endTimeStamp: now + (minutes + 5) * 60000 } as any);
+    c.recentHabits = [-6, 10, 30, 50].map(m => row('habits', m));
+    c.recentTasks = [-5, 20, 40].map(m => row('tasks', m));
+    expect(c.combinedAndSortedItems.map(x => x.startTimeStamp)).toEqual(
+      [10, 20, 30, 40].map(m => now + m * 60000));
+    c.currentActive = 'habits';
+    expect(c.filteredRecentHabits.length).toBe(4);
+    c.currentActive = 'tasks';
+    expect(c.filteredRecentTasks.length).toBe(3);
+  });
+
+  it('applies Home CTA boundaries and removes expired rows from All', () => {
     const c = render('all', empty()).componentInstance;
     spyOn(c as any, 'hasOtherOngoingActivity').and.returnValue(false);
     c.homeTiming = true;
@@ -218,7 +232,7 @@ describe('Home Today at a Glance Figma states', () => {
         expect(c.isLetsGoEnabled()).toBe(go);
         expect(c.isDoneEnabled()).toBe(done);
         expect(c.combinedAndSortedItems.length).toBe(visible ? 1 : 0);
-        expect((type === 'habits' ? c.filteredRecentHabits : c.filteredRecentTasks).length).toBe(visible ? 1 : 0);
+        expect((type === 'habits' ? c.filteredRecentHabits : c.filteredRecentTasks).length).toBe(1);
       }
       (c as any).hasOtherOngoingActivity.and.returnValue(true);
       (Date.now as jasmine.Spy).and.returnValue(now + 20 * 60_000);

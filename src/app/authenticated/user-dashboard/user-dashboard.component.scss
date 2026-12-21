@@ -2245,3 +2245,9 @@ footer {
   :host-context(.plt-capacitor) .user-profile-section { padding-top: 20px; }
   :host-context(.plt-capacitor) .home-referral-header { overflow: visible; }
 }
+
+.home-section-placeholder {
+  min-height: 200px;
+  border-radius: 20px;
+  background: #f2eef7;
+}
