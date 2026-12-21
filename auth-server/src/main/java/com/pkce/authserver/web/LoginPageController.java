@@ -1256,21 +1256,17 @@ public class LoginPageController {
                 .toList();
         String relativeTarget = request.getContextPath() + path
                 + (status.isEmpty() ? "" : "?" + String.join("&", status));
-        // A server-root-relative Location (no scheme/host) leaves the browser to resolve it
-        // against the current page's own scheme+host, so this doesn't actually need
-        // request.getScheme()/getServerName() to be forwarded-header-aware at all - confirmed
-        // live, this was still coming back as http:// even though other redirects elsewhere in
-        // this app (built the same relative way) were correctly https://, which pointed at
-        // something specific to this one code path rather than ForwardedHeaderFilter itself.
-        // Building the absolute URL explicitly from X-Forwarded-Proto/Host removes the
-        // uncertainty either way, behind a proxy; falls back to the relative form (unaffected)
-        // when accessed directly, with no proxy in front.
-        String forwardedProto = request.getHeader("X-Forwarded-Proto");
-        String forwardedHost = request.getHeader("X-Forwarded-Host");
-        String target = (forwardedProto != null && forwardedHost != null)
-                ? forwardedProto + "://" + forwardedHost + relativeTarget
-                : relativeTarget;
-        response.sendRedirect(response.encodeRedirectURL(target));
+        // Confirmed live in the dev gateway: HttpServletResponse.sendRedirect() always converts
+        // a relative location to an absolute one itself (per the Servlet spec), using
+        // request.getScheme()/getServerName() - and those came back http/wrong-host here even
+        // with server.forward-headers-strategy=framework configured, and even after building
+        // the absolute URL explicitly from X-Forwarded-Proto/Host (a gateway hop upstream of
+        // this app apparently doesn't set/forward those either, in this environment). Writing
+        // the status and a bare relative Location header directly - bypassing sendRedirect's own
+        // absolutization entirely - is the one construction nothing upstream can downgrade: the
+        // browser resolves a relative Location against the page's own scheme+host by itself.
+        response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FOUND);
+        response.setHeader("Location", response.encodeRedirectURL(relativeTarget));
     }
 
     /**

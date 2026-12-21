@@ -152,8 +152,11 @@ class LoginPageControllerTest {
         var loginRedirect = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/login")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(loginRedirect.statusCode()).isEqualTo(302);
+        // A deliberately relative Location (see LoginPageController.redirectToLoginPage) - a
+        // real browser resolves this against the request's own scheme+host, same as here.
         String apkLoginUrl = loginRedirect.headers().firstValue("Location").orElseThrow();
-        var login = http.send(HttpRequest.newBuilder(URI.create(apkLoginUrl)).GET().build(),
+        URI resolvedApkLoginUrl = URI.create("http://localhost:" + port + "/login").resolve(apkLoginUrl);
+        var login = http.send(HttpRequest.newBuilder(resolvedApkLoginUrl).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
 
         assertThat(login.statusCode()).isEqualTo(200);
