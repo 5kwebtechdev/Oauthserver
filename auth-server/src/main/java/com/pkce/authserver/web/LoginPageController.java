@@ -992,6 +992,8 @@ public class LoginPageController {
                               window.onTurnstileError = function () {
                                 turnstileVerified = false;
                                 if (!isSubmitting) setButtonState(false, 'Login');
+                                var control = document.querySelector('.google-signin-control');
+                                if (control) control.setAttribute('inert', '');
                                 showTurnstileRetry();
                               };
 
@@ -1019,19 +1021,37 @@ public class LoginPageController {
                                 });
                               }
 
-                              // Covers both a failed-login round trip (fresh page load, this
-                              // just runs again from scratch) and a bfcache restore via the
-                              // browser's back button, where the DOM is resurrected exactly as
-                              // it was at submit time - button disabled, "Logging in..." label,
-                              // isSubmitting still true in that frozen closure. The pageshow
-                              // event fires in both cases and this closure's own isSubmitting
-                              // (not the frozen one) is what the listener above actually reads,
-                              // since this whole script re-runs identically either way.
-                              window.addEventListener('pageshow', function () {
+                              // pageshow also fires on a normal, first-time page load (not just
+                              // a bfcache restore) - unconditionally resetting here would wipe
+                              // out a verification that already completed before pageshow fired,
+                              // which is exactly the bug this guards against. event.persisted is
+                              // true only for an actual bfcache restore (e.g. browser back after
+                              // a failed login) - a plain reload/fresh load already starts from
+                              // this same script's own initial state, so it needs no reset here.
+                              window.addEventListener('pageshow', function (event) {
+                                if (!event.persisted) {
+                                  return;
+                                }
                                 isSubmitting = false;
                                 if (turnstileConfigured) {
+                                  // The restored token (if any) was already evaluated by
+                                  // Cloudflare or has expired by now - never trust it silently.
+                                  // Re-lock everything and force a fresh challenge/token rather
+                                  // than letting a stale "verified" state carry over.
                                   turnstileVerified = false;
                                   setButtonState(false, 'Login');
+                                  var control = document.querySelector('.google-signin-control');
+                                  if (control) control.setAttribute('inert', '');
+                                  hideTurnstileRetry();
+                                  if (window.turnstile && typeof window.turnstile.reset === 'function') {
+                                    try {
+                                      window.turnstile.reset();
+                                    } catch (e) {
+                                      // Widget wasn't in a resettable state (e.g. never finished
+                                      // rendering) - the 8s load-failure check already covers
+                                      // offering a manual reload in that case.
+                                    }
+                                  }
                                 } else {
                                   setButtonState(true, 'Login');
                                 }
