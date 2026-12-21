@@ -51,7 +51,14 @@ public class TurnstileLoginFilter extends OncePerRequestFilter {
                 // A specific reason (not just "1") so the login page can show a message that
                 // actually matches what happened, instead of one generic "captcha failed" for
                 // an expired token, a Cloudflare rejection and a connectivity timeout alike.
-                response.sendRedirect(request.getContextPath() + loginPathFor(request) + "?error&captcha=" + captchaParam(result));
+                // A bare relative Location header, not response.sendRedirect() - confirmed live
+                // behind the dev gateway, sendRedirect() always converts a relative location to
+                // an absolute one itself (per the Servlet spec) using whatever scheme/host this
+                // app's own request object sees, which came back http even with
+                // server.forward-headers-strategy=framework configured - see the identical fix
+                // and its own longer explanation in LoginPageController.redirectToLoginPage.
+                response.setStatus(HttpServletResponse.SC_FOUND);
+                response.setHeader("Location", request.getContextPath() + loginPathFor(request) + "?error&captcha=" + captchaParam(result));
                 return;
             }
         }
