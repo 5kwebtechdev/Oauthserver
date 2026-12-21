@@ -110,6 +110,7 @@ const PET_VARIANT: Record<Mood, 'positive' | 'negative'> = {
     '[class.is-waiting]': "phase() === 'waiting'",
     '[class.is-intro]': "phase() === 'intro'",
     '[class.is-paused]': 'paused()',
+    '[style.--christmas-scale]': 'sceneScale()',
   },
 })
 export class ChristmasHeaderComponent {
@@ -173,6 +174,7 @@ export class ChristmasHeaderComponent {
     return this.screenCovered() ? 'waiting' : 'intro';
   });
 
+  protected readonly sceneScale = signal(1);
   private readonly onScreen = signal(true);
   private readonly tabVisible = signal(true);
   protected readonly paused = computed(() => this.screenCovered() || !this.onScreen() || !this.tabVisible());
@@ -183,6 +185,11 @@ export class ChristmasHeaderComponent {
 
     // Don't animate what nobody can see: off-screen, in a background tab, or under the overlay.
     afterNextRender(() => {
+      const resize = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) this.sceneScale.set(Math.min(width / 393, height / 189.25));
+      });
+      resize.observe(host.nativeElement);
       const observer = new IntersectionObserver(([entry]) => this.onScreen.set(entry.isIntersecting));
       const onVisibility = () => this.tabVisible.set(!document.hidden);
       observer.observe(host.nativeElement);
@@ -199,6 +206,7 @@ export class ChristmasHeaderComponent {
       document.addEventListener('visibilitychange', onVisibility);
       destroyRef.onDestroy(() => {
         observer.disconnect();
+        resize.disconnect();
         entryObserver.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
       });

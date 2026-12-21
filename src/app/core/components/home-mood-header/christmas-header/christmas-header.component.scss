@@ -38,8 +38,17 @@ $snow: #d9d6f0; /* not in design tokens — sampled from the snow artwork */
   --sm-v1-accentnew600main: #432477;
 
   display: block;
+  position: relative;
+  width: 100%;
+  height: 174px;
+  overflow: hidden;
+  border-radius: 24px;
   font-family: var(--sm-font-body);
   color: var(--sm-v1-neutral900);
+}
+
+@media (min-width: 768px) {
+  :host { height: 210px; }
 }
 
 p {
@@ -47,14 +56,15 @@ p {
 }
 
 .hero {
-  position: relative;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(100% / var(--christmas-scale, 1));
+  height: calc(100% / var(--christmas-scale, 1));
+  box-sizing: border-box;
+  transform: scale(var(--christmas-scale, 1));
+  transform-origin: top left;
   isolation: isolate;
-  overflow: clip;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 40px 0 0 16px;
-  border-radius: 24px;
+  overflow: hidden;
   // Shows only while the artwork loads.
   background: var(--sm-v1-accentnew600main);
 }
@@ -432,18 +442,21 @@ p {
 // Foreground (Figma 27999:57426)
 // ---------------------------------------------------------------------------------------------
 .row {
+  position: absolute;
+  inset: auto 0 8px 0;
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  width: 100%;
-  padding-bottom: 8px;
+  padding-left: 16px;
 }
 
 .stats {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 16px;
+  justify-content: space-between;
+  width: 220px;
+  padding: 0 9px;
+  box-sizing: border-box;
   border-radius: 12px;
 }
 
@@ -454,7 +467,12 @@ p {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 40px;
+  width: 48px;
+  flex: 0 0 48px;
+}
+
+.stat--rank {
+  flex-basis: 86px;
 }
 
 .stat-value {
@@ -467,7 +485,8 @@ p {
 
 // "#100+" is one character wider than the other figures (36px in the Figma frame).
 .stat-value-wide {
-  width: 36px;
+  width: auto;
+  white-space: nowrap;
 }
 
 .stat-value-lg {
@@ -539,8 +558,8 @@ p {
 .pet {
   position: relative;
   flex: none;
-  width: 90px;
-  margin-bottom: -5px;
+  width: 105px;
+  margin-bottom: -3px;
 }
 .pet-hop {
   transform-origin: 45% 100%;
@@ -807,12 +826,4 @@ p {
   .snowfall {
     display: none;
   }
-}
-
-@media (max-width: 360px) {
-  .stats { gap: 9px; padding-inline: 6px; }
-  .bubble { max-width: calc(100% - 76px); }
-  .bubble-shape { width: 100%; }
-  .bubble-text { max-width: 83%; }
-  .title-big { font-size: 40px; }
 }

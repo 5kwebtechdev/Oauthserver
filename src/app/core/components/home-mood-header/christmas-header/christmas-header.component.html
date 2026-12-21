@@ -99,7 +99,7 @@
         <span class="stat-value stat-value-lg">{{ streak() }}</span>
       </a>
       <img class="divider" [src]="assets() + '/divider.svg'" alt="" />
-      <a class="stat" style="--i: 1" routerLink="/leaderboard" [attr.aria-label]="'Open Leaderboard' + (rank() === 'Leaderboard' ? '' : ', your rank ' + rank())">
+      <a class="stat stat--rank" style="--i: 1" routerLink="/leaderboard" [attr.aria-label]="'Open Leaderboard' + (rank() === 'Leaderboard' ? '' : ', your rank ' + rank())">
         <span class="sprite leaderboard"><img [src]="assets() + '/leaderboard.webp'" alt="" /></span>
         <span class="stat-value stat-value-wide">{{ rank() }}</span>
       </a>
