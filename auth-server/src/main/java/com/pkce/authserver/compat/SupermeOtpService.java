@@ -1,10 +1,13 @@
 package com.pkce.authserver.compat;
 
 import com.pkce.authserver.config.SupermeProperties;
+import com.pkce.authserver.entity.RegistrationStatus;
 import com.pkce.authserver.repository.SupermeUserRepository;
 import com.pkce.authserver.service.EmailService;
+import com.pkce.authserver.service.RegistrationProgressService;
 import com.pkce.authserver.service.SecurityEventService;
 import com.pkce.authserver.service.SecurityEventType;
+import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.model.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +57,7 @@ public class SupermeOtpService {
     private final SupermeUserRepository userRepository;
     private final SupermeProperties supermeProperties;
     private final SecurityEventService securityEventService;
+    private final RegistrationProgressService registrationProgressService;
 
     private record OtpData(String otp, Instant expiresAt, AtomicInteger attempts) {
         OtpData(String otp, Instant expiresAt) {
@@ -77,29 +81,43 @@ public class SupermeOtpService {
     }
 
     @Transactional
-    public void sendOtp(String email) {
+    public RegistrationStatus sendOtp(String email) {
         String normalizedEmail = normalizeEmail(email);
 
         Optional<User> existing = userRepository.findByEmail(normalizedEmail);
         if (existing.isPresent()) {
             User user = existing.get();
-            if (!Boolean.TRUE.equals(user.getDeleted())) {
-                log.warn("Send-OTP blocked, account already exists for: {}", normalizedEmail);
-                throw new OtpException("Account already exists with this email.");
+            if (Boolean.TRUE.equals(user.getDeleted())) {
+                // Previously deleted account still holding this email - wipe its identity fields so
+                // the address is free to be registered again, exactly as theirs does.
+                if (!supermeProperties.isWritesEnabled()) {
+                    throw new OtpException("Account already exists with this email.");
+                }
+                log.info("Reclaiming email from deleted account (userId={}) for re-registration: {}",
+                        user.getId(), normalizedEmail);
+                user.setEmail(null);
+                user.setPhone(null);
+                user.setEmailVerificationToken(null);
+                user.setOauth2ProviderId(null);
+                user.setName("Deleted User");
+                userRepository.save(user);
+            } else {
+                // registration_progress is the source of truth for whether this signup actually
+                // finished - never User.onboardingStep. An email with no progress row at all (an
+                // account that predates this table, or one created via a path that never called
+                // send-otp, e.g. Google sign-up) falls back to onboardingStep just for that one case.
+                boolean fullyDone = registrationProgressService.isFullyDone(normalizedEmail,
+                        () -> user.getOnboardingStep() != null
+                                && user.getOnboardingStep() >= UserRegistrationService.ONBOARDING_STEP_COMPLETE);
+                if (fullyDone) {
+                    log.warn("Send-OTP blocked, account already exists for: {}", normalizedEmail);
+                    throw new OtpException("Account already exists with this email.");
+                }
+                // Not deleted, not finished - fall through so this address can resume registration
+                // instead of being refused.
+                log.info("Resending OTP for in-progress registration (userId={}): {}",
+                        user.getId(), normalizedEmail);
             }
-            // Previously deleted account still holding this email - wipe its identity fields so the
-            // address is free to be registered again, exactly as theirs does.
-            if (!supermeProperties.isWritesEnabled()) {
-                throw new OtpException("Account already exists with this email.");
-            }
-            log.info("Reclaiming email from deleted account (userId={}) for re-registration: {}",
-                    user.getId(), normalizedEmail);
-            user.setEmail(null);
-            user.setPhone(null);
-            user.setEmailVerificationToken(null);
-            user.setOauth2ProviderId(null);
-            user.setName("Deleted User");
-            userRepository.save(user);
         }
 
         String otp = generateOtp();
@@ -109,9 +127,10 @@ public class SupermeOtpService {
         emailService.sendHtmlMail(normalizedEmail, SupermeEmailTemplates.OTP_SUBJECT,
                 SupermeEmailTemplates.otpVerification(otp));
         log.info("OTP email dispatched to: {}", normalizedEmail);
+        return registrationProgressService.advanceTo(normalizedEmail, RegistrationStatus.OTP_SENT);
     }
 
-    public void verifyOtp(String email, String otp) {
+    public RegistrationStatus verifyOtp(String email, String otp) {
         String normalizedEmail = normalizeEmail(email);
         String normalizedOtp = otp == null ? null : otp.trim();
 
@@ -141,6 +160,7 @@ public class SupermeOtpService {
         otpStore.remove(normalizedEmail);
         verifiedEmails.put(normalizedEmail, Instant.now().plusSeconds(VERIFIED_TTL_MINUTES * 60L));
         log.info("OTP verified successfully for: {}", normalizedEmail);
+        return registrationProgressService.advanceTo(normalizedEmail, RegistrationStatus.OTP_VERIFIED);
     }
 
     /** True when this address completed verifyOtp recently; consumed so it cannot be replayed. */

@@ -36,6 +36,9 @@ public class UserResponseDto {
     private boolean emailVerified;
     private boolean enabled;
     private Integer onboardingStep;
+    // Additive, not part of the real SuperMeBE contract - OTP_SENT, OTP_VERIFIED,
+    // REGISTERED_WITHOUT_PET, PET_SELECTED or UNLOCK_POTENTIAL_DONE. See RegistrationStatus.
+    private String registrationStatus;
 
     private String gender;
     private LocalDate dateOfBirth;

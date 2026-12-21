@@ -17,6 +17,9 @@ public class OtpResponse {
     private String email;
     private String otp;
     private String identifierType;
+    // The signup's current step - OTP_SENT, OTP_VERIFIED, REGISTERED_WITHOUT_PET, PET_SELECTED
+    // or UNLOCK_POTENTIAL_DONE. See com.pkce.authserver.entity.RegistrationStatus.
+    private String registrationStatus;
 
     public OtpResponse(boolean success, String message) {
         this.success = success;
