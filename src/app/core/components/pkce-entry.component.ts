@@ -13,6 +13,15 @@ export class PkceEntryComponent implements OnInit {
     private onboarding: OnboardingStateService, private route: ActivatedRoute, private router: Router) {}
   async ngOnInit(): Promise<void> {
     try {
+      // Switching from registration to sign-in abandons the previous signup.
+      if (this.route.snapshot.routeConfig?.path === 'login'
+          && this.route.snapshot.queryParamMap.get('from') === 'signup-entry') {
+        const saved = sessionStorage.getItem('pkce_return_url') || '';
+        if (/^\/(?:app\/)?(?:(?:signup|login|callback)(?:[/?#]|$)|[?#]|$)/.test(saved)) {
+          sessionStorage.removeItem('pkce_return_url');
+        }
+        sessionStorage.removeItem('pkce_social_onboarding_resume');
+      }
       await this.pkce.init();
       if (this.pkce.error) throw new Error(this.pkce.error);
       if (this.pkce.token) {

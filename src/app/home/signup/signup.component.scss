@@ -5405,3 +5405,17 @@ ion-content.password-keyboard-open {
     }
   }
 }
+
+.role-login {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 14px;
+
+  a {
+    display: inline-block;
+    padding: 12px 4px;
+    font-weight: 700;
+    color: #432477;
+    text-decoration: underline;
+  }
+}

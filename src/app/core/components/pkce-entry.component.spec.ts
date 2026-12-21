@@ -30,6 +30,21 @@ describe('PKCE entry routing', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  for (const saved of ['/', '/signup?step=2', '/app/signup', '/parent-account']) {
+    it('handles a saved destination when switching from signup to login: ' + saved, async () => {
+      sessionStorage.setItem('pkce_return_url', saved);
+      sessionStorage.setItem('pkce_social_onboarding_resume', 'true');
+      const snapshot = (component as any).route.snapshot;
+      snapshot.routeConfig.path = 'login';
+      snapshot.queryParamMap.get = (key: string) => key === 'from' ? 'signup-entry' : null;
+      await component.ngOnInit();
+      expect(onboarding.getResumeNavigation).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith(
+        saved === '/parent-account' ? saved : '/authed/child-home'
+      );
+    });
+  }
+
   it('resumes profile setup for an in-progress Parent signup', async () => {
     sessionStorage.setItem('pkce_social_onboarding_resume', 'true');
     user.authProvider = 'google';
