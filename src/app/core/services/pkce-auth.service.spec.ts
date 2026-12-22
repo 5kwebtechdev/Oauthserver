@@ -180,6 +180,37 @@ describe('PKCE session bridge', () => {
     expect((await firstValueFrom(result)).success).toBeTrue();
     expect(post).not.toHaveBeenCalled();
   });
+  for (const result of ['success', 'rejected', 'offline', 'pending', 'throws']) {
+    it('clears the current session without retrying logout: ' + result, async () => {
+      const url = 'https://devapis.supermeapp.com/auth/api/auth/logout';
+      Object.defineProperty(service, 'sessionLogoutUrl', { value: url });
+      localStorage.setItem('auth_token', 'expired-test-token');
+      localStorage.setItem('superme_oidc_refresh_token', 'test-refresh');
+      oauth.hasValidAccessToken = () => false;
+      let tokenAtDispatch: string | null = null;
+      const send = spyOn(window, 'fetch').and.callFake(() => {
+        tokenAtDispatch = localStorage.getItem('auth_token');
+        if (result === 'throws') throw new TypeError();
+        if (result === 'offline') return Promise.reject(new TypeError());
+        if (result === 'pending') return new Promise<Response>(() => {});
+        return Promise.resolve(new Response(null, { status: result === 'success' ? 200 : 400 }));
+      });
+      const navigateRoot = jasmine.createSpy().and.resolveTo(true);
+      await AuthService.prototype.logout.call({
+        pkce: service, getUserId: () => '94', navCtrl: { navigateRoot },
+        pushNotifications: { clearToken: async () => {} }, clearLocalUserState: () => localStorage.clear(),
+        analytics: { clearUserId: () => {} }, crashlytics: { clearUserId: () => {} },
+        authSessionCleanup: { clearExternalAuthSessions: async () => {} }
+      } as any, false);
+      expect(send).toHaveBeenCalledOnceWith(url, {
+        method: 'POST', headers: { Authorization: 'Bearer expired-test-token' },
+        credentials: 'omit', redirect: 'error', keepalive: true
+      });
+      expect(tokenAtDispatch as string | null).toBe('expired-test-token');
+      expect(localStorage.length).toBe(0);
+      expect(oauth.refreshToken).not.toHaveBeenCalled();
+    });
+  }
   it('prepares issuer logout while skipping the legacy logout request', async () => {
     const legacyLogout = jasmine.createSpy().and.returnValue(of({ success: true }));
     const prepareLogout = jasmine.createSpy().and.returnValue(Promise.resolve(null));

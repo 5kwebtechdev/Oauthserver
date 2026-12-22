@@ -618,11 +618,28 @@ export class PkceAuthService {
       finally { tokens.forEach(([key, value]) => localStorage.setItem(key, value)); }
     }
   }
+  readonly sessionLogoutUrl = !environment.production && environment.apiUrl === 'https://devapis.supermeapp.com/v1'
+    ? 'https://devapis.supermeapp.com/auth/api/auth/logout' : '';
+
   async prepareLogout(refreshBeforeLogout = true): Promise<string | null> {
     if (!this.enabled) return null;
+    if (this.sessionLogoutUrl && this.loggingOut) return null;
     this.loggingOut = true;
     this.clearGoogleSignupProof();
     this.oauth.stopAutomaticRefresh();
+    if (this.sessionLogoutUrl) {
+      // Use the raw token even after expiry. Bypass interceptors that refresh or retry on 401.
+      try {
+        const token = (localStorage.getItem('auth_token') || this.oauth.getAccessToken() || '').trim();
+        if (token) {
+          void fetch(this.sessionLogoutUrl, {
+            method: 'POST', headers: { Authorization: 'Bearer ' + token },
+            credentials: 'omit', redirect: 'error', keepalive: true
+          }).catch(() => {});
+        }
+      } catch { /* Even a synchronous transport failure must allow local sign-out. */ }
+      return null;
+    }
     if (this.nativeDev) {
       try {
         if (this.renewal) await this.renewal;

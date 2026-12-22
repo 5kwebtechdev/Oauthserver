@@ -826,7 +826,7 @@ export class AuthService {
     // Start device-token cleanup while the old session is still identifiable,
     // but revoke all local/in-memory access immediately rather than waiting on
     // network or native sign-out operations.
-    const oidcLogout = await this.pkce.prepareLogout(refreshBeforeLogout);
+    const oidcLogout = await this.pkce.prepareLogout(refreshBeforeLogout).catch(() => null);
     const pushCleanup = this.pushNotifications.clearToken().catch(() => {});
     this.clearLocalUserState();
     await flushSecureSession();
@@ -846,6 +846,10 @@ export class AuthService {
       pushCleanup,
       this.authSessionCleanup.clearExternalAuthSessions(!this.pkce.nativeDev)
     ].map(task => task.catch(() => {})));
+    if (this.pkce.sessionLogoutUrl && !Capacitor.isNativePlatform()) {
+      if (redirectToLogin) window.location.replace('/app/login?from=logout');
+      return;
+    }
     if (this.pkce.nativeDev) {
       await new Promise<void>(resolve => {
         const timer = setTimeout(resolve, 2500);

@@ -16,7 +16,7 @@ export class PkceEntryComponent implements OnInit {
     try {
       // Switching from registration to sign-in abandons the previous signup.
       const explicitLogin = this.route.snapshot.routeConfig?.path === 'login'
-        && this.route.snapshot.queryParamMap.get('from') === 'signup-entry';
+        && ['signup-entry', 'logout'].includes(this.route.snapshot.queryParamMap.get('from') || '');
       if (explicitLogin) {
         const saved = sessionStorage.getItem('pkce_return_url') || '';
         if (/^\/(?:app\/)?(?:(?:signup|login|callback)(?:[/?#]|$)|[?#]|$)/.test(saved)) {
