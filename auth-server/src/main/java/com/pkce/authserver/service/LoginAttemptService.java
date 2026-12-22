@@ -45,7 +45,7 @@ public class LoginAttemptService {
         if (attempt.isAccountNonLocked()) {
             return false;
         }
-        if (attempt.getLockedUntil() != null && attempt.getLockedUntil().isBefore(LocalDateTime.now())) {
+        if (attempt.getLockedUntil() != null && attempt.getLockedUntil().isBefore(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")))) {
             attempt.setAccountNonLocked(true);
             attempt.setFailedAttempts(0);
             attempt.setLockedUntil(null);
@@ -67,7 +67,7 @@ public class LoginAttemptService {
         boolean justLocked = false;
         if (attempts >= lockoutProperties.getMaxAttempts() && attempt.isAccountNonLocked()) {
             attempt.setAccountNonLocked(false);
-            attempt.setLockedUntil(LocalDateTime.now().plusMinutes(lockoutProperties.getLockoutDurationMinutes()));
+            attempt.setLockedUntil(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")).plusMinutes(lockoutProperties.getLockoutDurationMinutes()));
             justLocked = true;
             log.warn("Account '{}' locked for {} minutes after {} failed login attempts",
                     identifier, lockoutProperties.getLockoutDurationMinutes(), attempts);

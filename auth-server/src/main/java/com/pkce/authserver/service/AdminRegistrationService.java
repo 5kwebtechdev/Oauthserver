@@ -67,7 +67,7 @@ public class AdminRegistrationService {
 
         AdminPasswordDev password = new AdminPasswordDev();
         password.setHashedPassword(passwordEncoder.encode(request.getPassword()));
-        password.setCreatedAt(LocalDateTime.now());
+        password.setCreatedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
         password.setActive(true);
         adminPasswordRepository.save(password);
 
@@ -80,7 +80,7 @@ public class AdminRegistrationService {
         admin.setRole(role);
         admin.setStatus(AdminDevAccountStatus.ACTIVE);
         admin.setDeleted(false);
-        admin.setCreatedAt(LocalDateTime.now());
+        admin.setCreatedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
         admin.setPassword(password);
         return adminRepository.save(admin);
     }

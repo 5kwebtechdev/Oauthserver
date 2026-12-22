@@ -219,7 +219,7 @@ public class UserRegistrationService {
         user.setDateOfBirth(request.getDateOfBirth());
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone() != null && !request.getPhone().isEmpty() ? request.getPhone() : null);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
         user.setCreatedDateTime(now);
         user.setLastActiveTime(now);
         int baseStep = (request.getPetName() != null && !request.getPetName().isBlank()) ? 6 : 5;
@@ -292,7 +292,7 @@ public class UserRegistrationService {
         }
 
         if (referrer != null) {
-            LocalDateTime referralCreatedAt = LocalDateTime.now();
+            LocalDateTime referralCreatedAt = LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
             referralRewardRepository.save(ReferralReward.builder()
                     .referrer(referrer)
                     .referredUserId(savedUser.getId())
@@ -515,7 +515,7 @@ public class UserRegistrationService {
                 .user(user)
                 .amount(amount)
                 .type(type)
-                .timestamp(LocalDateTime.now())
+                .timestamp(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")))
                 .description(description)
                 .build());
     }

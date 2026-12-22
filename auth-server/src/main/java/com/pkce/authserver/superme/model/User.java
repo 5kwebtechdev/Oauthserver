@@ -395,7 +395,7 @@ public class User {
     }
 
     public void setCreatedDateTimeOnRegister() {
-        this.createdDateTime = LocalDateTime.now();
+        this.createdDateTime = LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
     }
 
     // Optional lightweight constructor

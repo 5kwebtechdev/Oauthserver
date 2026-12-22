@@ -114,7 +114,7 @@ public class AppUserDetailsService implements UserDetailsService {
         boolean deleted = Boolean.TRUE.equals(admin.getDeleted());
         boolean inactive = admin.getStatus() != AdminDevAccountStatus.ACTIVE;
         boolean expired = admin.getExpiryDate() != null
-                && admin.getExpiryDate().isBefore(java.time.LocalDateTime.now());
+                && admin.getExpiryDate().isBefore(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")));
         return org.springframework.security.core.userdetails.User.builder()
                 .username(identifier)
                 .password(passwordHash)
