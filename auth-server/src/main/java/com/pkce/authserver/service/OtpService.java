@@ -53,7 +53,7 @@ public class OtpService {
         entity.setPurpose(purpose);
         entity.setEmail(email);
         entity.setCodeHash(sha256(code));
-        entity.setExpiresAt(LocalDateTime.now().plus(TTL));
+        entity.setExpiresAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")).plus(TTL));
         otpCodeRepository.save(entity);
 
         return code;
@@ -85,7 +85,7 @@ public class OtpService {
             securityEventService.record(SecurityEventType.OTP_VERIFY_FAILURE, email, null, purpose + ": no outstanding code");
             return false;
         }
-        if (entity.getExpiresAt().isBefore(LocalDateTime.now()) || entity.getAttempts() >= MAX_ATTEMPTS) {
+        if (entity.getExpiresAt().isBefore(LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))) || entity.getAttempts() >= MAX_ATTEMPTS) {
             securityEventService.record(SecurityEventType.OTP_VERIFY_FAILURE, email, null, purpose + ": code expired or attempts exhausted");
             return false;
         }
