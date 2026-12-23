@@ -147,6 +147,7 @@ jobs:
           sudo docker run -d --name auth-dev \
             --restart unless-stopped \
             --network host \
+            --memory=750m --memory-swap=750m \
             --env-file "$deploy_dir/auth.docker.env" \
             -v /root/privateKey.pem:/root/privateKey.pem:ro \
             -v /root/publicKey.pem:/root/publicKey.pem:ro \
@@ -177,6 +178,7 @@ jobs:
               sudo docker run -d --name auth-dev \
                 --restart unless-stopped \
                 --network host \
+                --memory=750m --memory-swap=750m \
                 --env-file "$deploy_dir/auth.docker.env" \
                 -v /root/privateKey.pem:/root/privateKey.pem:ro \
                 -v /root/publicKey.pem:/root/publicKey.pem:ro \
