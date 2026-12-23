@@ -64,7 +64,7 @@ public class LastActiveTrackingService {
         lastUpdateMillis.put(identifier, now);
         try {
             userLookup.findByIdentifier(identifier).ifPresent(user -> {
-                LocalDateTime nowTime = LocalDateTime.now();
+                LocalDateTime nowTime = LocalDateTime.now(IST);
                 LocalDateTime threshold = nowTime.minusSeconds(60);
                 jdbcTemplate.update(
                         "UPDATE user_activity SET last_active_time = ? WHERE user_id = ? AND (last_active_time IS NULL OR last_active_time < ?)",
