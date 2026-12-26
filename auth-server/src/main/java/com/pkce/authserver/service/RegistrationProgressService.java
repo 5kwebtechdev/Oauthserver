@@ -52,6 +52,33 @@ public class RegistrationProgressService {
         return progress.getStatus();
     }
 
+    /**
+     * Force-sets this email's status to {@code target}, overwriting any prior row instead of only
+     * moving it forward. Used when a brand-new User is being created for this email (the
+     * existingUser == null branch of UserRegistrationService.register()) - a leftover progress row
+     * here belongs to a PREVIOUS account that used this email (deleted and the email reused, or a
+     * row that otherwise predates this signup), not the new account being created, so advanceTo's
+     * "never move backward" rule would incorrectly leave a stale UNLOCK_POTENTIAL_DONE row in
+     * place and make isFullyDone() reject this brand-new account's own unlock-potential step.
+     */
+    @Transactional
+    public RegistrationStatus reset(String email, RegistrationStatus target) {
+        String normalized = normalize(email);
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
+        RegistrationProgress progress = repository.findByEmail(normalized).orElseGet(() -> {
+            RegistrationProgress created = new RegistrationProgress();
+            created.setEmail(normalized);
+            created.setCreatedAt(now);
+            return created;
+        });
+        progress.setStatus(target);
+        progress.setUpdatedAt(now);
+        repository.save(progress);
+        log.info("Registration progress for {} reset to {} (new account created for this email)",
+                normalized, target);
+        return progress.getStatus();
+    }
+
     @Transactional(readOnly = true)
     public Optional<RegistrationStatus> currentStatus(String email) {
         return repository.findByEmail(normalize(email)).map(RegistrationProgress::getStatus);
