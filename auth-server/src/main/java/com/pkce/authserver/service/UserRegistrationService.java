@@ -324,7 +324,11 @@ public class UserRegistrationService {
                 relationship, referrer != null, savedUser.getOnboardingStep());
         RegistrationStatus newStatus = statusFor(savedUser.getPet() != null, request);
         if (savedUser.getEmail() != null) {
-            newStatus = registrationProgressService.advanceTo(savedUser.getEmail(), newStatus);
+            // reset, not advanceTo: this is a brand-new User row (existingUser was null above), so
+            // any existing progress row for this email belongs to a prior, unrelated account (e.g.
+            // one that was deleted and had this email reused) - advanceTo would leave a stale
+            // UNLOCK_POTENTIAL_DONE in place and block this new account's own unlock-potential step.
+            newStatus = registrationProgressService.reset(savedUser.getEmail(), newStatus);
         }
         return new Result(savedUser, true, newStatus);
     }
