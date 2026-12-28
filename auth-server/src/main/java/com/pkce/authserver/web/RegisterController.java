@@ -10,6 +10,7 @@ import com.pkce.authserver.service.SecurityEventType;
 import com.pkce.authserver.service.SessionLoginHelper;
 import com.pkce.authserver.service.TurnstileVerificationService;
 import com.pkce.authserver.service.TokenIssuanceService;
+import com.pkce.authserver.service.SignupPhone;
 import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.dto.RegisterRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -136,6 +137,10 @@ public class RegisterController {
 
         String payload = registerPayloadFor(request);
 
+        if (SignupPhone.invalid(request.getPhone(), request.getCountryCode())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "invalid_phone", "message", SignupPhone.MESSAGE));
+        }
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
             log.info("[register][requestId={}] rejected: phone_already_registered", requestId);

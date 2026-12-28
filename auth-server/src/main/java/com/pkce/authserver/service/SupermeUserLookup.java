@@ -77,7 +77,11 @@ public class SupermeUserLookup {
         // Check both representations so a formatting difference cannot permit a duplicate.
         String digitsOnly = stripped.replaceAll("\\D", "");
         String prefixDigits = countryCode == null ? "" : countryCode.replaceAll("\\D", "");
-        if (!prefixDigits.isEmpty() && !digitsOnly.isEmpty()) {
+        // A ten-digit national number may itself start with 91.
+        if (prefixDigits.equals("91") && digitsOnly.length() == 10 && !stripped.startsWith("+")) {
+            addUnique(out, "+91" + digitsOnly);
+            addUnique(out, "+91 " + digitsOnly);
+        } else if (!prefixDigits.isEmpty() && !digitsOnly.isEmpty()) {
             if (!stripped.startsWith("+") && !digitsOnly.startsWith(prefixDigits)) {
                 addUnique(out, "+" + prefixDigits + digitsOnly);
                 addUnique(out, "+" + prefixDigits + " " + digitsOnly);
