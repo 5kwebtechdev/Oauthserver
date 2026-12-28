@@ -8,6 +8,7 @@ import com.pkce.authserver.service.LoginAttemptService;
 import com.pkce.authserver.service.RegistrationProgressService;
 import com.pkce.authserver.service.SupermeUserLookup;
 import com.pkce.authserver.service.TokenIssuanceService;
+import com.pkce.authserver.service.SignupPhone;
 import com.pkce.authserver.service.UserRegistrationService;
 import com.pkce.authserver.superme.dto.RegisterRequest;
 import com.pkce.authserver.superme.mapper.UserMapper;
@@ -71,6 +72,11 @@ public class SupermeAuthCompatController {
             @RequestParam("identifier") String identifier,
             @RequestParam(value = "countryCode", required = false) String countryCode) {
 
+        if (!identifier.contains("@") && SignupPhone.invalid(identifier, countryCode)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "invalid_phone", "message", SignupPhone.MESSAGE));
+        }
+
         String message = registrationService.identifierIsTaken(identifier, countryCode)
                 ? "User already registered!"
                 : "User not found!";
@@ -92,6 +98,10 @@ public class SupermeAuthCompatController {
      */
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+        if (SignupPhone.invalid(request.getPhone(), request.getCountryCode())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "invalid_phone", "message", SignupPhone.MESSAGE));
+        }
         if (registrationService.phoneIsTakenByAnotherAccount(
                 request.getEmail(), request.getPhone(), request.getCountryCode())) {
             return ResponseEntity.badRequest().body(Map.of(

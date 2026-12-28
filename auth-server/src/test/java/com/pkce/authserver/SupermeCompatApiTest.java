@@ -53,6 +53,18 @@ class SupermeCompatApiTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
 
+    @Test
+    void invalidIndianMobileFailsBeforeLookupAndOtpConsumption() throws Exception {
+        HttpResponse<String> check = get("/v1/auth/check/alreadyRegistered?identifier=3723273821&countryCode=%2B91");
+        assertThat(check.statusCode()).isEqualTo(400);
+        assertThat(objectMapper.readTree(check.body()).path("error").asText()).isEqualTo("invalid_phone");
+        HttpResponse<String> registration = post("/v1/auth/register", """
+                {"email":"sample@example.com","countryCode":"+91","phone":"3625436958"}
+                """);
+        assertThat(registration.statusCode()).isEqualTo(400);
+        assertThat(objectMapper.readTree(registration.body()).path("error").asText()).isEqualTo("invalid_phone");
+    }
+
     private HttpResponse<String> post(String path, String json) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .POST(HttpRequest.BodyPublishers.ofString(json))
