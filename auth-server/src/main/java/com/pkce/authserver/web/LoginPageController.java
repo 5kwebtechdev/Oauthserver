@@ -242,6 +242,9 @@ public class LoginPageController {
                 ? ""
                 : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
                     + "\" data-callback=\"onTurnstileVerified\" data-expired-callback=\"onTurnstileExpired\""
+                    + " data-before-interactive-callback=\"onTurnstileInteractive\""
+                    + " data-after-interactive-callback=\"onTurnstileProcessing\""
+                    + " data-timeout-callback=\"onTurnstileTimeout\""
                     + " data-error-callback=\"onTurnstileError\""
                     // Cloudflare's own auto-refresh: fetches a fresh token in place when the
                     // current one expires, with no page reload and no hand-rolled retry logic.
@@ -883,7 +886,7 @@ public class LoginPageController {
                           }
                         </style>
                         %s
-                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
                         <script>
                           (() => {
                             const redirectAfterSharedLogout = () => {
@@ -973,6 +976,7 @@ public class LoginPageController {
 
                               window.onTurnstileVerified = function () {
                                 turnstileVerified = true;
+                                window.clearTimeout(recoveryTimer);
                                 hideTurnstileRetry();
                                 if (!isSubmitting) setButtonState(true, 'Login');
                                 var control = document.querySelector('.google-signin-control');
@@ -983,40 +987,50 @@ public class LoginPageController {
                               // place with no reload - this just re-locks the form until that
                               // fresh token arrives and onTurnstileVerified fires again.
                               window.onTurnstileExpired = function () {
+                                armRecoveryTimer();
                                 turnstileVerified = false;
                                 if (!isSubmitting) setButtonState(false, 'Login');
                                 var control = document.querySelector('.google-signin-control');
                                 if (control) control.setAttribute('inert', '');
                               };
 
-                              window.onTurnstileError = function () {
-                                turnstileVerified = false;
-                                if (!isSubmitting) setButtonState(false, 'Login');
-                                var control = document.querySelector('.google-signin-control');
-                                if (control) control.setAttribute('inert', '');
+                              // An interactive checkbox is ready for input, even if its iframe
+                              // is hidden inside Cloudflare's shadow DOM.
+                              var recoveryTimer;
+                              function armRecoveryTimer() {
+                                window.clearTimeout(recoveryTimer);
+                                recoveryTimer = window.setTimeout(function () {
+                                  if (!turnstileVerified) showTurnstileRetry();
+                                }, 20000);
+                              }
+
+                              window.onTurnstileInteractive = function () {
+                                window.clearTimeout(recoveryTimer);
+                                hideTurnstileRetry();
+                              };
+                              window.onTurnstileProcessing = function () {
+                                if (!turnstileVerified) armRecoveryTimer();
+                              };
+                              window.onTurnstileError = window.onTurnstileTimeout = function () {
+                                window.onTurnstileExpired();
+                                window.clearTimeout(recoveryTimer);
                                 showTurnstileRetry();
                               };
-
-                              // Cloudflare's widget script failing to load at all (blocked,
-                              // very slow network, CDN outage) never fires any Turnstile
-                              // callback - this is the only way to detect that case and offer
-                              // the user a way to recover instead of a button stuck disabled
-                              // forever. Re-armed (not just started once) wherever the widget is
-                              // asked to produce a new token - initial load and a bfcache
-                              // restore alike - so a restored page gets the same 8s safety net
-                              // rather than none at all.
-                              var recoveryTimer = null;
-                              function armRecoveryTimer() {
-                                if (recoveryTimer) window.clearTimeout(recoveryTimer);
-                                recoveryTimer = window.setTimeout(function () {
-                                  if (!turnstileVerified && !document.querySelector('.cf-turnstile iframe')) {
-                                    showTurnstileRetry();
-                                  }
-                                }, 8000);
-                              }
-                              if (turnstileConfigured) {
+                              window.retryVerification = function () {
+                                if (isSubmitting || turnstileVerified) return;
+                                if (!window.turnstile || typeof window.turnstile.reset !== 'function') {
+                                  window.location.reload();
+                                  return;
+                                }
+                                hideTurnstileRetry();
                                 armRecoveryTimer();
-                              }
+                                try {
+                                  window.turnstile.reset();
+                                } catch (e) {
+                                  showTurnstileRetry();
+                                }
+                              };
+                              if (turnstileConfigured) armRecoveryTimer();
 
                               if (form) {
                                 form.addEventListener('submit', function (e) {
@@ -1053,12 +1067,12 @@ public class LoginPageController {
                                   hideTurnstileRetry();
                                   if (window.turnstile && typeof window.turnstile.reset === 'function') {
                                     try {
-                                      window.turnstile.reset();
                                       armRecoveryTimer();
+                                      window.turnstile.reset();
                                     } catch (e) {
                                       // Widget wasn't in a resettable state (e.g. never finished
                                       // rendering) - no fresh challenge is coming, so don't make
-                                      // the user wait out the 8s timer to find that out.
+                                      // the user wait out the recovery timer to find that out.
                                       showTurnstileRetry();
                                     }
                                   } else {
@@ -1074,8 +1088,9 @@ public class LoginPageController {
                             })();
                           </script>
                           <p id="turnstile-retry" class="alert alert-info" role="status" style="display:none; margin-top:0.75rem;">
-                            Having trouble with the human verification check?
-                            <a href="#" onclick="window.location.reload(); return false;">Reload the page</a> and try again.
+                            Verification hasn’t finished.
+                            <button type="button" onclick="window.retryVerification()"
+                              style="border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;padding:6px">Try again</button>
                           </p>
                           <div class="divider">OR</div>
                           <div class="google-signin-control%s"%s>
