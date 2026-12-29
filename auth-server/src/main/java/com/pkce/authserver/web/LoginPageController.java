@@ -825,9 +825,11 @@ public class LoginPageController {
                           .turnstile-status-badge {
                             display: flex;
                             align-items: center;
-                            gap: 0.7rem;
-                            margin: 0 0 1rem;
-                            padding: 0.75rem 1rem;
+                            gap: 0.6rem;
+                            width: 300px;
+                            max-width: 100%%;
+                            margin: 0 auto 1rem;
+                            padding: 0.6rem 0.75rem;
                             border-radius: 4px;
                             border: 1px solid #e1e1e1;
                             background: #fafafa;
