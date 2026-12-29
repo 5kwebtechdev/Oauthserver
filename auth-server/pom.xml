@@ -38,7 +38,15 @@
         </dependency>
         <!-- Distributed tracing: attaches a trace/span ID to every request and exports spans
              to Zipkin, so a single request that crosses gateway -> auth-server -> admin-be can
-             be followed as one linked trace instead of grepping separate container logs. -->
+             be followed as one linked trace instead of grepping separate container logs.
+             Actuator itself is required here - it's the module that actually contains the
+             tracing/Zipkin autoconfiguration classes that read management.tracing.*/
+             management.zipkin.* below; micrometer-tracing-bridge-brave and zipkin-reporter-brave
+             alone do nothing without it (confirmed: no spans exported until this was added). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-brave</artifactId>
