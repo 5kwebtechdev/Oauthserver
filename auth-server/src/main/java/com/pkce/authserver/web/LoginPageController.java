@@ -1174,16 +1174,28 @@ public class LoginPageController {
                               // inserting its real widget iframe into the DOM, which is what was
                               // causing our custom badge to stay visible next to the real
                               // checkbox for a moment. Watching the DOM directly reacts the
-                              // instant the iframe appears/disappears, with no timing gap.
+                              // instant the iframe first appears, with no timing gap.
+                              //
+                              // One-directional on purpose: once Cloudflare has shown its own
+                              // widget UI even once, it keeps showing its own real success state
+                              // permanently - it does NOT hide itself again after the challenge
+                              // is solved. Earlier code re-showed our custom badge afterward on
+                              // the (wrong) assumption that the real widget would disappear,
+                              // producing two "Success!" boxes at once. So this only ever hides
+                              // our badge, never restores it mid-page-load.
                               (function () {
                                 var cfContainer = document.querySelector('.cf-turnstile');
                                 var badge = document.getElementById('turnstile-status-badge');
                                 if (!cfContainer || !badge) return;
-                                var sync = function () {
-                                  badge.style.display = cfContainer.querySelector('iframe') ? 'none' : 'flex';
+                                var hideForGood = function () {
+                                  if (cfContainer.querySelector('iframe')) {
+                                    badge.style.display = 'none';
+                                    observer.disconnect();
+                                  }
                                 };
-                                new MutationObserver(sync).observe(cfContainer, { childList: true, subtree: true });
-                                sync();
+                                var observer = new MutationObserver(hideForGood);
+                                observer.observe(cfContainer, { childList: true, subtree: true });
+                                hideForGood();
                               })();
 
                               window.onTurnstileVerified = function () {
@@ -1221,18 +1233,14 @@ public class LoginPageController {
                               window.onTurnstileInteractive = function () {
                                 window.clearTimeout(recoveryTimer);
                                 hideTurnstileRetry();
-                                // The real widget is now visibly showing its own checkbox -
-                                // hide our custom status badge so the two don't render at once.
+                                // The real widget is now visibly showing its own checkbox, and
+                                // stays visible (with its own real success state) from here on -
+                                // hide our custom badge permanently, never restore it.
                                 var badge = document.getElementById('turnstile-status-badge');
                                 if (badge) badge.style.display = 'none';
                               };
                               window.onTurnstileProcessing = function () {
                                 if (!turnstileVerified) armRecoveryTimer();
-                                // Interactive challenge was solved and the widget is back to
-                                // showing nothing of its own - bring the custom badge back so
-                                // there's still a "Verifying..." -> "Success!" confirmation.
-                                var badge = document.getElementById('turnstile-status-badge');
-                                if (badge) badge.style.display = 'flex';
                               };
                               window.onTurnstileError = window.onTurnstileTimeout = function () {
                                 window.onTurnstileExpired();
