@@ -837,7 +837,7 @@ public class LoginPageController {
                             width: 300px;
                             max-width: 100%%;
                             margin: 0 auto 1rem;
-                            padding: 0.6rem 0.6rem 0.6rem 0.75rem;
+                            padding: 0.4rem 0.5rem;
                             border-radius: 4px;
                             border: 1px solid #e1e1e1;
                             background: #fafafa;
@@ -846,8 +846,8 @@ public class LoginPageController {
                           }
                           .turnstile-status-icon {
                             flex-shrink: 0;
-                            width: 24px;
-                            height: 24px;
+                            width: 22px;
+                            height: 22px;
                             border-radius: 50%%;
                             position: relative;
                           }
@@ -895,9 +895,9 @@ public class LoginPageController {
                             height: 14px;
                           }
                           .turnstile-status-text {
-                            font-size: 0.95rem;
+                            font-size: 0.9rem;
                             color: #1a1a1a;
-                            font-weight: 400;
+                            font-weight: 700;
                             flex: 1 1 auto;
                           }
                           .turnstile-status-brand {
