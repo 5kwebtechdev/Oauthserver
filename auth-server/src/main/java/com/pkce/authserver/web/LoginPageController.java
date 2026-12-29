@@ -256,7 +256,15 @@ public class LoginPageController {
                     // callbacks already wired above) on the rare occasion a real challenge is
                     // needed. Same backend verification, same callbacks, just nothing visible to
                     // wait on for the vast majority of real users.
-                    + " data-appearance=\"interaction-only\"></div>";
+                    + " data-appearance=\"interaction-only\"></div>"
+                    // Cosmetic only - toggled purely by the real onTurnstileVerified callback
+                    // in the script below, never set true on its own. Mirrors the look of
+                    // Cloudflare's own success state so a verified user sees confirmation
+                    // without waiting on the widget's own (slower, visible) rendering.
+                    + "<div id=\"turnstile-success-badge\" class=\"turnstile-success-badge\" style=\"display:none;\">"
+                    + "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\"><circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"#16a34a\"/>"
+                    + "<path d=\"M7 12.5l3 3 7-7\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+                    + "<div><strong>Success!</strong><span>Verified by Cloudflare</span></div></div>";
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -793,6 +801,35 @@ public class LoginPageController {
                             background: #f4efff;
                             border-color: #d8c9ff;
                           }
+                          /* Styled after Cloudflare Turnstile's own success state - shown only
+                             once onTurnstileVerified actually fires (same real check, same
+                             callback), so it never claims success the widget hasn't reported. */
+                          .turnstile-success-badge {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.55rem;
+                            margin: 0 0 1rem;
+                            padding: 0.6rem 0.8rem;
+                            border-radius: 4px;
+                            border: 1px solid #e1e1e1;
+                            background: #fafafa;
+                            font-family: Helvetica, Arial, sans-serif;
+                            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+                          }
+                          .turnstile-success-badge svg {
+                            flex-shrink: 0;
+                          }
+                          .turnstile-success-badge strong {
+                            display: block;
+                            font-size: 0.85rem;
+                            color: #1a1a1a;
+                            font-weight: 600;
+                          }
+                          .turnstile-success-badge span {
+                            display: block;
+                            font-size: 0.72rem;
+                            color: #6b7280;
+                          }
                           .text-muted {
                             color: var(--muted);
                           }
@@ -1027,6 +1064,7 @@ public class LoginPageController {
                                 turnstileVerified = true;
                                 window.clearTimeout(recoveryTimer);
                                 hideTurnstileRetry();
+                                fadeToggle(document.getElementById('turnstile-success-badge'), true);
                                 if (!isSubmitting) setButtonState(true, 'Login');
                                 var control = document.querySelector('.google-signin-control');
                                 if (control) control.removeAttribute('inert');
@@ -1038,6 +1076,7 @@ public class LoginPageController {
                               window.onTurnstileExpired = function () {
                                 armRecoveryTimer();
                                 turnstileVerified = false;
+                                fadeToggle(document.getElementById('turnstile-success-badge'), false);
                                 if (!isSubmitting) setButtonState(false, 'Login');
                                 var control = document.querySelector('.google-signin-control');
                                 if (control) control.setAttribute('inert', '');
