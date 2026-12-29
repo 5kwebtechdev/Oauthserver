@@ -118,20 +118,6 @@ public class LoginPageController {
                         .equals(cookie.getName()) && "1".equals(cookie.getValue()));
     }
 
-    // DEV layout test. Only the first widget supplies the login filter's response.
-    private String loginWidgets(HttpServletRequest request, String widget) {
-        if (widget.isEmpty() || !"auth.supermeapp.com".equalsIgnoreCase(request.getServerName())) {
-            return widget;
-        }
-        String primary = widget.replace("data-appearance=\\"interaction-only\\"", "data-appearance=\\"always\\"");
-        // The always-visible widget supplies its own status.
-        int badge = primary.indexOf("<div id=\\"turnstile-status-badge\\"");
-        if (badge >= 0) primary = primary.substring(0, badge);
-        String preview = "<div class=\\"cf-turnstile\\" data-sitekey=\\"" + turnstileSiteKey
-                + "\\" data-response-field=\\"false\\" data-appearance=\\"always\\"></div>";
-        return primary + preview.repeat(3);
-    }
-
     @GetMapping({"/login", "/apklogin", "/adminlogin"})
     public void login(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) throws Exception {
         // The saved authorization request determines the client; never accept a return URL
@@ -1465,7 +1451,7 @@ public class LoginPageController {
                     adminAccountSwitch ? "<div class=\"alert alert-info\" role=\"status\">This browser is signed in to SuperMe Admin. Enter your SuperMeApp account credentials to continue.</div>" : "",
                     csrfToken.getParameterName(),
                     csrfToken.getToken(),
-                    loginWidgets(request, turnstileWidget),
+                    turnstileWidget,
                     pageForgotUrl,
                     loginButtonDisabledAttr,
                     pageEmailUrl,
@@ -1681,7 +1667,7 @@ public class LoginPageController {
                     csrfToken.getParameterName(),
                     csrfToken.getToken(),
                     pageForgotUrl,
-                    loginWidgets(request, turnstileWidget),
+                    turnstileWidget,
                     businessApiUrl
             ));
         }
