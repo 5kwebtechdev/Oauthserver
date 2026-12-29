@@ -248,7 +248,15 @@ public class LoginPageController {
                     + " data-error-callback=\"onTurnstileError\""
                     // Cloudflare's own auto-refresh: fetches a fresh token in place when the
                     // current one expires, with no page reload and no hand-rolled retry logic.
-                    + " data-refresh-expired=\"auto\"></div>";
+                    + " data-refresh-expired=\"auto\""
+                    // Default appearance ("always") shows a visible loading box even for the
+                    // common case where the automatic, non-interactive pass completes in well
+                    // under a second - interaction-only keeps the widget fully invisible for
+                    // that case, only rendering it (via the exact same before/after-interactive
+                    // callbacks already wired above) on the rare occasion a real challenge is
+                    // needed. Same backend verification, same callbacks, just nothing visible to
+                    // wait on for the vast majority of real users.
+                    + " data-appearance=\"interaction-only\"></div>";
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -892,7 +900,7 @@ public class LoginPageController {
                           }
                         </style>
                         %s
-                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
+                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
                         <script>
                           (() => {
                             const redirectAfterSharedLogout = () => {
