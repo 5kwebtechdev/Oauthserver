@@ -118,6 +118,14 @@ management:
       # ("Beans must not be empty" from MailHealthContributorAutoConfiguration against the mock).
       # Not something we actually want monitored anyway.
       enabled: false
+  tracing:
+    sampling:
+      # 1.0 = trace every request, not a sample - dev-only tracing for deep debugging across
+      # gateway/auth-server/admin-be, not a prod-scale default.
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_BASE_URL:http://localhost:9411}/api/v2/spans
 
 app:
   security:
