@@ -1204,9 +1204,18 @@ public class LoginPageController {
                               window.onTurnstileInteractive = function () {
                                 window.clearTimeout(recoveryTimer);
                                 hideTurnstileRetry();
+                                // The real widget is now visibly showing its own checkbox -
+                                // hide our custom status badge so the two don't render at once.
+                                var badge = document.getElementById('turnstile-status-badge');
+                                if (badge) badge.style.display = 'none';
                               };
                               window.onTurnstileProcessing = function () {
                                 if (!turnstileVerified) armRecoveryTimer();
+                                // Interactive challenge was solved and the widget is back to
+                                // showing nothing of its own - bring the custom badge back so
+                                // there's still a "Verifying..." -> "Success!" confirmation.
+                                var badge = document.getElementById('turnstile-status-badge');
+                                if (badge) badge.style.display = 'flex';
                               };
                               window.onTurnstileError = window.onTurnstileTimeout = function () {
                                 window.onTurnstileExpired();
