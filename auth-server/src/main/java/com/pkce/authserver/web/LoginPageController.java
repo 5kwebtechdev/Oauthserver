@@ -249,36 +249,8 @@ public class LoginPageController {
                     // Cloudflare's own auto-refresh: fetches a fresh token in place when the
                     // current one expires, with no page reload and no hand-rolled retry logic.
                     + " data-refresh-expired=\"auto\""
-                    // Default appearance ("always") shows a visible loading box even for the
-                    // common case where the automatic, non-interactive pass completes in well
-                    // under a second - interaction-only keeps the widget fully invisible for
-                    // that case, only rendering it (via the exact same before/after-interactive
-                    // callbacks already wired above) on the rare occasion a real challenge is
-                    // needed. Same backend verification, same callbacks, just nothing visible to
-                    // wait on for the vast majority of real users.
-                    + " data-appearance=\"interaction-only\"></div>"
-                    // Cosmetic only - its icon/text are swapped purely by the real
-                    // onTurnstileVerified/onTurnstileExpired/onTurnstileError callbacks in the
-                    // script below, never set on their own. Laid out like Cloudflare's own
-                    // widget states (spinner+"Verifying...", then check+"Success!") so a user
-                    // sees the same confirmation without waiting on the widget's own slower,
-                    // visible rendering. Shown by default since the widget starts its
-                    // non-interactive check immediately on page load.
-                    + "<div id=\"turnstile-status-badge\" class=\"turnstile-status-badge\">"
-                    + "<span id=\"turnstile-status-icon\" class=\"turnstile-status-icon turnstile-status-icon--loading\" aria-hidden=\"true\">"
-                    + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>"
-                    + "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-                    + "<path d=\"M5 12.5l4.5 4.5L19 7\"/></svg></span>"
-                    + "<span id=\"turnstile-status-text\" class=\"turnstile-status-text\">Verifying...</span>"
-                    + "<span class=\"turnstile-status-brand\">"
-                    + "<span class=\"turnstile-status-brand-row\">"
-                    + "<img width=\"36\" height=\"15\" alt=\"\" aria-hidden=\"true\" src=\"data:image/png;base64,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\">"
-                    + "</span>"
-                    + "<strong class=\"turnstile-status-wordmark\">CLOUDFLARE</strong>"
-                    + "<span class=\"turnstile-status-links\">"
-                    + "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Privacy</a>"
-                    + " &middot; <a href=\"https://support.cloudflare.com/hc/en-us/articles/4494924485133\" target=\"_blank\" rel=\"noopener\">Help</a>"
-                    + "</span></span></div>";
+                    + " data-appearance=\"always\"></div>"
+                    + extraDevWidgets();
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -1481,6 +1453,13 @@ public class LoginPageController {
         response.setHeader("Location", response.encodeRedirectURL(relativeTarget));
     }
 
+    // DEV layout test. Only the original widget submits a token to TurnstileLoginFilter.
+    private String extraDevWidgets() {
+        return ("<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
+                + "\" data-response-field=\"false\" data-appearance=\"always\""
+                + " data-refresh-expired=\"auto\"></div>").repeat(2);
+    }
+
     /**
      * SuperMeAdmin's own login page - deliberately a separate method/template from the big
      * SuperMeApp one above, not a parameterized branch of it, so nothing here can ever change
@@ -1509,7 +1488,7 @@ public class LoginPageController {
                 // Cloudflare's own auto-refresh for an expired token - see the SuperMeApp page's
                 // widget above for the full reasoning.
                 : "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
-                    + "\" data-refresh-expired=\"auto\"></div>";
+                    + "\" data-refresh-expired=\"auto\"></div>" + extraDevWidgets();
 
         response.setContentType("text/html;charset=UTF-8");
         try (PrintWriter writer = response.getWriter()) {
