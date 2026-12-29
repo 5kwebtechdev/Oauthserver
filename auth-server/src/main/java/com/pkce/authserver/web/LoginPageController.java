@@ -296,6 +296,10 @@ public class LoginPageController {
                         <title>Sign in | SuperMeApp</title>
                         <link rel="preconnect" href="https://fonts.googleapis.com">
                         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+                        <!-- Warms the TLS handshake to Cloudflare before the async Turnstile
+                             script even starts downloading, so the connection is already open
+                             by the time it runs. -->
+                        <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
                         <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
                         <!-- No defer/async: later inline scripts on this page run synchronously,
                              as the parser reaches them, specifically to close a race against a
