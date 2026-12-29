@@ -903,7 +903,7 @@ public class LoginPageController {
                             justify-content: flex-end;
                           }
                           .turnstile-status-wordmark {
-                            font-size: 0.8rem;
+                            font-size: 0.48rem;
                             font-weight: 700;
                             letter-spacing: 0.01em;
                             color: #1a1a1a;
@@ -911,7 +911,7 @@ public class LoginPageController {
                           }
                           .turnstile-status-links {
                             display: block;
-                            font-size: 0.72rem;
+                            font-size: 0.43rem;
                             color: #6b7280;
                             margin-top: 0.1rem;
                           }
