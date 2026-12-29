@@ -1169,6 +1169,23 @@ public class LoginPageController {
                                 if (text) text.textContent = label;
                               }
 
+                              // Belt-and-braces alongside onTurnstileInteractive below: that
+                              // callback can lag a frame or two behind Cloudflare actually
+                              // inserting its real widget iframe into the DOM, which is what was
+                              // causing our custom badge to stay visible next to the real
+                              // checkbox for a moment. Watching the DOM directly reacts the
+                              // instant the iframe appears/disappears, with no timing gap.
+                              (function () {
+                                var cfContainer = document.querySelector('.cf-turnstile');
+                                var badge = document.getElementById('turnstile-status-badge');
+                                if (!cfContainer || !badge) return;
+                                var sync = function () {
+                                  badge.style.display = cfContainer.querySelector('iframe') ? 'none' : 'flex';
+                                };
+                                new MutationObserver(sync).observe(cfContainer, { childList: true, subtree: true });
+                                sync();
+                              })();
+
                               window.onTurnstileVerified = function () {
                                 turnstileVerified = true;
                                 window.clearTimeout(recoveryTimer);
