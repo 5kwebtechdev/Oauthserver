@@ -129,7 +129,7 @@ public class LoginPageController {
         if (badge >= 0) primary = primary.substring(0, badge);
         String preview = "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
                 + "\" data-response-field=\"false\" data-appearance=\"always\"></div>";
-        return primary + preview.repeat(3);
+        return primary + preview.repeat(4);
     }
 
     @GetMapping({"/login", "/apklogin", "/adminlogin"})
