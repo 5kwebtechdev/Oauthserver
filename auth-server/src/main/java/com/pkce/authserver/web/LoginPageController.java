@@ -123,12 +123,12 @@ public class LoginPageController {
         if (widget.isEmpty() || !"auth.supermeapp.com".equalsIgnoreCase(request.getServerName())) {
             return widget;
         }
-        String primary = widget.replace("data-appearance=\\"interaction-only\\"", "data-appearance=\\"always\\"");
+        String primary = widget.replace("data-appearance=\"interaction-only\"", "data-appearance=\"always\"");
         // The always-visible widget supplies its own status.
-        int badge = primary.indexOf("<div id=\\"turnstile-status-badge\\"");
+        int badge = primary.indexOf("<div id=\"turnstile-status-badge\"");
         if (badge >= 0) primary = primary.substring(0, badge);
-        String preview = "<div class=\\"cf-turnstile\\" data-sitekey=\\"" + turnstileSiteKey
-                + "\\" data-response-field=\\"false\\" data-appearance=\\"always\\"></div>";
+        String preview = "<div class=\"cf-turnstile\" data-sitekey=\"" + turnstileSiteKey
+                + "\" data-response-field=\"false\" data-appearance=\"always\"></div>";
         return primary + preview.repeat(3);
     }
 
