@@ -266,15 +266,18 @@ public class LoginPageController {
                     // non-interactive check immediately on page load.
                     + "<div id=\"turnstile-status-badge\" class=\"turnstile-status-badge\">"
                     + "<span id=\"turnstile-status-icon\" class=\"turnstile-status-icon turnstile-status-icon--loading\" aria-hidden=\"true\">"
-                    + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>"
+                    + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>"
+                    + "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+                    + "<path d=\"M5 12.5l4.5 4.5L19 7\"/></svg></span>"
                     + "<span id=\"turnstile-status-text\" class=\"turnstile-status-text\">Verifying...</span>"
                     + "<span class=\"turnstile-status-brand\">"
                     + "<span class=\"turnstile-status-brand-row\">"
-                    + "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+                    + "<svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
                     + "<path fill=\"#f6821f\" d=\"M15 16.2H5.6a3.3 3.3 0 0 1-.3-6.58 4.7 4.7 0 0 1 9.17-1.77 3.7 3.7 0 0 1 3.63 3.7 3.7 3.7 0 0 1-.15 1.03A3.1 3.1 0 0 1 15 16.2Z\"/>"
                     + "<path fill=\"#faad3f\" d=\"M18.2 12.55a3.1 3.1 0 0 1 3.12 2.73c.02.3-.21.56-.52.6l-2.16.25a3.1 3.1 0 0 0-.73-2.5 3.6 3.6 0 0 0-.59-.5c.28-.38.56-.58.88-.58Z\"/>"
                     + "</svg>"
-                    + "<strong>CLOUDFLARE</strong></span>"
+                    + "</span>"
+                    + "<strong class=\"turnstile-status-wordmark\">CLOUDFLARE</strong>"
                     + "<span class=\"turnstile-status-links\">"
                     + "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Privacy</a>"
                     + " &middot; <a href=\"https://support.cloudflare.com/hc/en-us/articles/4494924485133\" target=\"_blank\" rel=\"noopener\">Help</a>"
@@ -838,6 +841,9 @@ public class LoginPageController {
                             border-radius: 50%%;
                             position: relative;
                           }
+                          .turnstile-status-icon svg {
+                            display: none;
+                          }
                           .turnstile-status-icon--loading i {
                             position: absolute;
                             top: 50%%;
@@ -866,43 +872,42 @@ public class LoginPageController {
                           }
                           .turnstile-status-icon--success {
                             background: #16a34a;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
                           }
                           .turnstile-status-icon--success i {
                             display: none;
                           }
-                          .turnstile-status-icon--success::after {
-                            content: "";
-                            position: absolute;
-                            left: 6px;
-                            top: 5px;
-                            width: 10px;
-                            height: 5px;
-                            border: 2px solid #fff;
-                            border-top: none;
-                            border-right: none;
-                            transform: rotate(-45deg);
+                          .turnstile-status-icon--success svg {
+                            display: block;
+                            width: 14px;
+                            height: 14px;
                           }
                           .turnstile-status-text {
                             font-size: 0.95rem;
                             color: #1a1a1a;
-                            font-weight: 700;
+                            font-weight: 400;
                             flex: 1 1 auto;
                           }
                           .turnstile-status-brand {
                             flex-shrink: 0;
-                            text-align: right;
+                            display: flex;
+                            flex-direction: column;
+                            align-items: center;
+                            text-align: center;
                           }
                           .turnstile-status-brand-row {
                             display: flex;
                             align-items: center;
-                            justify-content: flex-end;
-                            gap: 0.3rem;
+                            justify-content: center;
                           }
-                          .turnstile-status-brand-row strong {
+                          .turnstile-status-wordmark {
                             font-size: 0.8rem;
                             font-weight: 700;
                             letter-spacing: 0.01em;
                             color: #1a1a1a;
+                            margin-top: 0.1rem;
                           }
                           .turnstile-status-links {
                             display: block;
