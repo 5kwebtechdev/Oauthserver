@@ -269,8 +269,10 @@ public class LoginPageController {
                     + "<span id=\"turnstile-status-text\" class=\"turnstile-status-text\">Verifying...</span>"
                     + "<span class=\"turnstile-status-brand\">"
                     + "<span class=\"turnstile-status-brand-row\">"
-                    + "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#f48120\" "
-                    + "d=\"M18.5 15.5h-13a4 4 0 0 1-.4-7.98 5.5 5.5 0 0 1 10.73-1.9A4.5 4.5 0 0 1 18.5 15.5Z\"/></svg>"
+                    + "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+                    + "<path fill=\"#f6821f\" d=\"M15 16.2H5.6a3.3 3.3 0 0 1-.3-6.58 4.7 4.7 0 0 1 9.17-1.77 3.7 3.7 0 0 1 3.63 3.7 3.7 3.7 0 0 1-.15 1.03A3.1 3.1 0 0 1 15 16.2Z\"/>"
+                    + "<path fill=\"#faad3f\" d=\"M18.2 12.55a3.1 3.1 0 0 1 3.12 2.73c.02.3-.21.56-.52.6l-2.16.25a3.1 3.1 0 0 0-.73-2.5 3.6 3.6 0 0 0-.59-.5c.28-.38.56-.58.88-.58Z\"/>"
+                    + "</svg>"
                     + "<strong>CLOUDFLARE</strong></span>"
                     + "<span class=\"turnstile-status-links\">"
                     + "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Privacy</a>"
@@ -819,9 +821,9 @@ public class LoginPageController {
                           .turnstile-status-badge {
                             display: flex;
                             align-items: center;
-                            gap: 0.6rem;
+                            gap: 0.7rem;
                             margin: 0 0 1rem;
-                            padding: 0.65rem 0.85rem;
+                            padding: 0.75rem 1rem;
                             border-radius: 4px;
                             border: 1px solid #e1e1e1;
                             background: #fafafa;
@@ -830,8 +832,8 @@ public class LoginPageController {
                           }
                           .turnstile-status-icon {
                             flex-shrink: 0;
-                            width: 20px;
-                            height: 20px;
+                            width: 24px;
+                            height: 24px;
                             border-radius: 50%%;
                             position: relative;
                           }
@@ -846,10 +848,10 @@ public class LoginPageController {
                           .turnstile-status-icon--success::after {
                             content: "";
                             position: absolute;
-                            left: 5px;
-                            top: 4px;
-                            width: 8px;
-                            height: 4px;
+                            left: 6px;
+                            top: 5px;
+                            width: 10px;
+                            height: 5px;
                             border: 2px solid #fff;
                             border-top: none;
                             border-right: none;
@@ -859,9 +861,9 @@ public class LoginPageController {
                             to { transform: rotate(360deg); }
                           }
                           .turnstile-status-text {
-                            font-size: 0.85rem;
+                            font-size: 0.95rem;
                             color: #1a1a1a;
-                            font-weight: 600;
+                            font-weight: 700;
                             flex: 1 1 auto;
                           }
                           .turnstile-status-brand {
@@ -875,15 +877,16 @@ public class LoginPageController {
                             gap: 0.3rem;
                           }
                           .turnstile-status-brand-row strong {
-                            font-size: 0.72rem;
-                            letter-spacing: 0.02em;
+                            font-size: 0.8rem;
+                            font-weight: 700;
+                            letter-spacing: 0.01em;
                             color: #1a1a1a;
                           }
                           .turnstile-status-links {
                             display: block;
-                            font-size: 0.68rem;
+                            font-size: 0.72rem;
                             color: #6b7280;
-                            margin-top: 0.1rem;
+                            margin-top: 0.15rem;
                           }
                           .turnstile-status-links a {
                             color: #6b7280;
