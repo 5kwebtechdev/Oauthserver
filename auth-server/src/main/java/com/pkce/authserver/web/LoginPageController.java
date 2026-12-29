@@ -289,6 +289,12 @@ public class LoginPageController {
                         <link rel="preconnect" href="https://fonts.googleapis.com">
                         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                         <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+                        <!-- No defer/async: later inline scripts on this page run synchronously,
+                             as the parser reaches them, specifically to close a race against a
+                             slow network (see their own comments below) - this must finish
+                             loading and executing before parsing reaches any of them, which a
+                             plain blocking <script src> in <head> guarantees and defer/async would not. -->
+                        <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
                         <style>
                           :root {
                             color-scheme: light;
@@ -958,6 +964,39 @@ public class LoginPageController {
                               var isSubmitting = false;
                               var turnstileVerified = !turnstileConfigured;
 
+                              // Purely cosmetic polish - never gates on whether GSAP actually
+                              // loaded (a CDN hiccup must never block sign-in). Card settles in
+                              // on load; any alert already in the DOM (invalid credentials,
+                              // signed-out, captcha message) gets a brief shake + fade so a
+                              // returning user's eye is drawn to it instead of a static red box.
+                              if (window.gsap) {
+                                gsap.from('.auth-card', { opacity: 0, y: 24, duration: 0.6, ease: 'power2.out' });
+                                document.querySelectorAll('.alert').forEach(function (el) {
+                                  gsap.from(el, { opacity: 0, y: -6, duration: 0.35, ease: 'power1.out' });
+                                  if (el.classList.contains('alert-danger')) {
+                                    gsap.fromTo(el, { x: -8 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
+                                  }
+                                });
+                              }
+
+                              // Exposed on window: the deferred script below (showSignInError)
+                              // reuses this for the Google sign-in error banner, same treatment.
+                              function fadeToggle(el, show) {
+                                if (!el) return;
+                                if (!window.gsap) {
+                                  el.style.display = show ? 'block' : 'none';
+                                  return;
+                                }
+                                if (show) {
+                                  el.style.display = 'block';
+                                  gsap.fromTo(el, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power1.out' });
+                                } else {
+                                  gsap.to(el, { opacity: 0, y: -6, duration: 0.2, ease: 'power1.in',
+                                    onComplete: function () { el.style.display = 'none'; el.style.opacity = ''; el.style.transform = ''; } });
+                                }
+                              }
+                              window.fadeToggle = fadeToggle;
+
                               function setButtonState(enabled, label) {
                                 if (!submitBtn) return;
                                 submitBtn.disabled = !enabled;
@@ -965,13 +1004,11 @@ public class LoginPageController {
                               }
 
                               function showTurnstileRetry() {
-                                var retry = document.getElementById('turnstile-retry');
-                                if (retry) retry.style.display = 'block';
+                                fadeToggle(document.getElementById('turnstile-retry'), true);
                               }
 
                               function hideTurnstileRetry() {
-                                var retry = document.getElementById('turnstile-retry');
-                                if (retry) retry.style.display = 'none';
+                                fadeToggle(document.getElementById('turnstile-retry'), false);
                               }
 
                               window.onTurnstileVerified = function () {
@@ -1115,7 +1152,7 @@ public class LoginPageController {
                           function showSignInError(message) {
                             var el = document.getElementById('google-signin-error');
                             el.textContent = message;
-                            el.style.display = 'block';
+                            if (window.fadeToggle) { window.fadeToggle(el, true); } else { el.style.display = 'block'; }
                           }
 
                           function redirectToFrontendSignup(handoffTicket) {
