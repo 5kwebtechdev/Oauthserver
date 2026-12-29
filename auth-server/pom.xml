@@ -41,19 +41,22 @@
              be followed as one linked trace instead of grepping separate container logs.
              Actuator itself is required here - it's the module that actually contains the
              tracing/Zipkin autoconfiguration classes that read management.tracing.*/
-             management.zipkin.* below; micrometer-tracing-bridge-brave and zipkin-reporter-brave
-             alone do nothing without it (confirmed: no spans exported until this was added). -->
+             management.zipkin.* below; the tracing bridge/exporter pair alone does nothing
+             without it (confirmed: no spans exported until this was added).
+             OpenTelemetry bridge (not Brave): vendor-neutral, so swapping the Zipkin collector
+             below for Jaeger/Tempo/Datadog/etc. later needs no code change, just exporter deps -
+             exports to the same Zipkin endpoint via opentelemetry-exporter-zipkin either way. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-brave</artifactId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.zipkin.reporter2</groupId>
-            <artifactId>zipkin-reporter-brave</artifactId>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-zipkin</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
