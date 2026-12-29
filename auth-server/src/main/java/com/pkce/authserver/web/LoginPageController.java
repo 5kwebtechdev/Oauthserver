@@ -822,11 +822,11 @@ public class LoginPageController {
                           .turnstile-status-badge {
                             display: flex;
                             align-items: center;
-                            gap: 0.6rem;
+                            gap: 0.4rem;
                             width: 300px;
                             max-width: 100%%;
                             margin: 0 auto 1rem;
-                            padding: 0.6rem 0.75rem;
+                            padding: 0.6rem 0.6rem 0.6rem 0.75rem;
                             border-radius: 4px;
                             border: 1px solid #e1e1e1;
                             background: #fafafa;
@@ -891,28 +891,29 @@ public class LoginPageController {
                           }
                           .turnstile-status-brand {
                             flex-shrink: 0;
+                            margin-left: auto;
                             display: flex;
                             flex-direction: column;
-                            align-items: center;
-                            text-align: center;
+                            align-items: flex-end;
+                            text-align: right;
                           }
                           .turnstile-status-brand-row {
                             display: flex;
                             align-items: center;
-                            justify-content: center;
+                            justify-content: flex-end;
                           }
                           .turnstile-status-wordmark {
                             font-size: 0.8rem;
                             font-weight: 700;
                             letter-spacing: 0.01em;
                             color: #1a1a1a;
-                            margin-top: 0.1rem;
+                            margin-top: 0.05rem;
                           }
                           .turnstile-status-links {
                             display: block;
                             font-size: 0.72rem;
                             color: #6b7280;
-                            margin-top: 0.15rem;
+                            margin-top: 0.1rem;
                           }
                           .turnstile-status-links a {
                             color: #6b7280;
