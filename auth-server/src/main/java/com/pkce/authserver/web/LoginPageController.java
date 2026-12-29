@@ -265,7 +265,8 @@ public class LoginPageController {
                     // visible rendering. Shown by default since the widget starts its
                     // non-interactive check immediately on page load.
                     + "<div id=\"turnstile-status-badge\" class=\"turnstile-status-badge\">"
-                    + "<span id=\"turnstile-status-icon\" class=\"turnstile-status-icon turnstile-status-icon--loading\" aria-hidden=\"true\"></span>"
+                    + "<span id=\"turnstile-status-icon\" class=\"turnstile-status-icon turnstile-status-icon--loading\" aria-hidden=\"true\">"
+                    + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>"
                     + "<span id=\"turnstile-status-text\" class=\"turnstile-status-text\">Verifying...</span>"
                     + "<span class=\"turnstile-status-brand\">"
                     + "<span class=\"turnstile-status-brand-row\">"
@@ -837,13 +838,37 @@ public class LoginPageController {
                             border-radius: 50%%;
                             position: relative;
                           }
-                          .turnstile-status-icon--loading {
-                            border: 2px dotted #4a5568;
-                            animation: turnstile-spin 1s linear infinite;
+                          .turnstile-status-icon--loading i {
+                            position: absolute;
+                            top: 50%%;
+                            left: 50%%;
+                            width: 3px;
+                            height: 3px;
+                            margin: -1.5px;
+                            border-radius: 50%%;
+                            background: #16a34a;
+                            opacity: 0.15;
+                            animation: turnstile-dot-fade 1.6s linear infinite;
+                          }
+                          /* 8 dots around a 9px-radius circle, each delayed 1/8 of the cycle so
+                             the fade sweeps around like a rotating spinner. */
+                          .turnstile-status-icon--loading i:nth-child(1) { transform: rotate(0deg) translate(9px); animation-delay: 0s; }
+                          .turnstile-status-icon--loading i:nth-child(2) { transform: rotate(45deg) translate(9px); animation-delay: 0.2s; }
+                          .turnstile-status-icon--loading i:nth-child(3) { transform: rotate(90deg) translate(9px); animation-delay: 0.4s; }
+                          .turnstile-status-icon--loading i:nth-child(4) { transform: rotate(135deg) translate(9px); animation-delay: 0.6s; }
+                          .turnstile-status-icon--loading i:nth-child(5) { transform: rotate(180deg) translate(9px); animation-delay: 0.8s; }
+                          .turnstile-status-icon--loading i:nth-child(6) { transform: rotate(225deg) translate(9px); animation-delay: 1.0s; }
+                          .turnstile-status-icon--loading i:nth-child(7) { transform: rotate(270deg) translate(9px); animation-delay: 1.2s; }
+                          .turnstile-status-icon--loading i:nth-child(8) { transform: rotate(315deg) translate(9px); animation-delay: 1.4s; }
+                          @keyframes turnstile-dot-fade {
+                            0%%, 100%% { opacity: 0.15; }
+                            12.5%% { opacity: 1; }
                           }
                           .turnstile-status-icon--success {
-                            border: none;
                             background: #16a34a;
+                          }
+                          .turnstile-status-icon--success i {
+                            display: none;
                           }
                           .turnstile-status-icon--success::after {
                             content: "";
@@ -856,9 +881,6 @@ public class LoginPageController {
                             border-top: none;
                             border-right: none;
                             transform: rotate(-45deg);
-                          }
-                          @keyframes turnstile-spin {
-                            to { transform: rotate(360deg); }
                           }
                           .turnstile-status-text {
                             font-size: 0.95rem;
