@@ -257,14 +257,25 @@ public class LoginPageController {
                     // needed. Same backend verification, same callbacks, just nothing visible to
                     // wait on for the vast majority of real users.
                     + " data-appearance=\"interaction-only\"></div>"
-                    // Cosmetic only - toggled purely by the real onTurnstileVerified callback
-                    // in the script below, never set true on its own. Mirrors the look of
-                    // Cloudflare's own success state so a verified user sees confirmation
-                    // without waiting on the widget's own (slower, visible) rendering.
-                    + "<div id=\"turnstile-success-badge\" class=\"turnstile-success-badge\" style=\"display:none;\">"
-                    + "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\"><circle cx=\"12\" cy=\"12\" r=\"11\" fill=\"#16a34a\"/>"
-                    + "<path d=\"M7 12.5l3 3 7-7\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
-                    + "<div><strong>Success!</strong><span>Verified by Cloudflare</span></div></div>";
+                    // Cosmetic only - its icon/text are swapped purely by the real
+                    // onTurnstileVerified/onTurnstileExpired/onTurnstileError callbacks in the
+                    // script below, never set on their own. Laid out like Cloudflare's own
+                    // widget states (spinner+"Verifying...", then check+"Success!") so a user
+                    // sees the same confirmation without waiting on the widget's own slower,
+                    // visible rendering. Shown by default since the widget starts its
+                    // non-interactive check immediately on page load.
+                    + "<div id=\"turnstile-status-badge\" class=\"turnstile-status-badge\">"
+                    + "<span id=\"turnstile-status-icon\" class=\"turnstile-status-icon turnstile-status-icon--loading\" aria-hidden=\"true\"></span>"
+                    + "<span id=\"turnstile-status-text\" class=\"turnstile-status-text\">Verifying...</span>"
+                    + "<span class=\"turnstile-status-brand\">"
+                    + "<span class=\"turnstile-status-brand-row\">"
+                    + "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#f48120\" "
+                    + "d=\"M18.5 15.5h-13a4 4 0 0 1-.4-7.98 5.5 5.5 0 0 1 10.73-1.9A4.5 4.5 0 0 1 18.5 15.5Z\"/></svg>"
+                    + "<strong>CLOUDFLARE</strong></span>"
+                    + "<span class=\"turnstile-status-links\">"
+                    + "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Privacy</a>"
+                    + " &middot; <a href=\"https://support.cloudflare.com/hc/en-us/articles/4494924485133\" target=\"_blank\" rel=\"noopener\">Help</a>"
+                    + "</span></span></div>";
         // A native Android client intercepts this exact action URI in the app and starts
         // Google's native SDK. It carries no identity token, credentials, code, or nonce.
         // Other clients retain the existing Google Identity Services button unchanged.
@@ -801,34 +812,82 @@ public class LoginPageController {
                             background: #f4efff;
                             border-color: #d8c9ff;
                           }
-                          /* Styled after Cloudflare Turnstile's own success state - shown only
-                             once onTurnstileVerified actually fires (same real check, same
-                             callback), so it never claims success the widget hasn't reported. */
-                          .turnstile-success-badge {
+                          /* Laid out like Cloudflare Turnstile's own widget states - its icon
+                             and text are only ever swapped by the real onTurnstileVerified /
+                             onTurnstileExpired / onTurnstileError callbacks, so it never claims
+                             a status the actual widget hasn't reported. */
+                          .turnstile-status-badge {
                             display: flex;
                             align-items: center;
-                            gap: 0.55rem;
+                            gap: 0.6rem;
                             margin: 0 0 1rem;
-                            padding: 0.6rem 0.8rem;
+                            padding: 0.65rem 0.85rem;
                             border-radius: 4px;
                             border: 1px solid #e1e1e1;
                             background: #fafafa;
                             font-family: Helvetica, Arial, sans-serif;
                             box-shadow: 0 1px 2px rgba(0,0,0,0.04);
                           }
-                          .turnstile-success-badge svg {
+                          .turnstile-status-icon {
                             flex-shrink: 0;
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 50%%;
+                            position: relative;
                           }
-                          .turnstile-success-badge strong {
-                            display: block;
+                          .turnstile-status-icon--loading {
+                            border: 2px dotted #4a5568;
+                            animation: turnstile-spin 1s linear infinite;
+                          }
+                          .turnstile-status-icon--success {
+                            border: none;
+                            background: #16a34a;
+                          }
+                          .turnstile-status-icon--success::after {
+                            content: "";
+                            position: absolute;
+                            left: 5px;
+                            top: 4px;
+                            width: 8px;
+                            height: 4px;
+                            border: 2px solid #fff;
+                            border-top: none;
+                            border-right: none;
+                            transform: rotate(-45deg);
+                          }
+                          @keyframes turnstile-spin {
+                            to { transform: rotate(360deg); }
+                          }
+                          .turnstile-status-text {
                             font-size: 0.85rem;
                             color: #1a1a1a;
                             font-weight: 600;
+                            flex: 1 1 auto;
                           }
-                          .turnstile-success-badge span {
-                            display: block;
+                          .turnstile-status-brand {
+                            flex-shrink: 0;
+                            text-align: right;
+                          }
+                          .turnstile-status-brand-row {
+                            display: flex;
+                            align-items: center;
+                            justify-content: flex-end;
+                            gap: 0.3rem;
+                          }
+                          .turnstile-status-brand-row strong {
                             font-size: 0.72rem;
+                            letter-spacing: 0.02em;
+                            color: #1a1a1a;
+                          }
+                          .turnstile-status-links {
+                            display: block;
+                            font-size: 0.68rem;
                             color: #6b7280;
+                            margin-top: 0.1rem;
+                          }
+                          .turnstile-status-links a {
+                            color: #6b7280;
+                            text-decoration: underline;
                           }
                           .text-muted {
                             color: var(--muted);
@@ -1060,11 +1119,21 @@ public class LoginPageController {
                                 fadeToggle(document.getElementById('turnstile-retry'), false);
                               }
 
+                              // Swaps the custom status badge's icon/text - never called except
+                              // from the real Turnstile callbacks below, so it only ever reports
+                              // a state the actual widget has genuinely reached.
+                              function setTurnstileStatus(state, label) {
+                                var icon = document.getElementById('turnstile-status-icon');
+                                var text = document.getElementById('turnstile-status-text');
+                                if (icon) icon.className = 'turnstile-status-icon turnstile-status-icon--' + state;
+                                if (text) text.textContent = label;
+                              }
+
                               window.onTurnstileVerified = function () {
                                 turnstileVerified = true;
                                 window.clearTimeout(recoveryTimer);
                                 hideTurnstileRetry();
-                                fadeToggle(document.getElementById('turnstile-success-badge'), true);
+                                setTurnstileStatus('success', 'Success!');
                                 if (!isSubmitting) setButtonState(true, 'Login');
                                 var control = document.querySelector('.google-signin-control');
                                 if (control) control.removeAttribute('inert');
@@ -1076,7 +1145,7 @@ public class LoginPageController {
                               window.onTurnstileExpired = function () {
                                 armRecoveryTimer();
                                 turnstileVerified = false;
-                                fadeToggle(document.getElementById('turnstile-success-badge'), false);
+                                setTurnstileStatus('loading', 'Verifying...');
                                 if (!isSubmitting) setButtonState(false, 'Login');
                                 var control = document.querySelector('.google-signin-control');
                                 if (control) control.setAttribute('inert', '');
