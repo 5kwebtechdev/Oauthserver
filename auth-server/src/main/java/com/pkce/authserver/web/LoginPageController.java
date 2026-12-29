@@ -318,10 +318,21 @@ public class LoginPageController {
                         <title>Sign in | SuperMeApp</title>
                         <link rel="preconnect" href="https://fonts.googleapis.com">
                         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+                        <!-- dns-prefetch is a no-op in browsers that already honor the
+                             preconnect below, but costs nothing and helps older ones that
+                             don't resolve the full TLS handshake from preconnect alone. -->
+                        <link rel="dns-prefetch" href="https://challenges.cloudflare.com">
                         <!-- Warms the TLS handshake to Cloudflare before the async Turnstile
                              script even starts downloading, so the connection is already open
                              by the time it runs. -->
                         <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
+                        <!-- Declared as early as possible (right after the preconnect, before
+                             fonts/GSAP) so the browser discovers and starts this request sooner -
+                             async means it never blocks parsing regardless of position, so moving
+                             it earlier only affects when the fetch *starts*, not page rendering.
+                             fetchpriority hints the browser to fetch it ahead of same-priority
+                             assets queued after it. -->
+                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer fetchpriority="high"></script>
                         <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
                         <!-- No defer/async: later inline scripts on this page run synchronously,
                              as the parser reaches them, specifically to close a race against a
@@ -1030,7 +1041,6 @@ public class LoginPageController {
                           }
                         </style>
                         %s
-                        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
                         <script>
                           (() => {
                             const redirectAfterSharedLogout = () => {
