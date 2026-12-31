@@ -1,6 +1,7 @@
 package com.pkce.authserver.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -21,13 +22,21 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GoogleIdentityVerifier {
 
     private final JwtDecoder googleIdTokenDecoder;
 
     public Jwt verify(String googleIdToken) {
+        log.info("[Google verify] STEP 1 - decoding id_token and verifying signature");
         Jwt jwt = decode(googleIdToken);
+        log.info("[Google verify] STEP 1 OK - signature verified, iss={}, aud={}, exp={}, email={}, email_verified={}",
+                jwt.getClaimAsString("iss"), jwt.getAudience(), jwt.getExpiresAt(),
+                jwt.getClaimAsString("email"), jwt.getClaimAsBoolean("email_verified"));
+        log.info("[Google verify] STEP 2 - checking email_verified");
         requireVerifiedEmail(jwt);
+        log.info("[Google verify] STEP 2 OK - email verified, email={}, sub(providerId)={}",
+                jwt.getClaimAsString("email"), jwt.getSubject());
         return jwt;
     }
 
@@ -86,15 +95,18 @@ public class GoogleIdentityVerifier {
         } catch (JwtException | IllegalArgumentException e) {
             // IllegalArgumentException covers an empty/malformed token, which the decoder rejects
             // before it ever gets as far as throwing a JwtException.
+            log.warn("[Google verify] STEP 1 FAILED - could not decode/verify id_token: {}", e.getMessage(), e);
             throw new BadCredentialsException("Invalid Google ID token", e);
         }
         return jwt;
     }
 
-    private static void requireVerifiedEmail(Jwt jwt) {
+    private void requireVerifiedEmail(Jwt jwt) {
         Boolean emailVerified = jwt.getClaimAsBoolean("email_verified");
         String email = jwt.getClaimAsString("email");
         if (email == null || Boolean.FALSE.equals(emailVerified)) {
+            log.warn("[Google verify] STEP 2 FAILED - email missing or not verified, email={}, email_verified={}",
+                    email, emailVerified);
             throw new BadCredentialsException("Google account email is not verified");
         }
     }
