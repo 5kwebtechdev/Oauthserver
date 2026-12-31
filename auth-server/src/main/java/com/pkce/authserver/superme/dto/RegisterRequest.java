@@ -84,4 +84,13 @@ public class RegisterRequest {
     private String otp;
 
     private String googleIdToken;
+
+    /**
+     * Optional, FE-supplied: which onboarding screen/step this call is coming from (e.g.
+     * "signup-profile", "unlock-potential"). Not required - absent on every current FE build,
+     * logged as **MISSING** until the FE starts sending it. Purely diagnostic: lets a log line be
+     * matched back to the exact screen that made the call, without guessing from which fields are
+     * present. Never used for any business logic/validation.
+     */
+    private String clientStep;
 }

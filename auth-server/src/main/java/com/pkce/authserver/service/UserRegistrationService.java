@@ -30,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.sql.Date;
 import java.time.LocalDateTime;
@@ -147,66 +148,113 @@ public class UserRegistrationService {
 
     @Transactional
     public Result register(RegisterRequest request) {
+        String proof = StringUtils.hasText(request.getGoogleIdToken()) ? "googleIdToken"
+                : StringUtils.hasText(request.getOtp()) ? "otp" : "none";
+        log.info("""
+
+                ===================================================================
+                  USER REGISTRATION  (proof={})
+                ===================================================================
+                  STEP R1  Entry
+                    name         : {}
+                    email        : {}
+                    phone        : {}
+                    relationship : {}
+                    familyCode   : {}
+                    familyName   : {}
+                    referralCode : {}
+                    clientStep   : {}
+                ===================================================================""",
+                proof, field(request.getName()), field(request.getEmail()), field(request.getPhone()),
+                field(request.getRelationship()), field(request.getFamilyCode()), field(request.getFamilyName()),
+                field(request.getReferralCode()), field(request.getClientStep()));
+
         if (!supermeProperties.isWritesEnabled()) {
+            log.warn("  STEP R1 FAILED - registration disabled (app.superme.writes-enabled=false)");
             throw new IllegalStateException("Registration is disabled on this server (app.superme.writes-enabled=false)");
         }
 
         // Basic validations - same order and same messages as theirs.
+        log.info("  STEP R2 - basic field validation");
         if (request.getName() == null || request.getName().isEmpty()) {
+            log.warn("  STEP R2 FAILED - name missing");
             throw new RegistrationException("Name is required.");
         }
         if ((request.getEmail() == null || request.getEmail().isBlank())
                 && (request.getPhone() == null || request.getPhone().isBlank())) {
+            log.warn("  STEP R2 FAILED - neither email nor phone provided");
             throw new RegistrationException("Either email or phone must be provided.");
         }
         String normalizedGender = normalizeUserGender(request.getGender());
         if (request.getDateOfBirth() == null) {
+            log.warn("  STEP R2 FAILED - dateOfBirth missing");
             throw new RegistrationException("Date of birth is required.");
         }
         if (request.getRelationship() == null || request.getRelationship().isEmpty()) {
+            log.warn("  STEP R2 FAILED - relationship missing");
             throw new RegistrationException("Relationship is required (CHILD, PARENT, SELF).");
         }
+        log.info("  STEP R2 OK - gender normalized to '{}'", normalizedGender);
 
         // Check email and phone independently. Falling back to phone only when email is absent
         // misses a new email paired with a number already owned by another account, and could
         // patch that unrelated account during incomplete onboarding.
+        log.info("  STEP R3 - checking existing accounts by email and phone");
         User emailUser = request.getEmail() != null && !request.getEmail().isBlank()
                 ? userRepository.findByEmail(request.getEmail().trim()).orElse(null)
                 : null;
         List<User> phoneMatches = findPhoneMatches(request.getPhone(), request.getCountryCode());
         if (phoneMatches.size() > 1) {
+            log.warn("  STEP R3 FAILED - phone matched {} different accounts", phoneMatches.size());
             throw new RegistrationException("User already exists with the provided email or phone.");
         }
         User phoneUser = phoneMatches.isEmpty() ? null : phoneMatches.get(0);
         if (phoneUser != null && (emailUser == null || !sameUser(phoneUser, emailUser))) {
+            log.warn("  STEP R3 FAILED - phone belongs to a different account than the email (phoneUserId={}, emailUserId={})",
+                    phoneUser.getId(), emailUser == null ? null : emailUser.getId());
             throw new RegistrationException("User already exists with the provided email or phone.");
         }
         User existingUser = emailUser;
+        log.info("  STEP R3 OK - existingUser found={}", existingUser != null);
 
         if (existingUser != null) {
             String email = existingUser.getEmail();
+            log.info("  STEP R4 - RESUME path (existingUser id={}), checking if onboarding already fully done", existingUser.getId());
             if (registrationProgressService.isFullyDone(email)) {
+                log.warn("  STEP R4 FAILED - onboarding already fully done for userId={}", existingUser.getId());
                 throw new RegistrationException("User already exists with the provided email or phone.");
             }
             // Onboarding is still in progress for this email/phone: patch just the newly-completed
             // step(s) instead of re-running full registration, which would duplicate
             // avatars/coins/family rows on every retry.
             User patched = patchOnboardingProgress(existingUser, request);
-            log.info("Resumed onboarding for existing SuperMeApp user {} ({}), step now {}",
+            log.info("  STEP R4 OK - resumed onboarding for userId={} ({}), onboardingStep now {}",
                     patched.getId(), patched.getName(), patched.getOnboardingStep());
             RegistrationStatus status = statusFor(patched.getPet() != null, request);
             if (email != null) {
                 status = registrationProgressService.advanceTo(email, status);
             }
+            log.info("""
+
+                    ===================================================================
+                      USER REGISTRATION  RESULT: SUCCESS (resumed)
+                    ===================================================================
+                      userId : {}
+                      status : {}
+                    ===================================================================""",
+                    patched.getId(), status);
             return new Result(patched, false, status);
         }
 
         // Username is optional but must be unique when provided.
+        log.info("  STEP R5 - NEW ACCOUNT path, checking username uniqueness");
         String normalizedUsername = (request.getUsername() != null && !request.getUsername().isBlank())
                 ? request.getUsername().trim() : null;
         if (normalizedUsername != null && userRepository.existsByUsername(normalizedUsername)) {
+            log.warn("  STEP R5 FAILED - username '{}' already taken", normalizedUsername);
             throw new RegistrationException("Username is already taken.");
         }
+        log.info("  STEP R5 OK - username={}", field(normalizedUsername));
 
         Relationship relationship = parseRelationship(request.getRelationship());
         String familyCode = request.getFamilyCode();
@@ -225,11 +273,16 @@ public class UserRegistrationService {
         int baseStep = (request.getPetName() != null && !request.getPetName().isBlank()) ? 6 : 5;
         user.setOnboardingStep(Boolean.TRUE.equals(request.getUnlockPotential()) ? ONBOARDING_STEP_COMPLETE : baseStep);
         user.setEmailVerified(true);
+        log.info("  STEP R6 - building user row (relationship={}, baseOnboardingStep={})", relationship, baseStep);
 
+        log.info("  STEP R7 - applying referral code if present");
         User referrer = applyReferralToNewUser(request, user);
+        log.info("  STEP R7 {} - referrer={}", referrer != null ? "OK" : "SKIPPED (no/no-op referral code)",
+                referrer != null ? referrer.getId() : "n/a");
 
         User savedUser = userRepository.save(user);
         syncUserProfile(savedUser);
+        log.info("  STEP R8 OK - user row saved, userId={}", savedUser.getId());
 
         if (referrer != null) {
             recordCoins(savedUser, REFERRAL_BONUS_COINS, "REFERRAL_BONUS",
@@ -237,6 +290,7 @@ public class UserRegistrationService {
         }
 
         // Pet: find-or-create so unknown names never produce a 404.
+        log.info("  STEP R9 - pet assignment (petName={})", field(request.getPetName()));
         if (request.getPetName() != null && !request.getPetName().isBlank()) {
             Pet pet = petRepository.findByPetName(request.getPetName())
                     .or(() -> petRepository.findByUrl(request.getPetName()))
@@ -245,19 +299,32 @@ public class UserRegistrationService {
                             .url(request.getPetName())
                             .build()));
             user.setPet(pet);
+            log.info("  STEP R9 OK - pet id={}", pet.getId());
+        } else {
+            log.info("  STEP R9 SKIPPED - no petName in request");
         }
 
         // Avatar auto-creation.
+        log.info("  STEP R10 - avatar auto-creation");
         Avatar avatar = new Avatar();
         avatar.setAvatarName(generateUniqueAvatarName(user.getName()));
         avatar.setAvatarImageName(request.getAvatarImageName());
         avatar.setGender(user.getGender());
         avatar = avatarRepository.save(avatar);
         user.setAvatar(avatar);
+        log.info("  STEP R10 OK - avatar id={}, name={}", avatar.getId(), avatar.getAvatarName());
 
-        user = attachFamily(user, relationship, familyCode, request);
+        log.info("  STEP R11 - family attach/create (relationship={}, familyCode={})", relationship, field(familyCode));
+        try {
+            user = attachFamily(user, relationship, familyCode, request);
+            log.info("  STEP R11 OK - familyId={}", user.getFamily() != null ? user.getFamily().getId() : "**MISSING** (SELF/no family)");
+        } catch (RegistrationException ex) {
+            log.warn("  STEP R11 FAILED - {}", ex.getMessage());
+            throw ex;
+        }
 
         // Parent gets 500 starter coins to assign tasks/habits to children.
+        log.info("  STEP R12 - crediting signup coin bonus");
         if (relationship == Relationship.PARENT) {
             user.setCoins(user.getCoins() + PARENT_REGISTRATION_BONUS_COINS);
             user.setLifetimeCoinsEarned(user.getLifetimeCoinsEarned() + PARENT_REGISTRATION_BONUS_COINS);
@@ -267,6 +334,7 @@ public class UserRegistrationService {
         }
 
         savedUser = userRepository.save(user);
+        log.info("  STEP R12 OK - coins now {}", savedUser.getCoins());
 
         if (relationship == Relationship.PARENT) {
             recordCoins(savedUser, PARENT_REGISTRATION_BONUS_COINS, "REGISTRATION_BONUS",
@@ -276,6 +344,7 @@ public class UserRegistrationService {
                     "First signup bonus: 10 coins awarded");
         }
 
+        log.info("  STEP R13 - password set (hasPassword={})", request.getPassword() != null && !request.getPassword().isEmpty());
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             UserPassword userPassword = new UserPassword();
             userPassword.setUser(savedUser);
@@ -289,6 +358,7 @@ public class UserRegistrationService {
             member.setUser(savedUser);
             member.setDateOfBirth(savedUser.getDateOfBirth());
             familyMemberRepository.save(member);
+            log.info("  STEP R14 OK - family member record saved");
         }
 
         if (referrer != null) {
@@ -306,6 +376,7 @@ public class UserRegistrationService {
                     referrer.getId(), referralCreatedAt);
             recordReferralPopupEvent(referrer.getId(), ReferralPopupEvent.Type.REFERRAL_JOINED,
                     savedUser.getId(), referralCreatedAt);
+            log.info("  STEP R15 OK - referral reward recorded for referrerId={}", referrer.getId());
         }
 
         if (request.getFamilyCode() != null && !request.getFamilyCode().isBlank()) {
@@ -318,10 +389,6 @@ public class UserRegistrationService {
             });
         }
 
-        log.info("Registered new SuperMeApp user {} ({}) email={} phone={} relationship={} "
-                        + "viaReferral={} onboardingStep={}",
-                savedUser.getId(), savedUser.getName(), savedUser.getEmail(), savedUser.getPhone(),
-                relationship, referrer != null, savedUser.getOnboardingStep());
         RegistrationStatus newStatus = statusFor(savedUser.getPet() != null, request);
         if (savedUser.getEmail() != null) {
             // reset, not advanceTo: this is a brand-new User row (existingUser was null above), so
@@ -330,7 +397,30 @@ public class UserRegistrationService {
             // UNLOCK_POTENTIAL_DONE in place and block this new account's own unlock-potential step.
             newStatus = registrationProgressService.reset(savedUser.getEmail(), newStatus);
         }
+        log.info("""
+
+                ===================================================================
+                  USER REGISTRATION  RESULT: SUCCESS (new account)
+                ===================================================================
+                  userId        : {}
+                  name          : {}
+                  email         : {}
+                  phone         : {}
+                  relationship  : {}
+                  viaReferral   : {}
+                  onboardingStep: {}
+                  status        : {}
+                ===================================================================""",
+                savedUser.getId(), savedUser.getName(), field(savedUser.getEmail()), field(savedUser.getPhone()),
+                relationship, referrer != null, savedUser.getOnboardingStep(), newStatus);
         return new Result(savedUser, true, newStatus);
+    }
+
+    /** Readable log value: {@code **MISSING**} for a null/blank field, the value otherwise. */
+    private static String field(Object value) {
+        if (value == null) return "**MISSING**";
+        String s = value.toString();
+        return s.isBlank() ? "**MISSING**" : s;
     }
 
     /** The registration_progress step that a register() call (new or resumed) has just reached. */
