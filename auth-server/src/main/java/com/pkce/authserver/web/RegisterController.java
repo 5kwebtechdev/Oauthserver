@@ -142,6 +142,7 @@ public class RegisterController {
                     familyName     : {}
                     referralCode   : {}
                     googleIdToken  : {}
+                    clientStep     : {}
                 ===================================================================""",
                 requestId, field(identifier), field(request.getRelationship()), field(proof),
                 field(httpRequest.getRemoteAddr()),
@@ -149,7 +150,7 @@ public class RegisterController {
                 field(request.getDateOfBirth()), field(request.getEmail()), field(request.getPhone()),
                 field(request.getPetName()), field(request.getAvatarName()), field(request.getFamilyCode()),
                 field(request.getFamilyName()), field(request.getReferralCode()),
-                tokenSummary(request.getGoogleIdToken()));
+                tokenSummary(request.getGoogleIdToken()), field(request.getClientStep()));
         // Full payload, field by field, for RCA - never the raw request as a single log.info(request)
         // (Lombok's @Data toString() would print the plaintext password and full tokens). password
         // and otp are real secrets (a 4-6 digit otp is fully guessable/identifiable even "truncated",

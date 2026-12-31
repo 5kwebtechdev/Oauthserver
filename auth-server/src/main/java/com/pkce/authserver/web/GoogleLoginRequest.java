@@ -23,5 +23,11 @@ public record GoogleLoginRequest(
         String avatarImageName,
         String referralCode,
         Boolean asChild,
-        Boolean unlockPotential) {
+        Boolean unlockPotential,
+        /**
+         * Optional, FE-supplied: which onboarding screen/step this call is coming from. Not
+         * required - absent on every current FE build, logged as **MISSING** until the FE starts
+         * sending it. Purely diagnostic, never used for any business logic/validation.
+         */
+        String clientStep) {
 }

@@ -185,6 +185,7 @@ public class GoogleLoginController {
         fields.put("referralCode", request.referralCode());
         fields.put("asChild", request.asChild());
         fields.put("unlockPotential", request.unlockPotential());
+        fields.put("clientStep", field(request.clientStep()));
         try {
             return objectMapper.writeValueAsString(fields);
         } catch (JsonProcessingException e) {
@@ -232,6 +233,7 @@ public class GoogleLoginController {
         registration.setAsChild(request.asChild());
         registration.setUnlockPotential(request.unlockPotential());
         registration.setGoogleIdToken(request.idToken());
+        registration.setClientStep(request.clientStep());
         return registration;
     }
 
@@ -241,5 +243,12 @@ public class GoogleLoginController {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    /** Readable log value: {@code **MISSING**} for a null/blank field, the value otherwise. */
+    private static String field(Object value) {
+        if (value == null) return "**MISSING**";
+        String s = value.toString();
+        return s.isBlank() ? "**MISSING**" : s;
     }
 }
