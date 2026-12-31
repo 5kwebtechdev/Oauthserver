@@ -77,6 +77,19 @@ public class AndroidDevGoogleHandoffExchangeController {
                 + "remoteAddr='{}' idTokenLength={}",
                 rid, request.clientId(), shortId(request.handoffTicket()), httpRequest.getRemoteAddr(),
                 request.googleIdToken() == null ? 0 : request.googleIdToken().length());
+        log.info("""
+
+                ===================================================================
+                  GOOGLE SIGN-IN EXCHANGE  [requestId={}]
+                ===================================================================
+                  STEP 1  Request received
+                    clientId      : {}
+                    handoffTicket : {}
+                    remoteAddr    : {}
+                    googleIdToken : {}
+                ===================================================================""",
+                rid, field(request.clientId()), shortId(request.handoffTicket()),
+                field(httpRequest.getRemoteAddr()), tokenSummary(request.googleIdToken()));
         if (!StringUtils.hasText(androidClientId) || !androidClientId.equals(request.clientId())) {
             log.warn("[google-signin][exchange][requestId={}] rejected: invalid_client - request clientId='{}', "
                     + "configured androidClientId='{}'", rid, request.clientId(), androidClientId);
@@ -176,6 +189,16 @@ public class AndroidDevGoogleHandoffExchangeController {
         log.info("[google-signin][exchange][requestId={}] success: account='{}' authorizationId={} "
                 + "code_expires_in={}s - app will now call /oauth2/token to finish sign-in.",
                 rid, account.user.getEmail(), authorizationId, CODE_LIFETIME_SECONDS);
+        log.info("""
+
+                ===================================================================
+                  GOOGLE SIGN-IN EXCHANGE  [requestId={}]  RESULT: SUCCESS
+                ===================================================================
+                  account         : {}
+                  authorizationId : {}
+                  codeExpiresIn   : {}s
+                ===================================================================""",
+                rid, field(account.user.getEmail()), authorizationId, CODE_LIFETIME_SECONDS);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Pragma", "no-cache")
                 .body(Map.of("code", codeValue, "expires_in", CODE_LIFETIME_SECONDS));
     }
@@ -197,6 +220,23 @@ public class AndroidDevGoogleHandoffExchangeController {
     /** Logs can't contain the real ticket - this is only enough to correlate log lines. */
     private static String shortId(String ticket) {
         return ticket == null || ticket.length() < 8 ? "***" : ticket.substring(0, 8) + "...";
+    }
+
+    /** Readable log value: {@code **MISSING**} for a null/blank field, the value otherwise. */
+    private static String field(Object val) {
+        if (val == null) return "**MISSING**";
+        String s = val.toString();
+        return s.isBlank() ? "**MISSING**" : s;
+    }
+
+    /**
+     * Never logs the raw Google ID token (it's a live bearer credential, usable to impersonate the
+     * user until it expires) - just enough of it to correlate/debug which token/flow this was.
+     */
+    private static String tokenSummary(String token) {
+        if (!StringUtils.hasText(token)) return "**MISSING**";
+        if (token.length() <= 24) return token + " (len=" + token.length() + ")";
+        return token.substring(0, 12) + "..." + token.substring(token.length() - 6) + " (len=" + token.length() + ")";
     }
     private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String code, String description) {
         return error(status, code, description, Map.of());
