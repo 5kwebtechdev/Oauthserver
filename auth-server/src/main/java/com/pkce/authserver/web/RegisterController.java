@@ -117,6 +117,39 @@ public class RegisterController {
                         + "hasUsername={} proof={} remoteAddr={}",
                 requestId, identifier, request.getRelationship(), StringUtils.hasText(request.getName()),
                 StringUtils.hasText(request.getUsername()), proof, httpRequest.getRemoteAddr());
+
+        log.info("""
+
+                ===================================================================
+                  REGISTER  [requestId={}]
+                ===================================================================
+                  STEP 1  Request received
+                    identifier   : {}
+                    relationship : {}
+                    proof        : {}
+                    remoteAddr   : {}
+                -------------------------------------------------------------------
+                  STEP 2  Payload
+                    name           : {}
+                    username       : {}
+                    gender         : {}
+                    dateOfBirth    : {}
+                    email          : {}
+                    phone          : {}
+                    petName        : {}
+                    avatarName     : {}
+                    familyCode     : {}
+                    familyName     : {}
+                    referralCode   : {}
+                    googleIdToken  : {}
+                ===================================================================""",
+                requestId, field(identifier), field(request.getRelationship()), field(proof),
+                field(httpRequest.getRemoteAddr()),
+                field(request.getName()), field(request.getUsername()), field(request.getGender()),
+                field(request.getDateOfBirth()), field(request.getEmail()), field(request.getPhone()),
+                field(request.getPetName()), field(request.getAvatarName()), field(request.getFamilyCode()),
+                field(request.getFamilyName()), field(request.getReferralCode()),
+                tokenSummary(request.getGoogleIdToken()));
         // Full payload, field by field, for RCA - never the raw request as a single log.info(request)
         // (Lombok's @Data toString() would print the plaintext password and full tokens). password
         // and otp are real secrets (a 4-6 digit otp is fully guessable/identifiable even "truncated",
@@ -149,35 +182,43 @@ public class RegisterController {
                     "error", "phone_already_registered",
                     "message", "This phone number is already linked to another account."));
         }
+        log.info("  STEP 3  [requestId={}] verifying identifier ownership (proof={})", requestId, proof);
         try {
             verifyIdentifierOwnership(request);
         } catch (BadCredentialsException e) {
+            log.info("  STEP 3  [requestId={}] FAILED - {}", requestId, e.getMessage());
             log.info("[register][requestId={}] rejected: verification_failed - {}", requestId, e.getMessage());
             registrationEventLogService.record(identifier, "googleIdToken".equals(proof) ? "GOOGLE_TOKEN_VERIFIED" : "OTP_VERIFIED",
                     false, e.getMessage(), null);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "verification_failed", "message", e.getMessage()));
         }
+        log.info("  STEP 3  [requestId={}] OK - identifier ownership verified", requestId);
         registrationEventLogService.record(identifier, "googleIdToken".equals(proof) ? "GOOGLE_TOKEN_VERIFIED" : "OTP_VERIFIED",
                 true, null, null);
 
         backfillNameIfMissing(request, requestId);
 
+        log.info("  STEP 4  [requestId={}] creating account", requestId);
         UserRegistrationService.Result result;
         try {
             result = registrationService.register(request);
         } catch (UserRegistrationService.RegistrationException e) {
+            log.info("  STEP 4  [requestId={}] FAILED - {}", requestId, e.getMessage());
             log.info("[register][requestId={}] rejected: registration_failed - {}", requestId, e.getMessage());
             registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), payload);
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "registration_failed", "message", e.getMessage()));
         } catch (IllegalStateException e) {
             // Writes are switched off on this deployment.
+            log.warn("  STEP 4  [requestId={}] FAILED - registration disabled: {}", requestId, e.getMessage());
             log.warn("[register][requestId={}] rejected: registration_disabled - {}", requestId, e.getMessage());
             registrationEventLogService.record(identifier, "REGISTER", false, e.getMessage(), payload);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "registration_disabled", "message", e.getMessage()));
         }
+        log.info("  STEP 4  [requestId={}] OK - userId={}, newlyCreated={}",
+                requestId, result.user().getId(), result.newlyCreated());
 
         Map<String, Object> body = new LinkedHashMap<>(tokenIssuanceService.issueTokens(result.user()));
 
@@ -198,7 +239,42 @@ public class RegisterController {
         registrationEventLogService.record(identifier, "REGISTER", true,
                 result.newlyCreated() ? "newUser" : "existingUser", payload);
 
+        log.info("""
+
+                ===================================================================
+                  REGISTER  [requestId={}]  RESULT: SUCCESS
+                ===================================================================
+                  userId       : {}
+                  identifier   : {}
+                  newUser      : {}
+                  proof        : {}
+                ===================================================================""",
+                requestId, result.user().getId(), field(identifier), result.newlyCreated(), proof);
+
         return ResponseEntity.status(result.newlyCreated() ? HttpStatus.CREATED : HttpStatus.OK).body(body);
+    }
+
+    /** Readable log value: {@code **MISSING**} for a null/blank field, the value otherwise. */
+    private static String field(Object value) {
+        if (value == null) {
+            return "**MISSING**";
+        }
+        String s = value.toString();
+        return s.isBlank() ? "**MISSING**" : s;
+    }
+
+    /**
+     * Never logs the raw Google ID token (it's a live bearer credential, usable to impersonate the
+     * user until it expires) - just enough of it to correlate/debug which token/flow this was.
+     */
+    private static String tokenSummary(String token) {
+        if (!StringUtils.hasText(token)) {
+            return "**MISSING**";
+        }
+        if (token.length() <= 24) {
+            return token + " (len=" + token.length() + ")";
+        }
+        return token.substring(0, 12) + "..." + token.substring(token.length() - 6) + " (len=" + token.length() + ")";
     }
 
     // Every field of the request except real secrets (password reported as present/absent only,
