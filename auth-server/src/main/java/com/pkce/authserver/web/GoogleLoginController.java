@@ -57,16 +57,23 @@ public class GoogleLoginController {
     public ResponseEntity<Map<String, Object>> googleLogin(@Valid @RequestBody GoogleLoginRequest request,
                                                              HttpServletRequest httpRequest,
                                                              HttpServletResponse httpResponse) {
+        log.info("[Google login] STEP 1 - /api/auth/google-login hit, requestId={}, time={}",
+                httpRequest.getRequestId(), java.time.LocalDateTime.now());
         String payload = googleLoginPayloadFor(request);
+        log.info("[Google login] STEP 2 - payload (idToken omitted): {}", payload);
         GoogleLoginService.Result result;
         try {
             result = googleLoginService.verifyAndUpsert(request.idToken());
         } catch (GoogleLoginService.AccountNotRegisteredException e) {
             GoogleLoginService.GoogleIdentity identity = e.getIdentity();
+            log.info("[Google login] STEP 4 - account not registered, email={}, checking registration profile",
+                    identity.email());
             if (!hasRegistrationProfile(request)
                     || AdminLoginContextFilter.currentAdminClient() == AdminLoginContextFilter.AdminClient.ANDROID_APP) {
                 // Google does not disclose DOB, gender or family role. Ask the FE to collect those
                 // real values before creating a SuperMe account; never invent profile data.
+                log.info("[Google login] STEP 4 - registration profile incomplete or Android client, returning registration_required for email={}",
+                        identity.email());
                 registrationEventLogService.record(identity.email(), "GOOGLE_TOKEN_VERIFIED", true,
                         "registration_required: profile incomplete", payload);
                 Map<String, Object> body = new HashMap<>();
@@ -82,29 +89,36 @@ public class GoogleLoginController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
             }
 
+            log.info("[Google login] STEP 4 - registration profile present, registering new account for email={}",
+                    identity.email());
             try {
                 UserRegistrationService.Result registration = userRegistrationService.register(
                         registrationRequest(request, identity));
                 result = new GoogleLoginService.Result(registration.user(), registration.newlyCreated(), identity.providerId());
+                log.info("[Google login] STEP 4 OK - registration complete, userId={}, newlyCreated={}",
+                        registration.user().getId(), registration.newlyCreated());
                 registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", true,
                         registration.newlyCreated() ? "newUser" : "existingUser", payload);
             } catch (UserRegistrationService.RegistrationException e1) {
+                log.warn("[Google login] STEP 4 FAILED - registration failed for email={}: {}", identity.email(), e1.getMessage());
                 registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), payload);
                 return ResponseEntity.badRequest().body(Map.of(
                         "error", "registration_failed", "message", e1.getMessage()));
             } catch (IllegalStateException e1) {
+                log.warn("[Google login] STEP 4 FAILED - registration disabled for email={}: {}", identity.email(), e1.getMessage());
                 registrationEventLogService.record(identity.email(), "GOOGLE_REGISTER", false, e1.getMessage(), payload);
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
                         "error", "registration_disabled", "message", e1.getMessage()));
             }
         } catch (BadCredentialsException e) {
+            log.warn("[Google login] STEP 3 FAILED - invalid Google token: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "invalid_google_token", "message", e.getMessage()));
         } catch (RuntimeException e) {
             // Do not log the submitted ID token or email. The generic 500 response is intentional;
             // the stack trace in the service journal identifies whether verification, DB lookup,
             // or account linking failed without exposing internals to the browser.
-            log.error("Google login failed during token verification or account lookup; requestId={}",
+            log.error("[Google login] FAILED - unexpected error during token verification or account lookup; requestId={}",
                     httpRequest.getRequestId(), e);
             throw e;
         }
@@ -113,26 +127,32 @@ public class GoogleLoginController {
         // nullable over there and is a display handle rather than a credential - see
         // SupermeUserLookup. loadVerifiedUser rather than loadUserByUsername because a Google
         // account need not have a password row at all.
+        log.info("[Google login] STEP 7 - loading authenticated user details, userId={}", result.user.getId());
         UserDetails userDetails;
         try {
             userDetails = appUserDetailsService.loadVerifiedUser(result.user);
         } catch (UsernameNotFoundException e) {
+            log.warn("[Google login] STEP 7 FAILED - unusable account, userId={}: {}", result.user.getId(), e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "unusable_account", "message", e.getMessage()));
         } catch (RuntimeException e) {
-            log.error("Google login failed while building the authenticated user; requestId={}",
+            log.error("[Google login] STEP 7 FAILED - unexpected error building authenticated user; requestId={}",
                     httpRequest.getRequestId(), e);
             throw e;
         }
+        log.info("[Google login] STEP 7 OK - userDetails loaded, username={}", userDetails.getUsername());
+
+        log.info("[Google login] STEP 8 - establishing session and resolving redirect, userId={}", result.user.getId());
         String redirectTo;
         try {
             redirectTo = sessionLoginHelper.establishSessionAndResolveRedirect(
                     userDetails, "google", result.providerId, httpRequest, httpResponse);
         } catch (RuntimeException e) {
-            log.error("Google login failed while saving the session or resolving its redirect; requestId={}",
+            log.error("[Google login] STEP 8 FAILED - error saving the session or resolving its redirect; requestId={}",
                     httpRequest.getRequestId(), e);
             throw e;
         }
+        log.info("[Google login] STEP 8 OK - redirectTo={}", redirectTo);
 
         registrationEventLogService.record(result.user.getEmail(), "GOOGLE_LOGIN", true,
                 result.newlyCreated ? "newUser" : "existingUser", payload);
@@ -143,6 +163,8 @@ public class GoogleLoginController {
         body.put("email", result.user.getEmail());
         body.put("newUser", result.newlyCreated);
         body.put("redirectTo", redirectTo);
+        log.info("[Google login] STEP 9 - done, userId={}, email={}, newUser={}",
+                result.user.getId(), result.user.getEmail(), result.newlyCreated);
         return ResponseEntity.ok(body);
     }
 

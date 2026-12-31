@@ -80,15 +80,33 @@ public class GoogleLoginService {
     }
 
     public Result verifyAndUpsert(String googleIdToken) {
-        Jwt jwt = googleIdentityVerifier.verify(googleIdToken);
+        log.info("[Google login] STEP 3 - verifying Google id_token");
+        Jwt jwt;
+        try {
+            jwt = googleIdentityVerifier.verify(googleIdToken);
+        } catch (RuntimeException ex) {
+            log.warn("[Google login] STEP 3 FAILED - id_token verification failed: {}", ex.getMessage());
+            throw ex;
+        }
+        log.info("[Google login] STEP 3 OK - verified email={}, providerId={}",
+                jwt.getClaimAsString("email"), jwt.getSubject());
         return transaction.execute(status -> findVerifiedUser(jwt));
     }
 
     /** Native Android entry point - same single account database as every other client now. */
     public Result verifyAndUpsertAndroidDev(String googleIdToken, String googleNonce,
                                             String expectedAudience, java.util.Set<String> expectedAuthorizedParties) {
-        Jwt jwt = googleIdentityVerifier.verifyAndroidDev(
-                googleIdToken, expectedAudience, expectedAuthorizedParties, googleNonce);
+        log.info("[Google login] STEP 3 - verifying Google id_token (Android dev client)");
+        Jwt jwt;
+        try {
+            jwt = googleIdentityVerifier.verifyAndroidDev(
+                    googleIdToken, expectedAudience, expectedAuthorizedParties, googleNonce);
+        } catch (RuntimeException ex) {
+            log.warn("[Google login] STEP 3 FAILED (Android dev) - id_token verification failed: {}", ex.getMessage());
+            throw ex;
+        }
+        log.info("[Google login] STEP 3 OK (Android dev) - verified email={}, providerId={}",
+                jwt.getClaimAsString("email"), jwt.getSubject());
         return transaction.execute(status -> findVerifiedUser(jwt));
     }
 
@@ -96,16 +114,27 @@ public class GoogleLoginService {
         String email = jwt.getClaimAsString("email");
         String providerId = jwt.getSubject();
 
+        log.info("[Google login] STEP 4 - looking up account by providerId={} then email={}", providerId, email);
         User user = findByProviderId(providerId)
                 .or(() -> userRepository.findByEmail(email))
-                .orElseThrow(() -> new AccountNotRegisteredException(new GoogleIdentity(
-                        providerId, email, jwt.getClaimAsString("name"), jwt.getClaimAsString("picture"))));
+                .orElseThrow(() -> {
+                    log.info("[Google login] STEP 4 - no account found, registration required for email={}", email);
+                    return new AccountNotRegisteredException(new GoogleIdentity(
+                            providerId, email, jwt.getClaimAsString("name"), jwt.getClaimAsString("picture")));
+                });
+        log.info("[Google login] STEP 4 OK - matched userId={}", user.getId());
 
+        log.info("[Google login] STEP 5 - checking account is active (not deleted, enabled), userId={}", user.getId());
         if (Boolean.TRUE.equals(user.getDeleted()) || !user.isEnabled()) {
+            log.warn("[Google login] STEP 5 FAILED - account not active, userId={}, deleted={}, enabled={}",
+                    user.getId(), user.getDeleted(), user.isEnabled());
             throw new BadCredentialsException("This account is not active");
         }
+        log.info("[Google login] STEP 5 OK - account active");
 
+        log.info("[Google login] STEP 6 - linking Google provider id to account if needed, userId={}", user.getId());
         linkProviderIfNeeded(user, providerId, jwt.getClaimAsString("picture"));
+        log.info("[Google login] STEP 6 OK - done, userId={}", user.getId());
         return new Result(user, false, providerId);
     }
 
