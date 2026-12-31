@@ -71,6 +71,38 @@ public class AndroidDevGoogleHandoffStore {
                 """, hash(transactionId), System.currentTimeMillis()) == 1;
     }
 
+    /**
+     * Explains a {@code cancelTransaction} that returned false - the row it matched (if any) is
+     * gone/changed for one of several distinct reasons, which the log should spell out rather
+     * than just "cancelled=false". Read-only, run only for logging after a failed cancel.
+     */
+    public String describeTransactionState(String transactionId) {
+        return jdbc.query("""
+                SELECT purpose, consumed_at, expires_at_epoch_ms
+                  FROM android_dev_google_handoff
+                 WHERE token_hash = ?
+                """, rs -> {
+            if (!rs.next()) {
+                return "not_found (never existed, or already cleaned up by the next createTransaction's sweep)";
+            }
+            String purpose = rs.getString("purpose");
+            boolean consumed = rs.getTimestamp("consumed_at") != null;
+            boolean expired = rs.getLong("expires_at_epoch_ms") <= System.currentTimeMillis();
+            if (!"TRANSACTION".equals(purpose)) {
+                return "already_issued_as_ticket (the security page already turned this into a ticket - "
+                        + "sign-in has moved past the point where cancel still applies)";
+            }
+            if (consumed) {
+                return "already_consumed (already cancelled or otherwise finalized by a previous request - "
+                        + "likely a duplicate/retried cancel call)";
+            }
+            if (expired) {
+                return "expired (past its TTL window - nothing left to cancel)";
+            }
+            return "unexplained (row still looks active - check for a concurrent request racing this one)";
+        }, hash(transactionId));
+    }
+
     private Optional<LoginAttempt> find(String token, String purpose) {
         return find(token, purpose, false);
     }

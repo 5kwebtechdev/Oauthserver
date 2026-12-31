@@ -199,11 +199,43 @@ public class AndroidDevGoogleTurnstileController {
     @PostMapping("/v1/auth/android-dev/google/turnstile/cancel")
     public ResponseEntity<Map<String, Object>> cancel(@Valid @RequestBody CancelRequest request,
             HttpServletRequest httpRequest) {
+        String rid = httpRequest.getRequestId();
         boolean cancelled = handoffs.cancelTransaction(request.transactionId());
-        log.info("[google-signin][cancel][requestId={}] transaction={} cancelled={}",
-                httpRequest.getRequestId(), shortId(request.transactionId()), cancelled);
+        if (cancelled) {
+            log.info("""
+
+                    ===================================================================
+                      GOOGLE SIGN-IN CANCEL  [requestId={}]  RESULT: SUCCESS
+                    ===================================================================
+                      transaction : {}
+                      cancelled   : true
+                    ===================================================================""",
+                    rid, shortId(request.transactionId()));
+        } else {
+            // cancelled=false alone doesn't say WHY - describeTransactionState() reads the row
+            // back (read-only, only for this log) to give the actual reason instead of leaving
+            // it a mystery every time this is seen in the logs.
+            String reason = handoffs.describeTransactionState(request.transactionId());
+            log.info("""
+
+                    ===================================================================
+                      GOOGLE SIGN-IN CANCEL  [requestId={}]  RESULT: NOT CANCELLED
+                    ===================================================================
+                      transaction : {}
+                      cancelled   : false
+                      reason      : {}
+                    ===================================================================""",
+                    rid, shortId(request.transactionId()), field(reason));
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(Map.of("cancelled", cancelled));
+    }
+
+    /** Readable log value: {@code **MISSING**} for a null/blank field, the value otherwise. */
+    private static String field(Object value) {
+        if (value == null) return "**MISSING**";
+        String s = value.toString();
+        return s.isBlank() ? "**MISSING**" : s;
     }
 
     private String renderSecurityPage(String transaction, String csrfName, String csrfToken, String error) {
